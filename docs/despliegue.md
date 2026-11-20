@@ -62,7 +62,7 @@ Opcionales, para ajustar el conector de Odoo: `ODOO_REQUESTS_PER_SECOND` (5), `O
 | `AUTH_SECRET` | Aleatorio, 32 bytes o más |
 | `ENGINE_SHARED_SECRET` | El mismo que en el motor |
 | `ENGINE_URL` | Dirección del motor (ver abajo) |
-| `CRON_SECRET` | Aleatorio. Protege la sincronización programada (fase 3) |
+| `CRON_SECRET` | Aleatorio. Protege la sincronización programada |
 | `ANTHROPIC_API_KEY` | Clave de la API de Claude (fase 6) |
 | `CLAUDE_MODEL` | Modelo del asistente, por ejemplo `claude-sonnet-5-5` (fase 6) |
 | `SETUP_TOKEN` | Temporal, solo para crear el primer administrador (paso 5) |
@@ -119,7 +119,7 @@ Lo hace el propio cliente, con un usuario de rol `cliente_admin`, en **Conexión
 ## Límites de Vercel que afectan al producto
 
 - **Plan**: el plan Hobby no admite uso comercial; para vender la app hace falta Pro.
-- **Tareas programadas**: solo se ejecutan en el despliegue de producción, y la frecuencia mínima depende del plan. Se configuran en la fase 3.
+- **Tareas programadas**: solo se ejecutan en el despliegue de producción. En el plan Hobby, como mucho una vez al día. El horario está en `apps/web/vercel.json`; ver [`docs/sincronizacion.md`](sincronizacion.md).
 - **Funciones de Python**: el paquete del motor no puede superar 500 MB y cada invocación tiene una duración máxima. Por eso la sincronización trabaja por tramos (fase 3). Si pandas y statsmodels no cupieran (fase 7), el motor se despliega como contenedor en otro servicio y solo cambia `ENGINE_URL`.
 
 ## Desarrollo local

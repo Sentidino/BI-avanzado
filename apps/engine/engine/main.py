@@ -3,8 +3,9 @@
 from fastapi import Depends, FastAPI
 
 from engine import __version__
-from engine.routers import odoo, status
+from engine.routers import odoo, status, sync
 from engine.security import require_engine_secret
+from engine.sync import tables as _raw_tables  # noqa: F401 - registra las tablas raw
 
 app = FastAPI(
     title="Sentidiño BI · Motor",
@@ -26,3 +27,4 @@ def health() -> dict[str, str]:
 protected = [Depends(require_engine_secret)]
 app.include_router(status.router, dependencies=protected)
 app.include_router(odoo.router, dependencies=protected)
+app.include_router(sync.router, dependencies=protected)

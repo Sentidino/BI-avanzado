@@ -101,8 +101,6 @@ async function Content() {
         </CardHeader>
         <CardContent>
           <ConnectionForm
-            // Tras guardar o borrar la clave, el formulario parte de los datos nuevos.
-            key={`${connection.url}|${connection.api_key_last4}`}
             initial={{
               url: connection.url ?? "",
               database: connection.database ?? "",

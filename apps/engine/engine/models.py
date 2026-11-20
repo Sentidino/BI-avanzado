@@ -1,18 +1,22 @@
 """Modelo de datos de la aplicación (no analítico)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
     Index,
+    Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -121,3 +125,96 @@ class OdooConnection(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class SyncState(Base):
+    """Cursor de sincronización de cada modelo de Odoo, para continuar una carga a medias."""
+
+    __tablename__ = "sync_state"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(100), primary_key=True)
+    # pendiente | cargando | borrados | al_dia | no_instalado | sin_permiso | error
+    status: Mapped[str] = mapped_column(String(20), server_default="pendiente")
+    # Hasta dónde se ha leído, en la hora de Odoo (UTC, precisión de segundos).
+    cursor_write_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Mientras se vacía un segundo con más registros que una página: último id leído.
+    drain_id: Mapped[int | None] = mapped_column(BigInteger)
+    null_dates_done: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Detección de borrados: último id comparado en la pasada en curso.
+    delete_cursor_id: Mapped[int | None] = mapped_column(BigInteger)
+    initial_load_done: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    row_count: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    rows_last_run: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    deleted_last_run: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    error: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SyncRun(Base):
+    """Una sincronización completa, que puede repartirse en varias invocaciones."""
+
+    __tablename__ = "sync_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    trigger: Mapped[str] = mapped_column(String(20))  # manual | programada
+    # en_curso | correcta | con_avisos | error
+    status: Mapped[str] = mapped_column(String(20), server_default="en_curso")
+    # cargar | borrados | transformar | cuadrar | fin
+    stage: Mapped[str] = mapped_column(String(20), server_default="cargar")
+    # Posición dentro de la etapa (modelo, vista o periodo en curso).
+    stage_cursor: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Tiempo de trabajo real, sumando todas las invocaciones.
+    work_seconds: Mapped[float] = mapped_column(Numeric(12, 3), server_default="0")
+    invocations: Mapped[int] = mapped_column(Integer, server_default="0")
+    rows_synced: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    rows_deleted: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    warnings: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    error: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (Index("ix_sync_runs_tenant_started", "tenant_id", "started_at"),)
+
+
+class SyncSettings(Base):
+    __tablename__ = "sync_settings"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    interval_hours: Mapped[int] = mapped_column(Integer, server_default="24")
+
+    __table_args__ = (
+        CheckConstraint("interval_hours BETWEEN 1 AND 168", name="ck_sync_settings_interval"),
+    )
+
+
+class Reconciliation(Base):
+    """Resultado de la prueba de cuadre de una empresa y un mes: mart frente a Odoo."""
+
+    __tablename__ = "reconciliations"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    company_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    period: Mapped[date] = mapped_column(Date, primary_key=True)  # primer día del mes
+    run_id: Mapped[int] = mapped_column(BigInteger)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    odoo_debit: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    odoo_credit: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    mart_debit: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    mart_credit: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    # Cuentas que no coinciden: [{account_id, odoo_debit, odoo_credit, mart_debit, mart_credit}]
+    differences: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

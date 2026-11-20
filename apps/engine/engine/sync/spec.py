@@ -1,0 +1,234 @@
+"""Qué se copia de Odoo: un modelo por tabla del esquema `raw`.
+
+Cada campo declara su tipo de destino. Si un campo no existe en la versión de Odoo del
+cliente, la columna queda a NULL: la lista se cruza con `fields_get` antes de leer.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+FieldKind = Literal[
+    "text",  # char, text, selection
+    "int",
+    "bool",
+    "money",  # importes: NUMERIC, nunca float
+    "number",  # cantidades, tipos de cambio, porcentajes
+    "date",
+    "datetime",
+    "m2o",  # many2one: se guarda el id
+    "m2o_named",  # many2one: id y nombre (columna <campo>_name)
+    "json",
+]
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    kind: FieldKind
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    model: str  # nombre técnico en Odoo
+    module: str  # módulo de Odoo al que pertenece
+    label: str  # nombre para el usuario
+    fields: tuple[Field, ...]
+    domain: tuple[tuple[str, str, object], ...] = ()
+    page_size: int = 1000
+
+    @property
+    def table(self) -> str:
+        return self.model.replace(".", "_")
+
+
+def _f(spec: str) -> tuple[Field, ...]:
+    """«name:text partner_id:m2o» -> campos."""
+    fields = []
+    for item in spec.split():
+        name, kind = item.split(":")
+        fields.append(Field(name, kind))  # type: ignore[arg-type]
+    return tuple(fields)
+
+
+# Orden de carga: primero lo que describe (dimensiones), después lo que mide (hechos).
+MODELS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        "res.company",
+        "base",
+        "Empresas",
+        _f(
+            "name:text currency_id:m2o_named partner_id:m2o fiscalyear_last_day:int "
+            "fiscalyear_last_month:text"
+        ),
+    ),
+    ModelSpec(
+        "res.currency",
+        "base",
+        "Monedas",
+        _f("name:text symbol:text decimal_places:int rounding:number active:bool"),
+    ),
+    ModelSpec(
+        "res.currency.rate",
+        "base",
+        "Tipos de cambio",
+        _f("name:date rate:number currency_id:m2o"),
+    ),
+    ModelSpec(
+        "res.partner",
+        "base",
+        "Contactos",
+        # Solo lo necesario para los informes: sin email, teléfono ni dirección postal.
+        _f(
+            "name:text vat:text is_company:bool parent_id:m2o commercial_partner_id:m2o "
+            "country_id:m2o_named state_id:m2o_named city:text zip:text customer_rank:int "
+            "supplier_rank:int user_id:m2o_named industry_id:m2o_named active:bool"
+        ),
+    ),
+    ModelSpec(
+        "product.category",
+        "product",
+        "Categorías de producto",
+        _f("name:text complete_name:text parent_id:m2o"),
+    ),
+    ModelSpec(
+        "product.product",
+        "product",
+        "Productos",
+        _f(
+            "name:text default_code:text categ_id:m2o product_tmpl_id:m2o type:text "
+            "detailed_type:text list_price:money standard_price:money uom_id:m2o_named "
+            "active:bool"
+        ),
+    ),
+    ModelSpec(
+        "account.account",
+        "account",
+        "Cuentas contables",
+        _f(
+            "code:text name:text account_type:text internal_group:text reconcile:bool "
+            "currency_id:m2o active:bool deprecated:bool"
+        ),
+    ),
+    ModelSpec(
+        "account.journal",
+        "account",
+        "Diarios",
+        _f("name:text code:text type:text currency_id:m2o active:bool"),
+    ),
+    ModelSpec(
+        "account.analytic.account",
+        "analytic",
+        "Cuentas analíticas",
+        _f("name:text code:text plan_id:m2o_named partner_id:m2o active:bool"),
+    ),
+    ModelSpec(
+        "account.move",
+        "account",
+        "Asientos y facturas",
+        _f(
+            "name:text move_type:text state:text date:date invoice_date:date "
+            "invoice_date_due:date partner_id:m2o commercial_partner_id:m2o journal_id:m2o "
+            "currency_id:m2o amount_untaxed:money amount_tax:money amount_total:money "
+            "amount_residual:money amount_untaxed_signed:money amount_total_signed:money "
+            "amount_residual_signed:money payment_state:text invoice_user_id:m2o_named "
+            "team_id:m2o_named invoice_payment_term_id:m2o_named ref:text invoice_origin:text "
+            "reversed_entry_id:m2o"
+        ),
+    ),
+    ModelSpec(
+        "account.move.line",
+        "account",
+        "Apuntes contables",
+        _f(
+            "move_id:m2o move_name:text date:date parent_state:text account_id:m2o "
+            "partner_id:m2o journal_id:m2o currency_id:m2o company_currency_id:m2o debit:money "
+            "credit:money balance:money amount_currency:money amount_residual:money "
+            "amount_residual_currency:money name:text ref:text product_id:m2o quantity:number "
+            "price_unit:money price_subtotal:money price_total:money discount:number "
+            "date_maturity:date display_type:text analytic_distribution:json tax_line_id:m2o "
+            "reconciled:bool full_reconcile_id:m2o matching_number:text"
+        ),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "account.analytic.line",
+        "analytic",
+        "Apuntes analíticos",
+        _f(
+            "name:text date:date amount:money unit_amount:number account_id:m2o partner_id:m2o "
+            "general_account_id:m2o move_line_id:m2o product_id:m2o currency_id:m2o "
+            "category:text"
+        ),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "sale.order",
+        "sale",
+        "Pedidos de venta",
+        _f(
+            "name:text state:text date_order:datetime commitment_date:datetime "
+            "validity_date:date partner_id:m2o user_id:m2o_named team_id:m2o_named "
+            "currency_id:m2o currency_rate:number amount_untaxed:money amount_tax:money "
+            "amount_total:money invoice_status:text client_order_ref:text"
+        ),
+    ),
+    ModelSpec(
+        "sale.order.line",
+        "sale",
+        "Líneas de venta",
+        _f(
+            "order_id:m2o product_id:m2o name:text product_uom_qty:number "
+            "qty_delivered:number qty_invoiced:number price_unit:money discount:number "
+            "price_subtotal:money price_total:money purchase_price:money margin:money "
+            "state:text currency_id:m2o salesman_id:m2o_named order_partner_id:m2o "
+            "display_type:text"
+        ),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "purchase.order",
+        "purchase",
+        "Pedidos de compra",
+        _f(
+            "name:text state:text date_order:datetime date_approve:datetime "
+            "date_planned:datetime partner_id:m2o user_id:m2o_named currency_id:m2o "
+            "currency_rate:number amount_untaxed:money amount_tax:money amount_total:money "
+            "invoice_status:text"
+        ),
+    ),
+    ModelSpec(
+        "purchase.order.line",
+        "purchase",
+        "Líneas de compra",
+        _f(
+            "order_id:m2o product_id:m2o name:text product_qty:number qty_received:number "
+            "qty_invoiced:number price_unit:money price_subtotal:money price_total:money "
+            "date_planned:datetime state:text currency_id:m2o partner_id:m2o display_type:text"
+        ),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "stock.quant",
+        "stock",
+        "Existencias",
+        _f(
+            "product_id:m2o location_id:m2o_named quantity:number reserved_quantity:number "
+            "value:money in_date:datetime lot_id:m2o_named"
+        ),
+        domain=(("location_id.usage", "=", "internal"),),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "crm.lead",
+        "crm",
+        "Oportunidades",
+        _f(
+            "name:text type:text stage_id:m2o_named probability:number expected_revenue:money "
+            "prorated_revenue:money partner_id:m2o user_id:m2o_named team_id:m2o_named "
+            "active:bool priority:text date_open:datetime date_closed:datetime "
+            "date_deadline:date won_status:text lost_reason_id:m2o_named"
+        ),
+    ),
+)
+
+MODELS_BY_NAME = {spec.model: spec for spec in MODELS}

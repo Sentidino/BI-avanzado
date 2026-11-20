@@ -34,9 +34,14 @@ async function AdminLinks() {
   const user = await getCurrentUser();
   if (!hasRole(user.role, "cliente_admin")) return null;
   return (
-    <Button asChild variant="ghost" size="sm">
-      <Link href="/ajustes/conexion">Conexión</Link>
-    </Button>
+    <>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/ajustes/conexion">Conexión</Link>
+      </Button>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/ajustes/datos">Datos</Link>
+      </Button>
+    </>
   );
 }
 
@@ -44,12 +49,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className="border-b bg-card">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-3 sm:gap-6">
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-0">
+          {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
+          <div className="contents sm:flex sm:items-center sm:gap-6">
             <Link href="/" aria-label="Inicio">
               <Brand />
             </Link>
-            <nav aria-label="Principal" className="flex items-center gap-1 text-sm">
+            <nav
+              aria-label="Principal"
+              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:py-0"
+            >
               <Button asChild variant="ghost" size="sm">
                 <Link href="/estado">Estado</Link>
               </Button>

@@ -105,12 +105,15 @@ class OdooClient(ABC):
         offset: int = 0,
         limit: int | None = None,
         order: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         kwargs: dict[str, Any] = {"domain": list(domain), "fields": list(fields), "offset": offset}
         if limit is not None:
             kwargs["limit"] = limit
         if order is not None:
             kwargs["order"] = order
+        if context:
+            kwargs["context"] = context
         result = self.call(model, "search_read", **kwargs)
         return _expect_list(result)
 
