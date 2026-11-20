@@ -1,12 +1,14 @@
 from datetime import datetime
 
 import pytest
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine
 
 from engine import __version__
 from engine.config import get_settings, sqlalchemy_url
+from engine.migrate import alembic_config
 
 
 def test_health_es_publica(client: TestClient) -> None:
@@ -46,7 +48,10 @@ def test_status_devuelve_version_base_de_datos_y_hora(
     assert body["version"] == __version__
     assert datetime.fromisoformat(body["time"]).tzinfo is not None
     assert body["database"]["connected"] is True
-    assert body["database"]["migration"] == "0001"
+    assert (
+        body["database"]["migration"]
+        == ScriptDirectory.from_config(alembic_config()).get_current_head()
+    )
     assert body["database"]["server_version"]
     assert body["database"]["error"] is None
 

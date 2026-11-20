@@ -11,10 +11,14 @@ class Settings(BaseSettings):
 
     database_url: SecretStr | None = Field(default=None, alias="DATABASE_URL")
     engine_shared_secret: SecretStr | None = Field(default=None, alias="ENGINE_SHARED_SECRET")
-    # Se usa a partir de la fase 2 para cifrar las claves de Odoo.
+    # Clave AES-256 (32 bytes en base64) con la que se cifran las API keys de Odoo.
     credentials_encryption_key: SecretStr | None = Field(
         default=None, alias="CREDENTIALS_ENCRYPTION_KEY"
     )
+    # Ajustes opcionales del conector de Odoo.
+    odoo_requests_per_second: float = Field(default=5.0, gt=0, alias="ODOO_REQUESTS_PER_SECOND")
+    odoo_timeout_seconds: float = Field(default=30.0, gt=0, alias="ODOO_TIMEOUT_SECONDS")
+    odoo_max_retries: int = Field(default=3, ge=0, alias="ODOO_MAX_RETRIES")
 
 
 @lru_cache
