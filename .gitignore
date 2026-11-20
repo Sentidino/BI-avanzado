@@ -1,0 +1,33 @@
+# Secretos: ningún .env entra en el repositorio (solo los .env.example)
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.pnpm-debug.log*
+npm-debug.log*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Vercel
+.vercel/
+
+# Pruebas de navegador
+test-results/
+playwright-report/
+
+# Sistema
+.DS_Store
+*.pem
