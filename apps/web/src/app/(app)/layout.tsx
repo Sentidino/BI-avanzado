@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Brand } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ROLE_LABELS } from "@/lib/roles";
+import { hasRole, ROLE_LABELS } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 import { logout } from "./actions";
@@ -29,6 +29,17 @@ async function UserMenu() {
   );
 }
 
+/** Enlaces que solo ven los administradores. La página vuelve a comprobar el rol. */
+async function AdminLinks() {
+  const user = await getCurrentUser();
+  if (!hasRole(user.role, "cliente_admin")) return null;
+  return (
+    <Button asChild variant="ghost" size="sm">
+      <Link href="/ajustes/conexion">Conexión</Link>
+    </Button>
+  );
+}
+
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
@@ -42,6 +53,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <Button asChild variant="ghost" size="sm">
                 <Link href="/estado">Estado</Link>
               </Button>
+              <Suspense fallback={null}>
+                <AdminLinks />
+              </Suspense>
             </nav>
           </div>
           <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-md bg-muted" />}>

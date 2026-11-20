@@ -42,21 +42,34 @@ export class EngineError extends Error {
   }
 }
 
+type EngineRequest = {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  body?: unknown;
+  /** Tenant de la sesión. El motor lo exige en las rutas de datos. */
+  tenantId?: string;
+  timeoutMs?: number;
+};
+
 /** Llamada autenticada al motor. Solo se ejecuta en el servidor: el secreto nunca sale de aquí. */
-async function engineFetch(path: string, init: RequestInit = {}): Promise<unknown> {
+export async function engineFetch(path: string, request: EngineRequest = {}): Promise<unknown> {
   const secret = process.env.ENGINE_SHARED_SECRET;
   if (!secret) {
     throw new EngineError("config", "Falta la variable de entorno ENGINE_SHARED_SECRET.");
   }
   const base = resolveEngineUrl(process.env.ENGINE_URL, process.env.VERCEL_GIT_COMMIT_REF);
 
+  const headers: Record<string, string> = { "X-Engine-Secret": secret, Accept: "application/json" };
+  if (request.tenantId) headers["X-Tenant-Id"] = request.tenantId;
+  if (request.body !== undefined) headers["Content-Type"] = "application/json";
+
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
-      ...init,
-      headers: { ...init.headers, "X-Engine-Secret": secret, Accept: "application/json" },
+      method: request.method ?? "GET",
+      headers,
+      body: request.body === undefined ? undefined : JSON.stringify(request.body),
       cache: "no-store",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(request.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
   } catch {
     throw new EngineError("unreachable", "El motor no responde.");
