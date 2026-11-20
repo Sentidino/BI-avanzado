@@ -13,7 +13,9 @@ import {
 import { safeInternalPath } from "@/lib/request";
 
 describe("rutas públicas", () => {
-  it("solo /login y /setup son públicas", () => {
+  it("solo /login, /setup y la tarea programada son públicas", () => {
+    expect(isPublicPath("/api/cron/sync")).toBe(true);
+    expect(isPublicPath("/api/cronica")).toBe(false);
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/setup")).toBe(true);
     expect(isPublicPath("/")).toBe(false);
