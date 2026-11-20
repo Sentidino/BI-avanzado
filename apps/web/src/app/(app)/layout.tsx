@@ -41,6 +41,9 @@ async function AdminLinks() {
       <Button asChild variant="ghost" size="sm">
         <Link href="/ajustes/datos">Datos</Link>
       </Button>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/ajustes/plan-de-cuentas">Plan de cuentas</Link>
+      </Button>
     </>
   );
 }
