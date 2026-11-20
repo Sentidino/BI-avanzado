@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -65,6 +66,8 @@ class FakeOdoo:
     models: dict[str, list[dict[str, Any]]] = field(default_factory=default_models)
     denied_models: set[str] = field(default_factory=set)
     api_blocked: bool = False
+    # Campos que esta versión de Odoo no tiene, por modelo.
+    missing_fields: dict[str, set[str]] = field(default_factory=dict)
     requests: list[httpx.Request] = field(default_factory=list)
 
     @classmethod
@@ -138,14 +141,20 @@ class FakeOdoo:
             matched = [r for r in rows if _matches(r, kwargs.get("domain") or [])]
             if method == "search_count":
                 return len(matched)
-            matched.sort(key=lambda r: r["id"])
+            matched = _sorted(matched, kwargs.get("order") or "id")
             offset = kwargs.get("offset", 0)
             limit = kwargs.get("limit")
             matched = matched[offset : offset + limit if limit else None]
             wanted = kwargs.get("fields") or []
-            return [{"id": r["id"], **{f: r.get(f) for f in wanted if f != "id"}} for r in matched]
+            # Como Odoo: un campo vacío se devuelve como False.
+            return [
+                {"id": r["id"], **{f: r.get(f, False) for f in wanted if f != "id"}}
+                for r in matched
+            ]
         if method == "fields_get":
-            return {"name": {"string": "Nombre", "type": "char", "store": True}}
+            names = {key for row in rows for key in row} | {"name", "write_date", "create_date"}
+            names -= self.missing_fields.get(model, set())
+            return {name: {"string": name, "type": "char", "store": True} for name in names}
         if method in ("formatted_read_group", "read_group"):
             return self._group(rows, method, kwargs)
         raise AttributeError(method)
@@ -156,14 +165,14 @@ class FakeOdoo:
         groupby = kwargs["groupby"]
         aggregates = kwargs["aggregates"] if method == "formatted_read_group" else kwargs["fields"]
         groups: dict[Any, list[dict[str, Any]]] = {}
-        for row in rows:
+        for row in [r for r in rows if _matches(r, kwargs.get("domain") or [])]:
             groups.setdefault(tuple(json.dumps(row.get(g)) for g in groupby), []).append(row)
         result = []
         for members in groups.values():
             item: dict[str, Any] = {g: members[0].get(g) for g in groupby}
             for aggregate in aggregates:
                 name = aggregate.split(":", 1)[0]
-                total = round(sum(m.get(name, 0) for m in members), 2)
+                total = float(sum(Decimal(str(m.get(name) or 0)) for m in members))
                 # La API clásica devuelve «debit»; la nueva, «debit:sum».
                 item[aggregate if method == "formatted_read_group" else name] = total
             item["__count"] = len(members)
@@ -225,16 +234,44 @@ class FakeOdoo:
         return _rpc_error("builtins.Exception", "servicio desconocido")
 
 
+_COMPARE = {
+    ">": lambda a, b: a > b,
+    ">=": lambda a, b: a >= b,
+    "<": lambda a, b: a < b,
+    "<=": lambda a, b: a <= b,
+}
+
+
+def _value(row: dict[str, Any], name: str) -> Any:
+    value = row.get(name, False)
+    # Un many2one se compara por su id.
+    return value[0] if isinstance(value, list) and len(value) == 2 else value
+
+
 def _matches(row: dict[str, Any], domain: list[Any]) -> bool:
     for field_name, operator, value in domain:
-        actual = row.get(field_name)
-        if operator == "=" and actual != value:
-            return False
-        if operator == ">" and not actual > value:
-            return False
-        if operator == "in" and actual not in value:
+        if "." in field_name:  # filtros por campos relacionados: el simulador no los evalúa
+            continue
+        actual = _value(row, field_name)
+        if operator == "=":
+            if (actual or False) != (value or False):
+                return False
+        elif operator == "in":
+            if actual not in value:
+                return False
+        elif actual is False or actual is None:
+            return False  # como en SQL: NULL no cumple ninguna comparación
+        elif not _COMPARE[operator](actual, value):
             return False
     return True
+
+
+def _sorted(rows: list[dict[str, Any]], order: str) -> list[dict[str, Any]]:
+    result = list(rows)
+    for term in reversed([t.strip() for t in order.split(",")]):
+        name, _, direction = term.partition(" ")
+        result.sort(key=lambda r: (_value(r, name) or 0,), reverse=direction.strip() == "desc")
+    return result
 
 
 def _json2_error(status: int, name: str, message: str) -> httpx.Response:

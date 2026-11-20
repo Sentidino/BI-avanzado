@@ -38,7 +38,8 @@ def clean_db() -> Iterator[Engine]:
 
     def reset() -> None:
         with engine.begin() as conn:
-            conn.execute(text("DROP SCHEMA public CASCADE"))
+            for schema in ("mart", "raw", "public"):
+                conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
             conn.execute(text("CREATE SCHEMA public"))
 
     reset()

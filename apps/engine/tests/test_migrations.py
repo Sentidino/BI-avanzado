@@ -16,22 +16,72 @@ def test_la_migracion_crea_las_tablas(migrated_db: Engine) -> None:
 
 def test_modelos_y_migraciones_coinciden(migrated_db: Engine) -> None:
     with migrated_db.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+        context = MigrationContext.configure(
+            conn,
+            opts={
+                "include_schemas": True,
+                "include_name": lambda name, type_, _parents: (
+                    name in (None, "raw") if type_ == "schema" else True
+                ),
+            },
+        )
+        diff = compare_metadata(context, Base.metadata)
     assert diff == []
 
 
 def test_la_migracion_se_puede_deshacer(migrated_db: Engine) -> None:
     command.downgrade(alembic_config(), "base")
-    assert set(inspect(migrated_db).get_table_names()) == {"alembic_version"}
+    inspector = inspect(migrated_db)
+    assert set(inspector.get_table_names()) == {"alembic_version"}
+    assert {"raw", "mart"}.isdisjoint(inspector.get_schema_names())
 
 
 def test_todas_las_tablas_de_datos_llevan_tenant_id(migrated_db: Engine) -> None:
     inspector = inspect(migrated_db)
-    for table in inspector.get_table_names():
-        if table in {"tenants", "alembic_version"}:
-            continue
-        columns = {column["name"] for column in inspector.get_columns(table)}
-        assert "tenant_id" in columns, f"{table} no tiene tenant_id"
+    checked = 0
+    for schema in ("public", "raw"):
+        for table in inspector.get_table_names(schema=schema):
+            if table in {"tenants", "alembic_version"}:
+                continue
+            columns = {column["name"] for column in inspector.get_columns(table, schema=schema)}
+            assert "tenant_id" in columns, f"{schema}.{table} no tiene tenant_id"
+            checked += 1
+    assert checked >= 25
+    for view in inspector.get_materialized_view_names(schema="mart"):
+        columns = {column["name"] for column in inspector.get_columns(view, schema="mart")}
+        assert "tenant_id" in columns, f"mart.{view} no tiene tenant_id"
+
+
+def test_el_dinero_nunca_es_coma_flotante(migrated_db: Engine) -> None:
+    with migrated_db.connect() as conn:
+        floats = (
+            conn.execute(
+                text(
+                    "SELECT table_schema || '.' || table_name || '.' || column_name "
+                    "FROM information_schema.columns "
+                    "WHERE table_schema IN ('public', 'raw', 'mart') "
+                    "AND data_type IN ('real', 'double precision')"
+                )
+            )
+            .scalars()
+            .all()
+        )
+        # Las vistas materializadas no aparecen en information_schema: se miran aparte.
+        mart_floats = (
+            conn.execute(
+                text(
+                    "SELECT c.relname || '.' || a.attname FROM pg_attribute a "
+                    "JOIN pg_class c ON c.oid = a.attrelid "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'mart' AND a.attnum > 0 "
+                    "AND a.atttypid IN ('float4'::regtype, 'float8'::regtype)"
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert floats == []
+    assert mart_floats == []
 
 
 def _tenant(conn) -> str:  # type: ignore[no-untyped-def]

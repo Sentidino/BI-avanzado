@@ -262,3 +262,19 @@ def delete_api_key(tenant: TenantId, db: Db) -> ConnectionOut:
         row.last_test_result = None
         db.commit()
     return _view(row)
+
+
+def open_saved_client(db: Session, tenant: uuid.UUID, factory: ClientFactory) -> OdooClient:
+    """Cliente de Odoo con la conexión guardada del tenant. Lo usa la sincronización."""
+    row = _load(db, tenant)
+    if row is None or row.api_key_encrypted is None:
+        raise errors.OdooError(
+            "sin_conexion",
+            "No hay una conexión a Odoo guardada.",
+            "Configura la conexión en Ajustes > Conexión.",
+        )
+    payload = ConnectionInput(url=row.url, database=row.database, login=row.login)
+    credentials = OdooCredentials(
+        database=row.database, login=row.login, api_key=_resolve_api_key(payload, row, tenant)
+    )
+    return factory(parse_odoo_url(row.url), credentials)

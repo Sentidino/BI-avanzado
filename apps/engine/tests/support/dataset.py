@@ -1,0 +1,218 @@
+"""Contabilidad pequeña y conocida para probar la sincronización de principio a fin."""
+
+from typing import Any
+
+EUR = [125, "EUR"]
+
+
+def _stamp(n: int) -> str:
+    """Fechas de modificación crecientes y distintas."""
+    return f"2026-03-{1 + n // 3600:02d} {n % 3600 // 60 + 8:02d}:{n % 60:02d}:00"
+
+
+def accounting_models() -> dict[str, list[dict[str, Any]]]:
+    counter = iter(range(1, 10_000))
+
+    def rec(**values: Any) -> dict[str, Any]:
+        stamp = _stamp(next(counter))
+        return {"create_date": stamp, "write_date": stamp, **values}
+
+    companies = [
+        rec(id=1, name="Empresa Demo", currency_id=EUR, fiscalyear_last_month="12"),
+        rec(id=2, name="Filial Lisboa", currency_id=EUR, fiscalyear_last_month="12"),
+    ]
+    partners = [
+        rec(
+            id=10,
+            name="Cliente Uno",
+            vat="ESA00000001",
+            customer_rank=3,
+            supplier_rank=0,
+            is_company=True,
+            active=True,
+            country_id=[68, "España"],
+            city="Vigo",
+        ),
+        rec(id=11, name="Cliente Archivado", customer_rank=1, supplier_rank=0, active=False),
+        rec(id=12, name="Proveedor Uno", customer_rank=0, supplier_rank=2, active=True),
+    ]
+    accounts = [
+        rec(
+            id=430, code="430000", name="Clientes", account_type="asset_receivable", reconcile=True
+        ),
+        rec(id=700, code="700000", name="Ventas", account_type="income"),
+        rec(id=572, code="572000", name="Bancos", account_type="asset_cash"),
+        rec(id=477, code="477000", name="IVA repercutido", account_type="liability_current"),
+    ]
+    journals = [
+        rec(id=1, name="Ventas", code="VEN", type="sale", company_id=[1, "Empresa Demo"]),
+        rec(id=2, name="Banco", code="BNK", type="bank", company_id=[1, "Empresa Demo"]),
+        rec(id=3, name="Ventas Lisboa", code="VLI", type="sale", company_id=[2, "Filial Lisboa"]),
+    ]
+
+    moves: list[dict[str, Any]] = []
+    lines: list[dict[str, Any]] = []
+
+    def invoice(move_id: int, company: int, date: str, base: str, state: str = "posted") -> None:
+        tax = f"{float(base) * 0.21:.2f}"
+        total = f"{float(base) + float(tax):.2f}"
+        company_ref = [company, companies[company - 1]["name"]]
+        journal = [1, "Ventas"] if company == 1 else [3, "Ventas Lisboa"]
+        moves.append(
+            rec(
+                id=move_id,
+                name=f"FAC/{move_id:04d}",
+                move_type="out_invoice",
+                state=state,
+                date=date,
+                invoice_date=date,
+                partner_id=[10, "Cliente Uno"],
+                journal_id=journal,
+                company_id=company_ref,
+                currency_id=EUR,
+                amount_untaxed=float(base),
+                amount_tax=float(tax),
+                amount_total=float(total),
+                payment_state="not_paid",
+            )
+        )
+        for offset, (account, debit, credit) in enumerate(
+            [(430, total, "0"), (700, "0", base), (477, "0", tax)]
+        ):
+            lines.append(
+                rec(
+                    id=move_id * 10 + offset,
+                    move_id=[move_id, f"FAC/{move_id:04d}"],
+                    move_name=f"FAC/{move_id:04d}",
+                    date=date,
+                    parent_state=state,
+                    account_id=[account, str(account)],
+                    partner_id=[10, "Cliente Uno"],
+                    journal_id=journal,
+                    company_id=company_ref,
+                    currency_id=EUR,
+                    company_currency_id=EUR,
+                    debit=float(debit),
+                    credit=float(credit),
+                    balance=float(debit) - float(credit),
+                    amount_currency=float(debit) - float(credit),
+                    name="Factura",
+                    display_type="product" if account == 700 else "payment_term",
+                    analytic_distribution={"7": 100.0} if account == 700 else False,
+                )
+            )
+
+    invoice(1, 1, "2026-01-15", "100.10")
+    invoice(2, 1, "2026-01-28", "0.20")
+    invoice(3, 1, "2026-02-03", "2500.00")
+    invoice(4, 2, "2026-02-10", "999.99")
+    invoice(5, 1, "2026-03-01", "333.33")
+    invoice(6, 1, "2026-03-05", "50.00", state="draft")
+    # Una nota dentro de una factura: no es un apunte contable.
+    lines.append(
+        rec(
+            id=59,
+            move_id=[5, "FAC/0005"],
+            move_name="FAC/0005",
+            date="2026-03-01",
+            parent_state="posted",
+            account_id=False,
+            company_id=[1, "Empresa Demo"],
+            debit=0.0,
+            credit=0.0,
+            balance=0.0,
+            name="Gracias por su compra",
+            display_type="line_note",
+        )
+    )
+
+    orders = [
+        rec(
+            id=1,
+            name="S0001",
+            state="sale",
+            date_order="2026-01-10 09:30:00",
+            partner_id=[10, "Cliente Uno"],
+            user_id=[7, "Usuario BI"],
+            company_id=[1, "Empresa Demo"],
+            currency_id=EUR,
+            currency_rate=1.0,
+            amount_untaxed=100.1,
+            amount_total=121.12,
+        ),
+    ]
+    order_lines = [
+        rec(
+            id=1,
+            order_id=[1, "S0001"],
+            product_id=[5, "Tornillo"],
+            name="Tornillo",
+            product_uom_qty=10.0,
+            price_unit=10.01,
+            price_subtotal=100.1,
+            price_total=121.12,
+            company_id=[1, "Empresa Demo"],
+            currency_id=EUR,
+            display_type=False,
+        ),
+        rec(
+            id=2,
+            order_id=[1, "S0001"],
+            name="Sección",
+            display_type="line_section",
+            company_id=[1, "Empresa Demo"],
+        ),
+    ]
+    leads = [
+        rec(
+            id=1,
+            name="Proyecto ERP",
+            type="opportunity",
+            stage_id=[2, "Propuesta"],
+            probability=40.0,
+            expected_revenue=12000.0,
+            prorated_revenue=4800.0,
+            partner_id=[10, "Cliente Uno"],
+            company_id=[1, "Empresa Demo"],
+            active=True,
+        ),
+        rec(id=2, name="Contacto web", type="lead", active=True, company_id=[1, "Empresa Demo"]),
+    ]
+
+    return {
+        "res.users": [
+            {
+                "id": 7,
+                "name": "Usuario BI",
+                "login": "bi@example.com",
+                "company_id": [1, "Empresa Demo"],
+                "company_ids": [1, 2],
+            }
+        ],
+        "res.company": companies,
+        "res.currency": [rec(id=125, name="EUR", symbol="€", decimal_places=2, active=True)],
+        "res.currency.rate": [],
+        "res.partner": partners,
+        "product.category": [rec(id=1, name="Tornillería", complete_name="Todos / Tornillería")],
+        "product.product": [
+            rec(
+                id=5,
+                name="Tornillo",
+                default_code="T-01",
+                categ_id=[1, "Tornillería"],
+                list_price=10.01,
+                standard_price=4.5,
+                active=True,
+            )
+        ],
+        "account.account": accounts,
+        "account.journal": journals,
+        "account.analytic.account": [rec(id=7, name="Proyecto A", plan_id=[1, "Proyectos"])],
+        "account.analytic.line": [],
+        "account.move": moves,
+        "account.move.line": lines,
+        "sale.order": orders,
+        "sale.order.line": order_lines,
+        "crm.lead": leads,
+        # Compras e inventario no están instalados: sus modelos no existen.
+    }

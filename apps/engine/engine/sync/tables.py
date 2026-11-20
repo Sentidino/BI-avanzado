@@ -1,0 +1,85 @@
+"""Tablas del esquema `raw`, generadas a partir de la especificación de modelos."""
+
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    Table,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.types import TypeEngine
+
+from engine.models import Base
+from engine.sync.spec import MODELS, Field, FieldKind, ModelSpec
+
+RAW_SCHEMA = "raw"
+
+# Importes: 6 decimales cubren precios unitarios con más precisión que la moneda.
+MONEY = Numeric(24, 6)
+NUMBER = Numeric(28, 12)
+
+_TYPES: dict[FieldKind, TypeEngine[Any]] = {
+    "text": Text(),
+    "int": BigInteger(),
+    "bool": Boolean(),
+    "money": MONEY,
+    "number": NUMBER,
+    "date": Date(),
+    "datetime": DateTime(timezone=True),
+    "m2o": BigInteger(),
+    "m2o_named": BigInteger(),
+    # Un valor vacío se guarda como NULL de SQL, no como el literal JSON null.
+    "json": JSONB(none_as_null=True),
+}
+
+
+def column_names(field: Field) -> list[str]:
+    return [field.name, f"{field.name}_name"] if field.kind == "m2o_named" else [field.name]
+
+
+def _build(spec: ModelSpec) -> Table:
+    columns: list[Column[Any]] = [
+        Column(
+            "tenant_id",
+            UUID(as_uuid=True),
+            ForeignKey("tenants.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        Column("odoo_id", BigInteger, primary_key=True, autoincrement=False),
+        Column("company_id", BigInteger),
+        Column("create_date", DateTime(timezone=True)),
+        Column("write_date", DateTime(timezone=True)),
+        Column("synced_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    ]
+    for field in spec.fields:
+        columns.append(Column(field.name, _TYPES[field.kind]))
+        if field.kind == "m2o_named":
+            columns.append(Column(f"{field.name}_name", Text))
+    return Table(spec.table, Base.metadata, *columns, schema=RAW_SCHEMA)
+
+
+RAW_TABLES: dict[str, Table] = {spec.model: _build(spec) for spec in MODELS}
+
+# Índices según los filtros habituales de los informes.
+_lines = RAW_TABLES["account.move.line"]
+Index("ix_raw_aml_fecha", _lines.c.tenant_id, _lines.c.company_id, _lines.c.date)
+Index("ix_raw_aml_cuenta", _lines.c.tenant_id, _lines.c.account_id, _lines.c.date)
+Index("ix_raw_aml_asiento", _lines.c.tenant_id, _lines.c.move_id)
+Index("ix_raw_aml_contacto", _lines.c.tenant_id, _lines.c.partner_id)
+_moves = RAW_TABLES["account.move"]
+Index("ix_raw_am_fecha", _moves.c.tenant_id, _moves.c.company_id, _moves.c.date)
+_sol = RAW_TABLES["sale.order.line"]
+Index("ix_raw_sol_pedido", _sol.c.tenant_id, _sol.c.order_id)
+_pol = RAW_TABLES["purchase.order.line"]
+Index("ix_raw_pol_pedido", _pol.c.tenant_id, _pol.c.order_id)
+
+__all__ = ["MONEY", "NUMBER", "RAW_SCHEMA", "RAW_TABLES", "column_names"]
