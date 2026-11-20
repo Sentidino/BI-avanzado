@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { EngineError, getEngineStatus, resolveEngineUrl } from "./engine";
+
+describe("resolveEngineUrl", () => {
+  it("usa la URL tal cual y quita la barra final", () => {
+    expect(resolveEngineUrl("https://motor.example.com/", undefined)).toBe(
+      "https://motor.example.com",
+    );
+  });
+
+  it("añade https si falta el protocolo", () => {
+    expect(resolveEngineUrl("motor.example.com", undefined)).toBe("https://motor.example.com");
+  });
+
+  it("sustituye {branch} por la rama normalizada como hace Vercel", () => {
+    expect(
+      resolveEngineUrl("https://motor-git-{branch}-equipo.vercel.app", "Fase-2/Conexión_Odoo"),
+    ).toBe("https://motor-git-fase-2-conexi-n-odoo-equipo.vercel.app");
+  });
+
+  it("falla con un mensaje claro si falta la variable o la rama", () => {
+    expect(() => resolveEngineUrl(undefined, "main")).toThrow(/ENGINE_URL/);
+    expect(() => resolveEngineUrl("https://m-git-{branch}.vercel.app", undefined)).toThrow(
+      /rama/,
+    );
+  });
+});
+
+describe("getEngineStatus", () => {
+  const status = {
+    version: "0.1.0",
+    time: "2026-11-20T20:00:00.123456+00:00",
+    database: {
+      connected: true,
+      latency_ms: 12,
+      server_version: "16.4",
+      migration: "0001",
+      error: null,
+    },
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function setup(response: Response | Error) {
+    vi.stubEnv("ENGINE_URL", "https://motor.example.com");
+    vi.stubEnv("ENGINE_SHARED_SECRET", "secreto");
+    const fetchMock = vi.fn(async () => {
+      if (response instanceof Error) throw response;
+      return response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("llama a /status con la cabecera X-Engine-Secret y sin caché", async () => {
+    const fetchMock = setup(Response.json(status));
+    await expect(getEngineStatus()).resolves.toEqual(status);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://motor.example.com/status");
+    expect(new Headers(init.headers).get("X-Engine-Secret")).toBe("secreto");
+    expect(init.cache).toBe("no-store");
+  });
+
+  it.each([
+    ["unauthorized", new Response("{}", { status: 401 })],
+    ["unreachable", new Response("{}", { status: 500 })],
+    ["unreachable", new TypeError("fetch failed")],
+    ["invalid", new Response("<html>", { status: 200 })],
+    ["invalid", Response.json({ version: 1 })],
+  ] as const)("clasifica el fallo como %s", async (kind, response) => {
+    setup(response);
+    await expect(getEngineStatus()).rejects.toMatchObject({ name: "EngineError", kind });
+  });
+
+  it("no llama al motor si falta el secreto", async () => {
+    const fetchMock = setup(Response.json(status));
+    vi.stubEnv("ENGINE_SHARED_SECRET", "");
+    await expect(getEngineStatus()).rejects.toBeInstanceOf(EngineError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

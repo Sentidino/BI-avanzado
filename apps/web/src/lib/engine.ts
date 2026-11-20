@@ -1,0 +1,97 @@
+import "server-only";
+
+import { z } from "zod";
+
+const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * Dirección del motor. En las vistas previas de Vercel, ENGINE_URL puede llevar el marcador
+ * {branch} para apuntar al despliegue del motor de la misma rama:
+ *   https://mi-motor-git-{branch}-mi-equipo.vercel.app
+ */
+export function resolveEngineUrl(
+  raw: string | undefined,
+  branch: string | undefined,
+): string {
+  if (!raw) throw new EngineError("config", "Falta la variable de entorno ENGINE_URL.");
+  let url = raw.trim();
+  if (url.includes("{branch}")) {
+    if (!branch) {
+      throw new EngineError("config", "ENGINE_URL usa {branch} pero no se conoce la rama.");
+    }
+    // Misma normalización que aplica Vercel al nombre de la rama en sus URLs.
+    const slug = branch
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    url = url.replaceAll("{branch}", slug);
+  }
+  if (!/^https?:\/\//.test(url)) url = `https://${url}`;
+  return url.replace(/\/+$/, "");
+}
+
+export type EngineErrorKind = "config" | "unreachable" | "unauthorized" | "invalid";
+
+export class EngineError extends Error {
+  constructor(
+    readonly kind: EngineErrorKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = "EngineError";
+  }
+}
+
+/** Llamada autenticada al motor. Solo se ejecuta en el servidor: el secreto nunca sale de aquí. */
+async function engineFetch(path: string, init: RequestInit = {}): Promise<unknown> {
+  const secret = process.env.ENGINE_SHARED_SECRET;
+  if (!secret) {
+    throw new EngineError("config", "Falta la variable de entorno ENGINE_SHARED_SECRET.");
+  }
+  const base = resolveEngineUrl(process.env.ENGINE_URL, process.env.VERCEL_GIT_COMMIT_REF);
+
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { ...init.headers, "X-Engine-Secret": secret, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new EngineError("unreachable", "El motor no responde.");
+  }
+  if (response.status === 401) {
+    throw new EngineError("unauthorized", "El motor ha rechazado el secreto compartido.");
+  }
+  if (!response.ok) {
+    throw new EngineError("unreachable", `El motor ha respondido con un error ${response.status}.`);
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new EngineError("invalid", "El motor ha devuelto una respuesta que no es JSON.");
+  }
+}
+
+const engineStatusSchema = z.object({
+  version: z.string(),
+  time: z.iso.datetime({ offset: true }),
+  database: z.object({
+    connected: z.boolean(),
+    latency_ms: z.number().nullable(),
+    server_version: z.string().nullable(),
+    migration: z.string().nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export type EngineStatus = z.infer<typeof engineStatusSchema>;
+
+export async function getEngineStatus(): Promise<EngineStatus> {
+  const parsed = engineStatusSchema.safeParse(await engineFetch("/status"));
+  if (!parsed.success) {
+    throw new EngineError("invalid", "El motor ha devuelto un estado con formato inesperado.");
+  }
+  return parsed.data;
+}
