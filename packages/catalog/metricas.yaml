@@ -1,0 +1,503 @@
+# Catálogo de métricas de Sentidiño BI.
+#
+# Todas las cifras de la app salen de aquí: los dashboards, los informes y el asistente de IA
+# piden métricas por su id y el motor las calcula. Nadie más calcula.
+#
+# Campos de una métrica:
+#   id            Identificador estable. No se cambia una vez publicado.
+#   nombre        Nombre para el usuario.
+#   descripcion   Qué mide, en lenguaje llano. La lee también el asistente de IA.
+#   categoria     resultados | tesoreria | circulante | ventas | compras | comercial
+#   unidad        moneda | porcentaje | dias | unidades | veces
+#   sentido       sube_bueno | sube_malo | neutro   (para colorear las variaciones)
+#   calculo       Cómo se obtiene. Cuatro tipos:
+#
+#     lineas      Suma de saldos contables de una o varias líneas de informe (lineas.yaml).
+#                 `lineas` indica el signo de cada línea: -1 convierte un saldo acreedor
+#                 (ingresos, pasivo) en una cifra positiva.
+#                 `naturaleza`: flujo (movimiento del periodo), saldo (acumulado a fin de
+#                 periodo) o variacion (saldo final menos saldo inicial).
+#     hecho       Agregación sobre una tabla de hechos: suma, contar o contar_distintos.
+#                 `fecha` es la columna que sitúa el dato en el periodo; sin ella, la métrica
+#                 es una foto actual y no depende del periodo.
+#     formula     Operación entre métricas: + - * / y paréntesis. `dias` es el número de días
+#                 del periodo. Una división entre cero no da resultado.
+#     concentracion  Peso de los N mayores valores de una dimensión sobre el total.
+#
+# Las dimensiones y la granularidad admitidas se deducen del cálculo; no se escriben a mano.
+
+metricas:
+  # ============================ Resultados ============================
+  - id: ingresos
+    nombre: Ingresos
+    descripcion: Ventas de bienes y servicios del periodo, sin impuestos (importe neto de la cifra de negocios).
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {ingresos: -1}}
+
+  - id: otros_ingresos
+    nombre: Otros ingresos de explotación
+    descripcion: Subvenciones, ingresos accesorios y trabajos realizados para la propia empresa.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {otros_ingresos: -1}}
+
+  - id: coste_ventas
+    nombre: Coste de ventas
+    descripcion: Compras y consumos necesarios para producir lo vendido, con la variación de existencias.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_malo
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {coste_ventas: 1}}
+
+  - id: margen_bruto
+    nombre: Margen bruto
+    descripcion: Lo que queda de los ingresos después de restar el coste de ventas.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: ingresos - coste_ventas}
+
+  - id: margen_bruto_pct
+    nombre: Margen bruto (%)
+    descripcion: Margen bruto como porcentaje de los ingresos.
+    categoria: resultados
+    unidad: porcentaje
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: margen_bruto / ingresos * 100}
+
+  - id: gastos_personal
+    nombre: Gastos de personal
+    descripcion: Sueldos, seguridad social a cargo de la empresa y otros gastos sociales.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_malo
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {personal: 1}}
+
+  - id: otros_gastos_explotacion
+    nombre: Otros gastos de explotación
+    descripcion: Alquileres, suministros, servicios profesionales, tributos y demás gastos generales.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_malo
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {otros_gastos_explotacion: 1}}
+
+  - id: ebitda
+    nombre: EBITDA
+    descripcion: Resultado de la actividad antes de amortizaciones, intereses e impuestos.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: formula
+      expresion: ingresos + otros_ingresos - coste_ventas - gastos_personal - otros_gastos_explotacion
+
+  - id: ebitda_pct
+    nombre: EBITDA (%)
+    descripcion: EBITDA como porcentaje de los ingresos.
+    categoria: resultados
+    unidad: porcentaje
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: ebitda / ingresos * 100}
+
+  - id: amortizaciones
+    nombre: Amortizaciones y deterioros
+    descripcion: Pérdida de valor contable del inmovilizado y deterioros, netos de reversiones.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_malo
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {amortizaciones: 1}}
+
+  - id: resultado_explotacion
+    nombre: Resultado de explotación
+    descripcion: EBITDA menos amortizaciones y deterioros (EBIT).
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: ebitda - amortizaciones}
+
+  - id: resultado_financiero
+    nombre: Resultado financiero
+    descripcion: Ingresos financieros menos gastos financieros. Negativo si se pagan más intereses de los que se cobran.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {financieros: -1}}
+
+  - id: otros_resultados
+    nombre: Otros resultados
+    descripcion: Ingresos y gastos excepcionales, ajenos a la actividad ordinaria.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {otros_resultados: -1}}
+
+  - id: resultado_antes_impuestos
+    nombre: Resultado antes de impuestos
+    descripcion: Resultado de explotación más el resultado financiero y los otros resultados.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: resultado_explotacion + resultado_financiero + otros_resultados}
+
+  - id: impuesto_beneficios
+    nombre: Impuesto sobre beneficios
+    descripcion: Gasto por impuesto de sociedades contabilizado en el periodo.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_malo
+    calculo: {tipo: lineas, naturaleza: flujo, lineas: {impuestos: 1}}
+
+  - id: resultado_neto
+    nombre: Resultado neto
+    descripcion: Beneficio o pérdida final del periodo, después de impuestos.
+    categoria: resultados
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: resultado_antes_impuestos - impuesto_beneficios}
+
+  # ============================ Tesorería ============================
+  - id: tesoreria
+    nombre: Caja y bancos
+    descripcion: Dinero disponible en caja y cuentas bancarias al final del periodo.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: saldo, lineas: {tesoreria: 1}}
+
+  - id: variacion_circulante_operativo
+    nombre: Variación del circulante operativo
+    descripcion: Aumento de clientes y existencias menos aumento de proveedores durante el periodo. Si sube, la actividad ha absorbido caja.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_malo
+    calculo:
+      tipo: lineas
+      naturaleza: variacion
+      # Proveedores tiene saldo acreedor (negativo): sumado tal cual, resta.
+      lineas: {clientes: 1, existencias: 1, proveedores: 1}
+
+  - id: flujo_caja_operativo
+    nombre: Flujo de caja operativo
+    descripcion: Caja generada por la actividad. EBITDA menos la variación del circulante operativo y el impuesto sobre beneficios (método indirecto, aproximado).
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: ebitda - variacion_circulante_operativo - impuesto_beneficios}
+
+  - id: cobros_previstos
+    nombre: Cobros previstos
+    descripcion: Importe pendiente de cobro de las facturas de venta cuyo vencimiento cae en el periodo. Refleja la situación en la última sincronización.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: pendiente
+      fecha: vencimiento
+      filtros: [{campo: tipo, valor: venta}, {campo: abierta, valor: true}]
+
+  - id: pagos_previstos
+    nombre: Pagos previstos
+    descripcion: Importe pendiente de pago de las facturas de compra cuyo vencimiento cae en el periodo. Refleja la situación en la última sincronización.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_malo
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: pendiente
+      fecha: vencimiento
+      filtros: [{campo: tipo, valor: compra}, {campo: abierta, valor: true}]
+
+  # ============================ Circulante ============================
+  - id: clientes
+    nombre: Saldo de clientes (contable)
+    descripcion: Saldo contable de clientes y deudores al final del periodo, con impuestos.
+    categoria: circulante
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: lineas, naturaleza: saldo, lineas: {clientes: 1}}
+
+  - id: proveedores
+    nombre: Saldo de proveedores (contable)
+    descripcion: Saldo contable de proveedores y acreedores al final del periodo, con impuestos.
+    categoria: circulante
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: lineas, naturaleza: saldo, lineas: {proveedores: -1}}
+
+  - id: existencias
+    nombre: Existencias (contable)
+    descripcion: Valor contable de las existencias al final del periodo.
+    categoria: circulante
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: lineas, naturaleza: saldo, lineas: {existencias: 1}}
+
+  - id: fondo_maniobra
+    nombre: Fondo de maniobra
+    descripcion: Activo corriente menos pasivo corriente al final del periodo. Si es negativo, las deudas a corto plazo superan a lo que se puede convertir en dinero a corto plazo.
+    categoria: circulante
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: lineas
+      naturaleza: saldo
+      # Las líneas de pasivo tienen saldo acreedor (negativo): sumadas tal cual, restan.
+      lineas:
+        existencias: 1
+        clientes: 1
+        otros_activo_corriente: 1
+        tesoreria: 1
+        proveedores: 1
+        pasivo_corriente: 1
+
+  - id: periodo_medio_cobro
+    nombre: Periodo medio de cobro (DSO)
+    descripcion: Días que se tarda de media en cobrar una venta. Saldo de clientes entre los ingresos del periodo, por los días del periodo. El saldo incluye impuestos y los ingresos no, así que sobreestima ligeramente.
+    categoria: circulante
+    unidad: dias
+    sentido: sube_malo
+    calculo: {tipo: formula, expresion: clientes / ingresos * dias}
+
+  - id: periodo_medio_pago
+    nombre: Periodo medio de pago (DPO)
+    descripcion: Días que se tarda de media en pagar a proveedores. Saldo de proveedores entre las compras y gastos externos del periodo, por los días del periodo.
+    categoria: circulante
+    unidad: dias
+    sentido: neutro
+    calculo: {tipo: formula, expresion: proveedores / (coste_ventas + otros_gastos_explotacion) * dias}
+
+  - id: pendiente_cobro
+    nombre: Pendiente de cobro
+    descripcion: Importe que deben los clientes en facturas abiertas, hoy. Se puede desglosar por antigüedad del vencimiento (no vencido, 0-30, 31-60, 61-90 y más de 90 días) y por cliente.
+    categoria: circulante
+    unidad: moneda
+    sentido: sube_malo
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: pendiente
+      filtros: [{campo: tipo, valor: venta}, {campo: abierta, valor: true}]
+
+  - id: pendiente_pago
+    nombre: Pendiente de pago
+    descripcion: Importe que se debe a proveedores en facturas abiertas, hoy. Se puede desglosar por antigüedad del vencimiento y por proveedor.
+    categoria: circulante
+    unidad: moneda
+    sentido: neutro
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: pendiente
+      filtros: [{campo: tipo, valor: compra}, {campo: abierta, valor: true}]
+
+  # ============================ Ventas ============================
+  - id: facturacion
+    nombre: Facturación
+    descripcion: Base imponible de las facturas de venta emitidas en el periodo, restando las rectificativas. Sin impuestos.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: base
+      fecha: fecha
+      filtros: [{campo: tipo, valor: venta}]
+
+  - id: num_facturas
+    nombre: Facturas emitidas
+    descripcion: Número de facturas de venta emitidas en el periodo, sin contar rectificativas.
+    categoria: ventas
+    unidad: unidades
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: contar
+      fecha: fecha
+      filtros: [{campo: tipo, valor: venta}, {campo: rectificativa, valor: false}]
+
+  - id: ticket_medio
+    nombre: Ticket medio
+    descripcion: Importe medio por factura de venta. Facturación entre el número de facturas emitidas.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: facturacion / num_facturas}
+
+  - id: clientes_activos
+    nombre: Clientes activos
+    descripcion: Número de clientes distintos a los que se ha facturado en el periodo.
+    categoria: ventas
+    unidad: unidades
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: contar_distintos
+      campo: contacto_id
+      fecha: fecha
+      filtros: [{campo: tipo, valor: venta}]
+
+  - id: concentracion_clientes
+    nombre: Concentración en los 10 mayores clientes
+    descripcion: Porcentaje de la facturación del periodo que procede de los diez clientes que más compran. Cuanto más alto, más depende el negocio de pocos clientes.
+    categoria: ventas
+    unidad: porcentaje
+    sentido: sube_malo
+    calculo: {tipo: concentracion, metrica: facturacion, dimension: cliente, n: 10}
+
+  - id: pedidos
+    nombre: Pedidos de venta
+    descripcion: Número de pedidos de venta confirmados en el periodo.
+    categoria: ventas
+    unidad: unidades
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: ventas
+      agregacion: contar_distintos
+      campo: pedido_id
+      fecha: fecha
+      filtros: [{campo: confirmado, valor: true}]
+
+  - id: importe_pedidos
+    nombre: Importe de pedidos
+    descripcion: Base imponible de los pedidos de venta confirmados en el periodo, en la moneda de la empresa.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: ventas
+      agregacion: suma
+      campo: base_empresa
+      fecha: fecha
+      filtros: [{campo: confirmado, valor: true}]
+
+  - id: margen_pedidos
+    nombre: Margen de pedidos
+    descripcion: Margen de los pedidos de venta confirmados (venta menos coste), según el coste registrado en cada línea. Se puede desglosar por producto y categoría. Requiere que Odoo calcule márgenes en ventas.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: ventas
+      agregacion: suma
+      campo: margen
+      fecha: fecha
+      filtros: [{campo: confirmado, valor: true}]
+
+  - id: margen_pedidos_pct
+    nombre: Margen de pedidos (%)
+    descripcion: Margen de los pedidos confirmados como porcentaje de su importe.
+    categoria: ventas
+    unidad: porcentaje
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: margen_pedidos / importe_pedidos * 100}
+
+  # ============================ Compras y stock ============================
+  - id: compras
+    nombre: Compras
+    descripcion: Base imponible de las facturas de proveedor recibidas en el periodo, restando las rectificativas. Se puede desglosar por proveedor.
+    categoria: compras
+    unidad: moneda
+    sentido: neutro
+    calculo:
+      tipo: hecho
+      fuente: facturas
+      agregacion: suma
+      campo: base
+      fecha: fecha
+      filtros: [{campo: tipo, valor: compra}]
+
+  - id: valor_inventario
+    nombre: Valor del inventario
+    descripcion: Valor de las existencias en almacén según Odoo, hoy. Se puede desglosar por producto, categoría y ubicación.
+    categoria: compras
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: hecho, fuente: stock, agregacion: suma, campo: valor}
+
+  - id: rotacion_inventario
+    nombre: Rotación de inventario
+    descripcion: Veces que se renueva el inventario en el periodo. Coste de ventas entre el valor contable de las existencias a fin de periodo.
+    categoria: compras
+    unidad: veces
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: coste_ventas / existencias}
+
+  # ============================ Comercial ============================
+  - id: cartera_oportunidades
+    nombre: Cartera de oportunidades
+    descripcion: Ingreso esperado de las oportunidades abiertas en el CRM, hoy.
+    categoria: comercial
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: oportunidades
+      agregacion: suma
+      campo: ingreso_esperado
+      filtros: [{campo: estado, valor: abierta}]
+
+  - id: cartera_ponderada
+    nombre: Cartera ponderada
+    descripcion: Ingreso esperado de las oportunidades abiertas, ponderado por su probabilidad de cierre.
+    categoria: comercial
+    unidad: moneda
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: oportunidades
+      agregacion: suma
+      campo: ingreso_ponderado
+      filtros: [{campo: estado, valor: abierta}]
+
+  - id: oportunidades_ganadas
+    nombre: Oportunidades ganadas
+    descripcion: Número de oportunidades cerradas como ganadas en el periodo.
+    categoria: comercial
+    unidad: unidades
+    sentido: sube_bueno
+    calculo:
+      tipo: hecho
+      fuente: oportunidades
+      agregacion: contar
+      fecha: fecha_cierre
+      filtros: [{campo: estado, valor: ganada}]
+
+  - id: oportunidades_perdidas
+    nombre: Oportunidades perdidas
+    descripcion: Número de oportunidades cerradas como perdidas en el periodo.
+    categoria: comercial
+    unidad: unidades
+    sentido: sube_malo
+    calculo:
+      tipo: hecho
+      fuente: oportunidades
+      agregacion: contar
+      fecha: fecha_cierre
+      filtros: [{campo: estado, valor: perdida}]
+
+  - id: tasa_conversion
+    nombre: Tasa de conversión
+    descripcion: Porcentaje de oportunidades ganadas sobre el total de oportunidades cerradas en el periodo.
+    categoria: comercial
+    unidad: porcentaje
+    sentido: sube_bueno
+    calculo:
+      tipo: formula
+      expresion: oportunidades_ganadas / (oportunidades_ganadas + oportunidades_perdidas) * 100

@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from engine.models import Reconciliation, SyncRun, SyncSettings, SyncState
 from engine.odoo import errors
 from engine.routers.odoo import Db, ErrorOut, Factory, TenantId, open_saved_client
+from engine.sync.mart import MART_VIEWS
 from engine.sync.runner import DEFAULT_BUDGET_SECONDS, SyncBusyError, SyncRunner
 from engine.sync.spec import MODELS
 
@@ -122,7 +123,7 @@ def _progress(run: SyncRun, states: dict[str, SyncState]) -> str | None:
         )
         return f"{done} de {len(MODELS)} modelos" + (f" · {current}" if current else "")
     if run.stage == "transformar":
-        return f"{cursor.get('i', 0)} de 15 vistas"
+        return f"{cursor.get('i', 0)} de {len(MART_VIEWS)} vistas"
     if run.stage == "cuadrar" and "periodos" in cursor:
         return f"{cursor.get('i', 0)} de {len(cursor['periodos'])} periodos"
     return None
