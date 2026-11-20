@@ -52,6 +52,8 @@ Se definen en **Settings → Environment Variables** de cada proyecto, para *Pro
 | `ENGINE_SHARED_SECRET` | Aleatorio, 48 bytes o más. El mismo que en la interfaz |
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatorios en base64. Cifra las API keys de Odoo |
 
+Opcionales, para ajustar el conector de Odoo: `ODOO_REQUESTS_PER_SECOND` (5), `ODOO_TIMEOUT_SECONDS` (30) y `ODOO_MAX_RETRIES` (3).
+
 ### Interfaz
 
 | Variable | Valor |
@@ -109,6 +111,10 @@ Con los proyectos conectados al repositorio no hay que hacer nada más: cada pus
 - En la interfaz, tras entrar, la página **Estado** muestra la versión del motor, la base de datos conectada con la migración aplicada y la hora de la respuesta.
 
 Si **Estado** muestra un error, el propio mensaje indica qué variable revisar.
+
+## 7. Conectar el Odoo del cliente
+
+Lo hace el propio cliente, con un usuario de rol `cliente_admin`, en **Conexión**. Los detalles están en [`docs/conexion-odoo.md`](conexion-odoo.md).
 
 ## Límites de Vercel que afectan al producto
 

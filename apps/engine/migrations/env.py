@@ -9,7 +9,9 @@ from engine.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Sin desactivar los loggers ya creados: al migrar dentro de la app o de los tests,
+    # el resto de registros debe seguir funcionando.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

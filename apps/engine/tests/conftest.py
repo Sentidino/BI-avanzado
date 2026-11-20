@@ -13,6 +13,8 @@ DEFAULT_TEST_DB = "postgresql://postgres@localhost:5433/sentidino_test"
 # Se fijan antes de importar el motor para que la configuración las lea.
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_DB)
 os.environ["ENGINE_SHARED_SECRET"] = TEST_SECRET
+# Clave de cifrado solo para pruebas (32 bytes a cero).
+os.environ["CREDENTIALS_ENCRYPTION_KEY"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
 
 @pytest.fixture

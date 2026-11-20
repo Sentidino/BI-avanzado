@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    LargeBinary,
     SmallInteger,
     String,
     Text,
@@ -93,3 +94,30 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),)
+
+
+class OdooConnection(Base):
+    """Conexión al Odoo del cliente. La API key solo se guarda cifrada (AES-256-GCM)."""
+
+    __tablename__ = "odoo_connections"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), unique=True
+    )
+    url: Mapped[str] = mapped_column(Text)
+    database: Mapped[str] = mapped_column(String(200))
+    login: Mapped[str] = mapped_column(String(320))
+    api_key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    api_key_last4: Mapped[str | None] = mapped_column(String(4))
+    api: Mapped[str | None] = mapped_column(String(16))
+    odoo_version: Mapped[str | None] = mapped_column(String(50))
+    last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_test_ok: Mapped[bool | None] = mapped_column(Boolean)
+    last_test_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

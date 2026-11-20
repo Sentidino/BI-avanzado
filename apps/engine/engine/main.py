@@ -3,7 +3,7 @@
 from fastapi import Depends, FastAPI
 
 from engine import __version__
-from engine.routers import status
+from engine.routers import odoo, status
 from engine.security import require_engine_secret
 
 app = FastAPI(
@@ -25,3 +25,4 @@ def health() -> dict[str, str]:
 # Todas las demás rutas exigen X-Engine-Secret.
 protected = [Depends(require_engine_secret)]
 app.include_router(status.router, dependencies=protected)
+app.include_router(odoo.router, dependencies=protected)
