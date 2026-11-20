@@ -1,0 +1,26 @@
+# Sentidiño BI
+
+Business intelligence sobre Odoo, de Sentidiño Soluciones: dashboards financieros y de negocio con un asistente de IA que responde preguntas en lenguaje natural.
+
+| Ruta | Qué es |
+| :--- | :--- |
+| `apps/web` | Interfaz en Next.js: login, dashboards, informes y chat |
+| `apps/engine` | Motor en Python y FastAPI: conexión a Odoo, sincronización, KPIs y previsiones |
+| `packages/catalog` | Catálogo de métricas y plantillas de informes en YAML |
+| `docs/despliegue.md` | Cómo desplegar en Vercel y cómo trabajar en local |
+
+Las reglas del producto y la forma de trabajar están en [`CLAUDE.md`](CLAUDE.md).
+
+## Comprobaciones
+
+Interfaz:
+
+```bash
+pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web test
+```
+
+Motor (necesita un PostgreSQL de pruebas en `TEST_DATABASE_URL`):
+
+```bash
+cd apps/engine && uv run ruff check . && uv run mypy engine && uv run pytest
+```

@@ -1,0 +1,6 @@
+{
+  "name": "@sentidino/catalog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Catálogo de métricas y plantillas de informes en YAML, compartido por web y engine."
+}

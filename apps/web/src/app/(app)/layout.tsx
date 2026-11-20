@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { Brand } from "@/components/brand";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ROLE_LABELS } from "@/lib/roles";
+import { getCurrentUser } from "@/lib/session";
+
+import { logout } from "./actions";
+
+async function UserMenu() {
+  const user = await getCurrentUser();
+  return (
+    <div className="flex items-center gap-3">
+      <div className="hidden text-right text-sm leading-tight md:block">
+        <div className="font-medium">{user.name}</div>
+        <div className="text-muted-foreground">{user.email}</div>
+      </div>
+      <Badge variant="secondary" className="hidden sm:inline-flex">
+        {ROLE_LABELS[user.role]}
+      </Badge>
+      <form action={logout}>
+        <Button type="submit" variant="outline" size="sm">
+          Salir
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <>
+      <header className="border-b bg-card">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
+          <div className="flex items-center gap-3 sm:gap-6">
+            <Link href="/" aria-label="Inicio">
+              <Brand />
+            </Link>
+            <nav aria-label="Principal" className="flex items-center gap-1 text-sm">
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/estado">Estado</Link>
+              </Button>
+            </nav>
+          </div>
+          <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-md bg-muted" />}>
+            <UserMenu />
+          </Suspense>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+    </>
+  );
+}
