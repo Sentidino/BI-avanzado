@@ -63,6 +63,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:py-0"
             >
               <Button asChild variant="ghost" size="sm">
+                <Link href="/informes/flujo-de-caja-libre">Flujo de caja</Link>
+              </Button>
+              <Button asChild variant="ghost" size="sm">
                 <Link href="/estado">Estado</Link>
               </Button>
               <Suspense fallback={null}>

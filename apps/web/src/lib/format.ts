@@ -44,3 +44,99 @@ export function formatDuration(seconds: number): string {
   if (minutes < 60) return `${minutes} min ${total % 60} s`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+const euros = new Intl.NumberFormat(LOCALE, {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+  useGrouping: "always",
+});
+const eurosExact = new Intl.NumberFormat(LOCALE, {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  useGrouping: "always",
+});
+const compact = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1, useGrouping: "always" });
+const oneDecimal = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  useGrouping: "always",
+});
+const shortMonth = new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: "UTC" });
+const shortMonthYear = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "2-digit", timeZone: "UTC" });
+const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" });
+
+const utc = (value: string) => new Date(`${value.slice(0, 10)}T00:00:00Z`);
+
+/** Signo menos tipográfico (−), igual de ancho que el más: las cifras negativas se leen mejor. */
+const minus = (text: string) => text.replace("-", "\u2212");
+
+/** "1234.5" -> "1.235 €". Para titulares y gráficas; el detalle usa formatEurosExact. */
+export function formatEuros(value: string | number): string {
+  return minus(euros.format(Number(value)));
+}
+
+/** "1234.5" -> "1.234,50 €". */
+export function formatEurosExact(value: string | number): string {
+  return minus(eurosExact.format(Number(value)));
+}
+
+/** Ejes de gráficas: 1.250.000 -> "1,3 M€", 45.800 -> "45,8 k€", 950 -> "950 €". */
+export function formatEurosCompact(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return minus(`${compact.format(value / 1_000_000)} M€`);
+  if (abs >= 10_000) return minus(`${compact.format(value / 1_000)} k€`);
+  return minus(euros.format(value));
+}
+
+export function formatPercent(value: string | number): string {
+  return minus(`${oneDecimal.format(Number(value))} %`);
+}
+
+export function formatDays(value: string | number): string {
+  return `${integer.format(Math.round(Number(value)))} días`;
+}
+
+export function formatDecimal(value: string | number): string {
+  return minus(oneDecimal.format(Number(value)));
+}
+
+/** "2026-02-01" -> "feb". */
+export function formatMonthShort(value: string): string {
+  return shortMonth.format(utc(value)).replace(".", "");
+}
+
+/** "2026-02-01" -> "feb 26". */
+export function formatMonthYearShort(value: string): string {
+  return shortMonthYear.format(utc(value)).replace(".", "");
+}
+
+/** "2026-02-01" -> "1 feb 2026". */
+export function formatDate(value: string): string {
+  return dayMonthYear.format(utc(value));
+}
+
+export type Unit = "moneda" | "porcentaje" | "dias" | "unidades" | "veces" | "mes" | "meses";
+
+/** Valor de una métrica con su unidad. `null` se muestra como raya: no se inventa un cero. */
+export function formatValue(value: string | null, unit: Unit): string {
+  if (value === null) return "—";
+  switch (unit) {
+    case "moneda":
+      return formatEuros(value);
+    case "porcentaje":
+      return formatPercent(value);
+    case "dias":
+      return formatDays(value);
+    case "mes":
+      return formatMonth(value);
+    case "meses":
+      return `${formatDecimal(value)} meses`;
+    case "veces":
+      return `${formatDecimal(value)} ×`;
+    default:
+      return formatInteger(Number(value));
+  }
+}

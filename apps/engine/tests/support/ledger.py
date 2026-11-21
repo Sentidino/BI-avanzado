@@ -7,9 +7,22 @@ Empresa 1 (EUR), ejercicio natural. Resumen de la empresa 1:
                 personal 350 · otros gastos 150 · amortización 50 · intereses 20
                 EBITDA 580 · resultado neto 510
   Febrero 2026  ingresos 2.000 · otros ingresos 30 · impuesto 25 · EBITDA 2.030 · neto 2.005
+  Marzo 2026    sin ventas · inversión de 600 en un equipo · préstamo de 2.000 · amortización 10
   Enero 2025    ingresos 1.000 · otros gastos 300 · EBITDA 700
 
   Bancos        11.210 a fin de 2025 · 10.840 a fin de enero · 11.475 a fin de febrero
+                12.875 a fin de marzo
+
+  Flujo de caja (empresa 1)       enero    febrero    marzo    trimestre
+    EBITDA                          580      2.030        0        2.610
+    - impuesto sobre beneficios       0         25        0           25
+    - variación del circulante      930      1.370        0        2.300
+    = flujo de caja operativo      -350        635        0          285
+    - inversiones                     0          0      600          600
+    = flujo de caja libre          -350        635     -600         -315
+    + resultado financiero          -20          0        0          -20
+    + financiación neta               0          0    2.000        2.000
+    = variación de caja            -370        635    1.400        1.665
   Clientes      1.694 a fin de enero · 3.025 a fin de febrero
   Proveedores   363 a fin de 2025 · 1.028,50 a fin de enero · 544,50 a fin de febrero
 """
@@ -37,7 +50,8 @@ ACCOUNTS = {
     430000: ("Clientes", "asset_receivable"),
     472000: ("IVA soportado", "asset_current"),
     477000: ("IVA repercutido", "liability_current"),
-    520000: ("Deudas a corto plazo", "liability_current"),
+    170000: ("Deudas a largo plazo con entidades de crédito", "liability_non_current"),
+    475200: ("Hacienda Pública, acreedora por impuesto sobre sociedades", "liability_current"),
     572000: ("Bancos", "asset_cash"),
     600000: ("Compras de mercaderías", "expense_direct_cost"),
     610000: ("Variación de existencias", "expense_direct_cost"),
@@ -112,7 +126,11 @@ ENTRIES: list[tuple[str, int, str, list[tuple[int, str, str, int | None]]]] = [
     ),
     ("2026-02-15", 1, "posted", [(400000, "484", "0", P), (572000, "0", "484", P)]),
     ("2026-02-28", 1, "posted", [(572000, "30", "0", None), (759000, "0", "30", None)]),
-    ("2026-02-28", 1, "posted", [(630000, "25", "0", None), (520000, "0", "25", None)]),
+    ("2026-02-28", 1, "posted", [(630000, "25", "0", None), (475200, "0", "25", None)]),
+    # Marzo: se compra un equipo, se recibe un préstamo a largo plazo y se amortiza.
+    ("2026-03-05", 1, "posted", [(217000, "600", "0", None), (572000, "0", "600", None)]),
+    ("2026-03-15", 1, "posted", [(572000, "2000", "0", None), (170000, "0", "2000", None)]),
+    ("2026-03-31", 1, "posted", [(681000, "10", "0", None), (281000, "0", "10", None)]),
     # Borrador: no cuenta en nada.
     ("2026-03-10", 1, "draft", [(430000, "999", "0", A), (700000, "0", "999", A)]),
     # Empresa 2.

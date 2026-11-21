@@ -285,7 +285,8 @@ def test_campos_y_fuentes_del_catalogo_existen() -> None:
         ("100000", "patrimonio"),
         ("129000", "patrimonio"),
         ("170000", "pasivo_no_corriente"),
-        ("520000", "pasivo_corriente"),
+        ("520000", "deuda_corto_plazo"),
+        ("475200", "pasivo_corriente"),
         ("555000", "otros_activo_corriente"),
     ],
 )

@@ -11,8 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from engine.metrics import formula
 
 ENGINE_ROOT = Path(__file__).resolve().parent.parent
-# En Vercel el build copia el catálogo dentro del motor; en desarrollo se lee del monorepo.
-CATALOG_DIRS = (ENGINE_ROOT / "_catalog", ENGINE_ROOT.parent.parent.parent / "packages" / "catalog")
+# En desarrollo se lee del monorepo, que es la fuente. En Vercel la función solo contiene el
+# directorio del motor, así que el build deja una copia dentro (`engine/build.py`).
+CATALOG_DIRS = (ENGINE_ROOT.parent.parent.parent / "packages" / "catalog", ENGINE_ROOT / "_catalog")
 
 Unit = Literal["moneda", "porcentaje", "dias", "unidades", "veces"]
 Direction = Literal["sube_bueno", "sube_malo", "neutro"]
