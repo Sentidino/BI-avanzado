@@ -64,24 +64,32 @@ export async function getKpis(
   tenantId: string,
   ids: string[],
   state: FilterState,
+  /** Filtros cruzados que admiten todas estas métricas. */
+  cross: readonly CrossKey[] = [],
+  /** Filtros añadidos a mano, p. ej. un cliente visto como contacto en las métricas contables. */
+  extra: Record<string, (number | string)[]> = {},
 ): Promise<{ kpis: Kpi[]; meta: DashboardMeta }> {
-  const filtros = engineFilters(state);
+  const filtros = { ...engineFilters(state, cross), ...extra };
   const flows = ids.filter((id) => !SNAPSHOTS.has(id));
   const snapshots = ids.filter((id) => SNAPSHOTS.has(id));
   const [total, series, photo] = await Promise.all([
-    queryMetrics(tenantId, { metricas: flows, periodo: state.range, filtros, comparacion: state.comparison }),
-    queryMetrics(tenantId, {
-      metricas: flows,
-      periodo: trailingYear(state.range.hasta, todayInMadrid()),
-      filtros,
-      granularidad: "mes",
-    }),
+    flows.length
+      ? queryMetrics(tenantId, { metricas: flows, periodo: state.range, filtros, comparacion: state.comparison })
+      : Promise.resolve(null),
+    flows.length
+      ? queryMetrics(tenantId, {
+          metricas: flows,
+          periodo: trailingYear(state.range.hasta, todayInMadrid()),
+          filtros,
+          granularidad: "mes",
+        })
+      : Promise.resolve(null),
     snapshots.length
       ? queryMetrics(tenantId, { metricas: snapshots, periodo: state.range, filtros })
       : Promise.resolve(null),
   ]);
-  const row = total.filas[0];
-  const months = [...series.filas].sort((a, b) => (a.periodo ?? "").localeCompare(b.periodo ?? ""));
+  const row = total?.filas[0];
+  const months = [...(series?.filas ?? [])].sort((a, b) => (a.periodo ?? "").localeCompare(b.periodo ?? ""));
   const kpis = ids.map((id): Kpi => {
     const source = SNAPSHOTS.has(id) ? photo : total;
     const info = source?.metadatos.metricas[id];
@@ -108,7 +116,9 @@ export async function getKpis(
       serie: months.map((m) => ({ mes: m.periodo ?? "", valor: m.valores[id] ?? null })),
     };
   });
-  return { kpis, meta: metaOf(total) };
+  const source = total ?? photo;
+  if (!source) throw new EngineError("invalid", "No se ha pedido ninguna métrica.");
+  return { kpis, meta: metaOf(source) };
 }
 
 export type SeriesPoint = { periodo: string; valores: Record<string, string | null> };
@@ -118,12 +128,16 @@ export async function getSeries(
   tenantId: string,
   ids: string[],
   state: FilterState,
-  options: { range?: { desde: string; hasta: string }; cross?: readonly CrossKey[] } = {},
+  options: {
+    range?: { desde: string; hasta: string };
+    cross?: readonly CrossKey[];
+    extra?: Record<string, (number | string)[]>;
+  } = {},
 ): Promise<{ puntos: SeriesPoint[]; metricas: QueryResult["metadatos"]["metricas"] }> {
   const result = await queryMetrics(tenantId, {
     metricas: ids,
     periodo: options.range ?? state.range,
-    filtros: engineFilters(state, options.cross),
+    filtros: { ...engineFilters(state, options.cross), ...options.extra },
     granularidad: state.grain,
   });
   const puntos = result.filas
@@ -224,6 +238,53 @@ export async function getEntries(tenantId: string, request: EntriesRequest): Pro
   return parsed.data;
 }
 
+// --- Detalle de facturas ---------------------------------------------------------------------
+
+const invoiceSchema = z.object({
+  factura_id: z.number(),
+  numero: z.string().nullable(),
+  rectificativa: z.boolean(),
+  fecha: z.string().nullable(),
+  vencimiento: z.string().nullable(),
+  contacto_id: z.number().nullable(),
+  contacto: z.string().nullable(),
+  comercial: z.string().nullable(),
+  base: z.string(),
+  total: z.string(),
+  pendiente: z.string(),
+  dias_vencida: z.number(),
+  url_odoo: z.string().nullable(),
+});
+
+const invoicesSchema = z.object({
+  filas: z.array(invoiceSchema),
+  total: z.object({ filas: z.number(), base: z.string(), total: z.string(), pendiente: z.string() }),
+  metadatos: z.object({ limite: z.number(), desplazamiento: z.number(), truncado: z.boolean() }),
+});
+
+export type Invoice = z.infer<typeof invoiceSchema>;
+export type Invoices = z.infer<typeof invoicesSchema>;
+
+export type InvoicesRequest = {
+  tipo: "venta" | "compra";
+  periodo: { desde: string; hasta: string };
+  pendientes?: boolean;
+  filtros: Record<string, number[]>;
+  busqueda?: string;
+  orden?: "fecha" | "vencimiento" | "importe" | "pendiente" | "contacto";
+  sentido?: "asc" | "desc";
+  limite?: number;
+  desplazamiento?: number;
+};
+
+export async function getInvoices(tenantId: string, request: InvoicesRequest): Promise<Invoices> {
+  const parsed = invoicesSchema.safeParse(
+    await engineFetch("/reports/invoices", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+  );
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto facturas con formato inesperado.");
+  return parsed.data;
+}
+
 const companiesSchema = z.array(z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() }));
 
 export async function getCompanies(tenantId: string): Promise<{ id: number; nombre: string }[]> {
@@ -243,4 +304,22 @@ export function bucketRange(periodo: string, grain: "mes" | "trimestre" | "anio"
     return { desde: `${y}-${pad(start)}-01`, hasta: `${y}-${pad(start + 2)}-${last(start + 2)}` };
   }
   return { desde: `${y}-${pad(m)}-01`, hasta: `${y}-${pad(m)}-${last(m)}` };
+}
+
+/** Rango de una gráfica de evolución según el detalle elegido, sin pasar del mes en curso. */
+export function trendRange(state: FilterState, today: string): { desde: string; hasta: string } {
+  const endYear = Number(state.range.hasta.slice(0, 4));
+  const monthEnd = trailingYear(today, today).hasta;
+  const cap = (hasta: string) => (hasta > monthEnd ? monthEnd : hasta);
+  if (state.grain === "anio") return { desde: `${endYear - 2}-01-01`, hasta: cap(`${endYear}-12-31`) };
+  if (state.grain === "trimestre") {
+    return { desde: `${state.range.desde.slice(0, 4)}-01-01`, hasta: cap(`${endYear}-12-31`) };
+  }
+  const months =
+    (endYear - Number(state.range.desde.slice(0, 4))) * 12 +
+    Number(state.range.hasta.slice(5, 7)) -
+    Number(state.range.desde.slice(5, 7)) +
+    1;
+  if (months < 3) return trailingYear(state.range.hasta, today);
+  return { desde: state.range.desde, hasta: cap(state.range.hasta) };
 }

@@ -75,6 +75,12 @@
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
+  /* Antigüedad: gris para lo no vencido y un solo tono que se oscurece con el retraso. */
+  --aging-0: #aab0bd;
+  --aging-1: #86b6ef;
+  --aging-2: #5598e7;
+  --aging-3: #256abf;
+  --aging-4: #104281;
   --border: oklch(0.91 0.006 250);
   --input: oklch(0.87 0.008 250);
   --ring: oklch(0.6 0.15 258);
@@ -117,6 +123,11 @@
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
+  --aging-0: #5d6474;
+  --aging-1: #184f95;
+  --aging-2: #256abf;
+  --aging-3: #5598e7;
+  --aging-4: #9ec5f4;
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 18%);
   --ring: oklch(0.6 0.15 258);

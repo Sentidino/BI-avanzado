@@ -34,7 +34,7 @@ export function FilterBar({
   crossLabels?: CrossLabel[];
 }) {
   return (
-    <div className="material sticky top-0 z-20 -mx-4 border-b px-4 py-3 lg:top-14">
+    <div className="material sticky top-0 z-20 -mx-4 border-b px-4 py-3 xl:top-14">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <nav aria-label="Periodo" className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-0.5">
           {PRESETS.map((item) => (

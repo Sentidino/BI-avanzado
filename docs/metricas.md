@@ -103,3 +103,10 @@ Los nombres que llegan en una petición (métricas, dimensiones, campos) solo si
 por empresa, línea de informe, cuenta, contacto o diario, búsqueda, orden y paginación (máximo 1.000
 filas por petición). Incluye los totales de debe, haber y saldo de todo el conjunto, no solo de la
 página, y el enlace a cada asiento en Odoo. Lo usa la tabla de detalle de los dashboards.
+
+## Detalle de facturas
+
+`POST /reports/invoices` devuelve las facturas de venta o de compra del periodo, o solo las que
+tienen saldo pendiente hoy (`pendientes: true`, sin importar su fecha). Admite filtros por empresa,
+contacto y comercial, búsqueda, orden y paginación. Incluye los días de retraso de cada factura
+vencida, los totales de base, total y pendiente, y el enlace a la factura en Odoo.

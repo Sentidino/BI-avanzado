@@ -101,3 +101,45 @@ def test_empresas(api: TestClient) -> None:
         {"id": 1, "nombre": "Empresa Demo", "moneda": "EUR"},
         {"id": 2, "nombre": "Filial Lisboa", "moneda": "EUR"},
     ]
+
+
+def invoices(api: TestClient, **body: Any) -> dict[str, Any]:
+    response = api.post("/reports/invoices", json={"periodo": Q1, **body})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_las_facturas_de_venta_suman_la_facturacion(api: TestClient) -> None:
+    data = invoices(api, tipo="venta", filtros={"empresa": [1]})
+    # 1000 + 500 - 100 de enero y 2000 de febrero. El borrador de marzo no cuenta.
+    assert data["total"]["filas"] == 4 and data["total"]["base"] == "3400"
+    assert data["total"]["pendiente"] == "3025"
+    numbers = [row["numero"] for row in data["filas"]]
+    assert numbers == ["F0010", "F0003", "F0002", "F0001"]  # de la más reciente a la más antigua
+    refund = next(row for row in data["filas"] if row["numero"] == "F0003")
+    assert refund["rectificativa"] is True and refund["base"] == "-100"
+
+
+def test_facturas_pendientes_y_dias_de_retraso(api: TestClient) -> None:
+    data = invoices(api, tipo="venta", pendientes=True, filtros={"empresa": [1]}, orden="pendiente")
+    assert [(r["contacto"], r["pendiente"]) for r in data["filas"]] == [
+        ("Cliente A", "2420"),
+        ("Cliente B", "605"),
+    ]
+    assert [r["dias_vencida"] for r in data["filas"]] == [0, 10]
+    purchases = invoices(api, tipo="compra", pendientes=True)
+    # La factura de proveedor de 2025 lleva 45 días vencida.
+    assert purchases["total"]["pendiente"] == "544.5"  # en positivo, como en la métrica
+    assert max(r["dias_vencida"] for r in purchases["filas"]) == 45
+
+
+def test_facturas_filtros_y_validacion(api: TestClient) -> None:
+    assert invoices(api, tipo="venta", filtros={"contacto": [11]})["total"]["filas"] == 1
+    assert invoices(api, tipo="venta", busqueda="cliente b")["total"]["filas"] == 1
+    for bad in (
+        {"tipo": "otra"},
+        {"tipo": "venta", "filtros": {"linea": [1]}},
+        {"tipo": "venta", "orden": "x"},
+        {},
+    ):
+        assert api.post("/reports/invoices", json={"periodo": Q1, **bad}).status_code == 422, bad
