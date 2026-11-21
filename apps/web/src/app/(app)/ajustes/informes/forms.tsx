@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { importReport, removeReport, restoreVersion, type ReportActionState } from "./actions";
+import { applyTemplate, importReport, removeReport, restoreVersion, type ReportActionState } from "./actions";
 import { duplicateReport, type SaveResult } from "./editor-actions";
 
 function Result({ state }: { state: ReportActionState }) {
@@ -114,6 +114,20 @@ export function DuplicateButton({ slug }: { slug: string }) {
         {pending ? "Copiando…" : "Duplicar"}
       </Button>
       {state && !state.ok ? <span className="text-[13px] text-destructive">{state.message}</span> : null}
+    </form>
+  );
+}
+
+/** Aplica una plantilla de sector: sus informes y métricas quedan creados en este cliente. */
+export function ApplyTemplateButton({ id }: { id: string }) {
+  const [state, action, pending] = useActionState<ReportActionState, FormData>(applyTemplate, null);
+  return (
+    <form action={action} className="grid gap-2">
+      <input type="hidden" name="plantilla" value={id} />
+      <Button type="submit" size="sm" variant="outline" className="w-fit" disabled={pending}>
+        {pending ? "Aplicando…" : "Aplicar plantilla"}
+      </Button>
+      <Result state={state} />
     </form>
   );
 }

@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { EngineError } from "@/lib/engine";
 import { DEFAULT_SLUGS } from "@/lib/reports/defaults";
 import { deleteReport, getVersion, RESERVED_SLUGS, saveReport, validateReport } from "@/lib/reports/store";
+import { applyTemplateMetrics, listTemplates } from "@/lib/reports/templates";
 import { clientIp } from "@/lib/request";
 import { requireRole } from "@/lib/session";
 
@@ -110,4 +111,43 @@ export async function removeReport(_previous: ReportActionState, form: FormData)
   });
   refresh(slug);
   return { ok: true, message: DEFAULT_SLUGS.includes(slug) ? "Informe restablecido a su configuración original." : "Informe borrado." };
+}
+
+/**
+ * Aplica una plantilla de sector: crea sus métricas y guarda sus informes. Cada informe pasa la
+ * misma validación que cualquier otro. Si alguno ya existía, queda como versión nueva.
+ */
+export async function applyTemplate(_previous: ReportActionState, form: FormData): Promise<ReportActionState> {
+  const user = await requireRole("sentidino_admin");
+  const id = String(form.get("plantilla") ?? "");
+  try {
+    const template = (await listTemplates(user.tenantId)).find((item) => item.id === id);
+    if (!template) return { ok: false, message: "Esa plantilla no existe." };
+    // Primero las métricas: los informes las necesitan para validar.
+    await applyTemplateMetrics(user.tenantId, id);
+    const checked = await Promise.all(template.informes.map((report) => validateReport(user.tenantId, report)));
+    const errores = checked.flatMap((result) => (result.ok ? [] : result.errores));
+    if (errores.length) return { ok: false, message: "La plantilla tiene informes que no encajan con el catálogo de este cliente.", errores };
+    const saved: string[] = [];
+    for (const result of checked) {
+      if (!result.ok) continue;
+      await saveReport(user.tenantId, user.id, result.config, `Plantilla ${template.nombre}`);
+      saved.push(result.config.titulo);
+      refresh(result.config.slug);
+    }
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "plantilla.aplicada",
+      entity: "template",
+      entityId: id,
+      detail: { informes: saved, metricas: template.metricas.map((metric) => metric.id) },
+      ip: await clientIp(),
+    });
+    revalidatePath("/ajustes/metricas");
+    return { ok: true, message: `Plantilla aplicada: ${saved.length} informes (${saved.join(", ")}) y ${template.metricas.length} métricas.` };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
 }

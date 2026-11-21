@@ -10,6 +10,7 @@ from pathlib import Path
 
 from engine import migrate
 from engine.metrics.catalog import ENGINE_ROOT, load_catalog
+from engine.templates import get_templates
 
 SOURCE = ENGINE_ROOT.parent.parent.parent / "packages" / "catalog"
 TARGET = ENGINE_ROOT / "_catalog"
@@ -21,12 +22,17 @@ def bundle_catalog(source: Path = SOURCE, target: Path = TARGET) -> int:
     target.mkdir(exist_ok=True)
     for name in ("metricas.yaml", "lineas.yaml"):
         shutil.copyfile(source / name, target / name)
+    # Plantillas por sector: se copian enteras.
+    if (source / "plantillas").is_dir():
+        shutil.copytree(source / "plantillas", target / "plantillas", dirs_exist_ok=True)
     # Si el catálogo no es válido, el despliegue falla aquí y no en producción.
     return len(load_catalog(target).metricas)
 
 
 def main() -> int:
     print(f"Catálogo empaquetado: {bundle_catalog()} métricas.")
+    # Una plantilla mal escrita detiene el despliegue, no falla después al aplicarla.
+    print(f"Plantillas por sector: {len(get_templates())}.")
     return migrate.main()
 
 

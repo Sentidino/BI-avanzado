@@ -1,0 +1,90 @@
+# Plantilla de partida para comercio minorista: ventas, ticket y surtido.
+id: comercio
+nombre: Comercio minorista
+descripcion: Tiendas y comercio en línea. Cuánto se vende, a qué ticket, qué familias tiran y qué sobra en almacén.
+
+metricas:
+  - id: margen_por_pedido
+    nombre: Margen por pedido
+    descripcion: Margen medio que deja cada pedido de venta confirmado.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    tipo: formula
+    expresion: margen_pedidos / pedidos
+  - id: importe_por_pedido
+    nombre: Importe por pedido
+    descripcion: Importe medio, sin impuestos, de cada pedido confirmado.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    tipo: formula
+    expresion: importe_pedidos / pedidos
+
+informes:
+  - esquema: 1
+    slug: ventas-de-tienda
+    titulo: Ventas de tienda
+    descripcion: Cuánto se vende, a qué ticket y qué familias y productos tiran de las ventas.
+    filtros: { periodo: mes, dependencias: { producto: categoria } }
+    elementos:
+      - id: indicadores
+        tipo: kpi
+        pos: { x: 0, y: 0, w: 12, h: 2 }
+        grupos:
+          - metricas: [importe_pedidos, pedidos, importe_por_pedido, margen_pedidos_pct, margen_por_pedido]
+            aplica: [categoria, producto]
+          - metricas: [valor_inventario]
+      - id: evolucion
+        tipo: grafica
+        forma: evolucion
+        pos: { x: 0, y: 2, w: 12, h: 3 }
+        ancla: evolucion
+        titulo: Ventas y margen
+        descripcion: Importe de pedidos y margen. Un clic baja de año a trimestre y de trimestre a mes.
+        metricas: [importe_pedidos, margen_pedidos]
+        nombres: { importe_pedidos: Ventas, margen_pedidos: Margen }
+        aplica: [categoria, producto]
+      - id: familias
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 5, w: 6, h: 3 }
+        titulo: Qué familias tiran
+        descripcion: Ventas por familia. Un clic filtra por ella y abre sus productos.
+        metrica: importe_pedidos
+        dimension: categoria
+        filtra: categoria
+        limpia: [producto]
+        columna: Familia
+        total: Sobre las ventas
+      - id: productos
+        tipo: grafica
+        forma: barras
+        pos: { x: 6, y: 5, w: 6, h: 3 }
+        titulo: Productos de una familia
+        descripcion: Elige una familia en la gráfica de al lado para ver sus productos.
+        con_filtro:
+          filtro: categoria
+          titulo: Productos de {valor}
+          descripcion: Los productos más vendidos de la familia.
+          vacio: Esta familia no tiene ventas en el periodo.
+        metrica: importe_pedidos
+        dimension: producto
+        limite: 12
+        requiere: categoria
+        aplica: [categoria]
+        filtra: producto
+        columna: Producto
+        total: Sobre la familia
+        vacio: Ninguna familia seleccionada.
+      - id: surtido
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 8, w: 12, h: 3 }
+        titulo: Qué hay en el almacén
+        descripcion: Valor del inventario por familia, hoy. Compáralo con lo que vende cada una.
+        metrica: valor_inventario
+        dimension: categoria
+        columna: Familia
+        total: Sobre el inventario
+        vacio: No hay inventario valorado en Odoo.

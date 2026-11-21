@@ -21,6 +21,7 @@ from engine.metrics.mapping import default_line, ensure_account_lines
 from engine.metrics.query import QueryIn, run_query
 from engine.metrics.sources import DIMENSION_LABELS
 from engine.routers.odoo import Db, TenantId
+from engine.templates import apply_metrics, get_templates
 
 router = APIRouter(tags=["metricas"])
 
@@ -118,6 +119,41 @@ def remove_custom(metric_id: str, tenant: TenantId, db: Db) -> dict[str, bool]:
         ) from exc
     db.commit()
     return {"ok": True}
+
+
+@router.get("/templates")
+def list_templates() -> list[dict[str, Any]]:
+    """Plantillas por sector, con sus informes y los nombres de sus métricas."""
+    return [
+        {
+            "id": template.id,
+            "nombre": template.nombre,
+            "descripcion": template.descripcion,
+            "metricas": [
+                {"id": metric.id, "nombre": metric.nombre} for metric in template.metricas
+            ],
+            "informes": template.informes,
+        }
+        for template in get_templates().values()
+    ]
+
+
+@router.post("/templates/{template_id}/metrics")
+def apply_template_metrics(template_id: str, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Crea en el cliente las métricas de una plantilla. Los informes los guarda la interfaz."""
+    template = get_templates().get(template_id)
+    if template is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Esa plantilla no existe."
+        )
+    try:
+        created = apply_metrics(db, tenant, template)
+    except CustomMetricError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    db.commit()
+    return {"metricas": created}
 
 
 class MappingIn(BaseModel):
