@@ -3,12 +3,14 @@
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import text
 
 from engine.metrics.catalog import get_catalog
 from engine.metrics.evaluator import QueryError
 from engine.metrics.mapping import ensure_account_lines
 from engine.metrics.periods import PeriodError
 from engine.reports.cashflow import CashflowIn, CashflowReport
+from engine.reports.detail import DetailError, EntriesIn, entries
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/reports", tags=["informes"])
@@ -27,3 +29,27 @@ def cash_flow(payload: CashflowIn, tenant: TenantId, db: Db) -> dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+
+
+@router.post("/entries")
+def ledger_entries(payload: EntriesIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Apuntes contables que componen una cifra, con enlace al asiento en Odoo."""
+    try:
+        return entries(db, tenant, get_catalog(), payload)
+    except (DetailError, PeriodError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.get("/companies")
+def companies(tenant: TenantId, db: Db) -> list[dict[str, Any]]:
+    """Empresas del cliente, para el filtro global."""
+    rows = db.execute(
+        text(
+            "SELECT empresa_id, nombre, moneda FROM mart.dim_empresa "
+            "WHERE tenant_id = :t ORDER BY nombre"
+        ),
+        {"t": tenant},
+    )
+    return [{"id": row[0], "nombre": row[1], "moneda": row[2]} for row in rows]

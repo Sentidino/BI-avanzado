@@ -140,3 +140,21 @@ export function formatValue(value: string | null, unit: Unit): string {
       return formatInteger(Number(value));
   }
 }
+
+/** Etiqueta de un periodo según su detalle: "feb 26", "T1 26" o "2026". */
+export function formatPeriod(value: string, grain: "mes" | "trimestre" | "anio"): string {
+  if (grain === "anio") return value.slice(0, 4);
+  if (grain === "trimestre") {
+    return `T${Math.floor((Number(value.slice(5, 7)) - 1) / 3) + 1} ${value.slice(2, 4)}`;
+  }
+  return formatMonthYearShort(value);
+}
+
+/** Igual, en largo, para tooltips y tablas: "febrero de 2026", "1.er trimestre de 2026", "2026". */
+export function formatPeriodLong(value: string, grain: "mes" | "trimestre" | "anio"): string {
+  if (grain === "anio") return value.slice(0, 4);
+  if (grain === "trimestre") {
+    return `Trimestre ${Math.floor((Number(value.slice(5, 7)) - 1) / 3) + 1} de ${value.slice(0, 4)}`;
+  }
+  return formatMonth(value);
+}

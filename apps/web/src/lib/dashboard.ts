@@ -1,0 +1,246 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { EngineError, engineFetch } from "@/lib/engine";
+import { engineFilters, type CrossKey, type FilterState } from "@/lib/filters";
+import type { Unit } from "@/lib/format";
+import { queryMetrics, type QueryResult } from "@/lib/metrics";
+import { todayInMadrid } from "@/lib/periods";
+
+/** Métricas que son una foto de hoy: no admiten comparación ni evolución. */
+const SNAPSHOTS = new Set([
+  "pendiente_cobro",
+  "pendiente_pago",
+  "valor_inventario",
+  "cartera_oportunidades",
+  "cartera_ponderada",
+]);
+
+export type Kpi = {
+  id: string;
+  nombre: string;
+  unidad: Unit;
+  sentido: "sube_bueno" | "sube_malo" | "neutro";
+  formula: string;
+  fotoActual: boolean;
+  valor: string | null;
+  anterior: string | null;
+  variacion: string | null;
+  variacionPct: string | null;
+  /** Doce meses para la minigráfica. Vacía en las fotos actuales. */
+  serie: { mes: string; valor: string | null }[];
+};
+
+export type DashboardMeta = {
+  ultimaSincronizacion: string | null;
+  fiable: boolean;
+  periodoComparacion: { desde: string; hasta: string } | null;
+};
+
+/** Últimos doce meses hasta el final del periodo, sin pasar del mes en curso. */
+export function trailingYear(hasta: string, today: string): { desde: string; hasta: string } {
+  const end = hasta < today ? hasta : today;
+  const [y, m] = end.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const start = y * 12 + (m - 1) - 11;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    desde: `${Math.floor(start / 12)}-${pad((start % 12) + 1)}-01`,
+    hasta: `${y}-${pad(m)}-${pad(last)}`,
+  };
+}
+
+function metaOf(result: QueryResult): DashboardMeta {
+  return {
+    ultimaSincronizacion: result.metadatos.ultima_sincronizacion,
+    fiable: result.metadatos.fiable,
+    periodoComparacion: result.metadatos.periodo_comparacion,
+  };
+}
+
+/** Tarjetas KPI: valor, comparación y evolución de doce meses. Todo sale de POST /query. */
+export async function getKpis(
+  tenantId: string,
+  ids: string[],
+  state: FilterState,
+): Promise<{ kpis: Kpi[]; meta: DashboardMeta }> {
+  const filtros = engineFilters(state);
+  const flows = ids.filter((id) => !SNAPSHOTS.has(id));
+  const snapshots = ids.filter((id) => SNAPSHOTS.has(id));
+  const [total, series, photo] = await Promise.all([
+    queryMetrics(tenantId, { metricas: flows, periodo: state.range, filtros, comparacion: state.comparison }),
+    queryMetrics(tenantId, {
+      metricas: flows,
+      periodo: trailingYear(state.range.hasta, todayInMadrid()),
+      filtros,
+      granularidad: "mes",
+    }),
+    snapshots.length
+      ? queryMetrics(tenantId, { metricas: snapshots, periodo: state.range, filtros })
+      : Promise.resolve(null),
+  ]);
+  const row = total.filas[0];
+  const months = [...series.filas].sort((a, b) => (a.periodo ?? "").localeCompare(b.periodo ?? ""));
+  const kpis = ids.map((id): Kpi => {
+    const source = SNAPSHOTS.has(id) ? photo : total;
+    const info = source?.metadatos.metricas[id];
+    if (!info) throw new EngineError("invalid", `El motor no ha devuelto la métrica ${id}.`);
+    const base = { id, nombre: info.nombre, unidad: info.unidad, sentido: info.sentido, formula: info.formula };
+    if (SNAPSHOTS.has(id)) {
+      return {
+        ...base,
+        fotoActual: true,
+        valor: photo?.filas[0]?.valores[id] ?? null,
+        anterior: null,
+        variacion: null,
+        variacionPct: null,
+        serie: [],
+      };
+    }
+    return {
+      ...base,
+      fotoActual: false,
+      valor: row?.valores[id] ?? null,
+      anterior: row?.comparacion?.[id] ?? null,
+      variacion: row?.variacion?.[id]?.absoluta ?? null,
+      variacionPct: row?.variacion?.[id]?.porcentaje ?? null,
+      serie: months.map((m) => ({ mes: m.periodo ?? "", valor: m.valores[id] ?? null })),
+    };
+  });
+  return { kpis, meta: metaOf(total) };
+}
+
+export type SeriesPoint = { periodo: string; valores: Record<string, string | null> };
+
+/** Evolución de una o varias métricas con la granularidad elegida. */
+export async function getSeries(
+  tenantId: string,
+  ids: string[],
+  state: FilterState,
+  options: { range?: { desde: string; hasta: string }; cross?: readonly CrossKey[] } = {},
+): Promise<{ puntos: SeriesPoint[]; metricas: QueryResult["metadatos"]["metricas"] }> {
+  const result = await queryMetrics(tenantId, {
+    metricas: ids,
+    periodo: options.range ?? state.range,
+    filtros: engineFilters(state, options.cross),
+    granularidad: state.grain,
+  });
+  const puntos = result.filas
+    .filter((row) => row.periodo !== null)
+    .map((row) => ({ periodo: row.periodo as string, valores: row.valores }))
+    .sort((a, b) => a.periodo.localeCompare(b.periodo));
+  return { puntos, metricas: result.metadatos.metricas };
+}
+
+export type BreakdownRow = { id: string; nombre: string; valor: string; anterior: string | null };
+
+/** Una métrica repartida por una dimensión, de mayor a menor. */
+export async function getBreakdown(
+  tenantId: string,
+  metric: string,
+  dimension: string,
+  state: FilterState,
+  options: { cross?: readonly CrossKey[]; limit?: number; compare?: boolean } = {},
+): Promise<BreakdownRow[]> {
+  const result = await queryMetrics(tenantId, {
+    metricas: [metric],
+    dimensiones: [dimension],
+    periodo: state.range,
+    filtros: engineFilters(state, options.cross),
+    ...(options.compare ? { comparacion: state.comparison } : {}),
+    orden: { por: metric, sentido: "desc" },
+    limite: options.limit ?? 50,
+  });
+  return result.filas
+    .map((row) => ({
+      id: String(row.dimensiones[dimension]?.id ?? ""),
+      nombre: row.dimensiones[dimension]?.nombre ?? "—",
+      valor: row.valores[metric] ?? "0",
+      anterior: row.comparacion?.[metric] ?? null,
+    }))
+    .filter((row) => Number(row.valor) !== 0);
+}
+
+/** Valores de varias métricas en el periodo, sin desglose. */
+export async function getTotals(
+  tenantId: string,
+  ids: string[],
+  state: FilterState,
+): Promise<Record<string, string | null>> {
+  const result = await queryMetrics(tenantId, {
+    metricas: ids,
+    periodo: state.range,
+    filtros: engineFilters(state),
+  });
+  return result.filas[0]?.valores ?? {};
+}
+
+// --- Detalle de apuntes -----------------------------------------------------------------------
+
+const entrySchema = z.object({
+  apunte_id: z.number(),
+  asiento_id: z.number().nullable(),
+  asiento: z.string().nullable(),
+  fecha: z.string(),
+  cuenta_codigo: z.string().nullable(),
+  cuenta: z.string().nullable(),
+  linea: z.string().nullable(),
+  linea_nombre: z.string().nullable(),
+  contacto_id: z.number().nullable(),
+  contacto: z.string().nullable(),
+  concepto: z.string().nullable(),
+  debe: z.string(),
+  haber: z.string(),
+  saldo: z.string(),
+  empresa: z.string().nullable(),
+  url_odoo: z.string().nullable(),
+});
+
+const entriesSchema = z.object({
+  filas: z.array(entrySchema),
+  total: z.object({ filas: z.number(), debe: z.string(), haber: z.string(), saldo: z.string() }),
+  metadatos: z.object({ limite: z.number(), desplazamiento: z.number(), truncado: z.boolean() }),
+});
+
+export type Entry = z.infer<typeof entrySchema>;
+export type Entries = z.infer<typeof entriesSchema>;
+
+export type EntriesRequest = {
+  periodo: { desde: string; hasta: string };
+  filtros: Record<string, (number | string)[]>;
+  busqueda?: string;
+  orden?: "fecha" | "importe" | "cuenta" | "contacto";
+  sentido?: "asc" | "desc";
+  limite?: number;
+  desplazamiento?: number;
+};
+
+export async function getEntries(tenantId: string, request: EntriesRequest): Promise<Entries> {
+  const parsed = entriesSchema.safeParse(
+    await engineFetch("/reports/entries", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+  );
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto un detalle con formato inesperado.");
+  return parsed.data;
+}
+
+const companiesSchema = z.array(z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() }));
+
+export async function getCompanies(tenantId: string): Promise<{ id: number; nombre: string }[]> {
+  const parsed = companiesSchema.safeParse(await engineFetch("/reports/companies", { tenantId }));
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto empresas con formato inesperado.");
+  return parsed.data;
+}
+
+/** Primer y último día del periodo de una gráfica, para profundizar en él. */
+export function bucketRange(periodo: string, grain: "mes" | "trimestre" | "anio"): { desde: string; hasta: string } {
+  const [y, m] = periodo.split("-").map(Number) as [number, number];
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const last = (month: number) => new Date(Date.UTC(y, month, 0)).getUTCDate();
+  if (grain === "anio") return { desde: `${y}-01-01`, hasta: `${y}-12-31` };
+  if (grain === "trimestre") {
+    const start = m - ((m - 1) % 3);
+    return { desde: `${y}-${pad(start)}-01`, hasta: `${y}-${pad(start + 2)}-${last(start + 2)}` };
+  }
+  return { desde: `${y}-${pad(m)}-01`, hasta: `${y}-${pad(m)}-${last(m)}` };
+}

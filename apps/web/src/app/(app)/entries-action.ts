@@ -1,0 +1,36 @@
+"use server";
+
+import { z } from "zod";
+
+import { getEntries, type Entries } from "@/lib/dashboard";
+import { EngineError } from "@/lib/engine";
+import { getCurrentUser } from "@/lib/session";
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const inputSchema = z.object({
+  periodo: z.object({ desde: date, hasta: date }),
+  filtros: z.partialRecord(
+    z.enum(["empresa", "cuenta", "contacto", "diario", "linea"]),
+    z.array(z.union([z.number().int(), z.string().regex(/^[a-z_]{1,40}$/)])).min(1).max(50),
+  ),
+  busqueda: z.string().max(100).optional(),
+  orden: z.enum(["fecha", "importe", "cuenta", "contacto"]).optional(),
+  sentido: z.enum(["asc", "desc"]).optional(),
+  limite: z.number().int().min(1).max(1000).optional(),
+  desplazamiento: z.number().int().min(0).max(1_000_000).optional(),
+});
+
+export type EntriesResult = { ok: true; data: Entries } | { ok: false; error: string };
+
+/** Apuntes para la tabla de detalle. El tenant sale de la sesión, nunca de la petición. */
+export async function loadEntries(input: unknown): Promise<EntriesResult> {
+  const user = await getCurrentUser();
+  const parsed = inputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "La consulta del detalle no es válida." };
+  try {
+    return { ok: true, data: await getEntries(user.tenantId, parsed.data) };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, error: error.message };
+    throw error;
+  }
+}

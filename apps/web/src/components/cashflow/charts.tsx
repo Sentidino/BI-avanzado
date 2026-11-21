@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { EChart, type ChartContext } from "@/components/charts/echart";
 import { baseOption, categoryAxis, tooltipHtml, valueAxis, type ChartTheme } from "@/components/charts/theme";
 import {
@@ -60,7 +62,17 @@ const BRIDGE_NOTES: Record<string, string> = {
   variacion_tesoreria: "Cuánto ha cambiado el saldo de caja y bancos.",
 };
 
-export function BridgeChart({ steps }: { steps: BridgeStep[] }) {
+export function BridgeChart({
+  steps,
+  hrefs,
+  notes = BRIDGE_NOTES,
+}: {
+  steps: BridgeStep[];
+  /** Enlace de cada paso (por id): un clic profundiza en esa partida. */
+  hrefs?: Record<string, string>;
+  notes?: Record<string, string>;
+}) {
+  const router = useRouter();
   const bars = bridgeBars(steps);
   const build = ({ theme, fontFamily, width }: ChartContext) => {
     const colorOf = (bar: Bar) =>
@@ -81,7 +93,7 @@ export function BridgeChart({ steps }: { steps: BridgeStep[] }) {
                   { label: "Acumulado tras este paso", value: formatEuros(bar.end) },
                 ]
               : [{ color: colorOf(bar), label: "Importe", value: formatEuros(bar.value), strong: true }];
-          return tooltipHtml(theme, bar.step.nombre, rows, BRIDGE_NOTES[bar.step.id]);
+          return tooltipHtml(theme, bar.step.nombre, rows, notes[bar.step.id] ?? (hrefs?.[bar.step.id] ? "Clic para ver el detalle." : undefined));
         },
       },
       xAxis: {
@@ -176,6 +188,14 @@ export function BridgeChart({ steps }: { steps: BridgeStep[] }) {
           build={build}
           deps={steps}
           height={360}
+          onSelect={
+            hrefs
+              ? (index) => {
+                  const href = hrefs[bars[index]?.step.id ?? ""];
+                  if (href) router.push(href, { scroll: false });
+                }
+              : undefined
+          }
           label={`Puente de caja: ${bars.map((b) => `${b.step.nombre} ${formatEuros(b.value)}`).join(", ")}`}
         />
       </div>
@@ -476,9 +496,20 @@ export function ScenarioChart({
 
 // --- Barras horizontales (antigüedad, deudores) ---------------------------------------------
 
-export type HBarRow = { nombre: string; valor: string; tone?: "neutral" | 0 | 1 | 2 | 3 };
+export type HBarRow = {
+  nombre: string;
+  valor: string;
+  tone?: "neutral" | 0 | 1 | 2 | 3;
+  /** Un clic en la barra lleva aquí: filtro cruzado o detalle. */
+  href?: string;
+  /** Barra del filtro activo: las demás se atenúan. */
+  selected?: boolean;
+};
 
 export function HBarChart({ rows, label, totalLabel }: { rows: HBarRow[]; label: string; totalLabel: string }) {
+  const router = useRouter();
+  const anySelected = rows.some((row) => row.selected);
+  const clickable = rows.some((row) => row.href);
   const total = rows.reduce((sum, row) => sum + Number(row.valor), 0);
   const build = ({ theme, fontFamily, width }: ChartContext) => ({
     ...baseOption(theme, fontFamily),
@@ -492,7 +523,7 @@ export function HBarChart({ rows, label, totalLabel }: { rows: HBarRow[]; label:
         return tooltipHtml(theme, row.nombre, [
           { color: params.color, label: "Importe", value: formatEuros(row.valor), strong: true },
           { label: totalLabel, value: total ? formatPercent((Number(row.valor) / total) * 100) : "—" },
-        ]);
+        ], row.href ? (row.selected ? "Clic para quitar el filtro." : "Clic para filtrar la página.") : undefined);
       },
     },
     xAxis: { ...valueAxis(theme, formatEurosCompact), splitNumber: 3, axisLabel: { show: false }, splitLine: { show: false } },
@@ -520,6 +551,7 @@ export function HBarChart({ rows, label, totalLabel }: { rows: HBarRow[]; label:
           itemStyle: {
             color: row.tone === "neutral" ? theme.neutralFill : theme.ramp[row.tone ?? 1],
             borderRadius: [0, 4, 4, 0],
+            opacity: anySelected && !row.selected ? 0.35 : 1,
           },
         })),
         label: {
@@ -534,5 +566,20 @@ export function HBarChart({ rows, label, totalLabel }: { rows: HBarRow[]; label:
       },
     ],
   });
-  return <EChart build={build} deps={rows} height={Math.max(96, rows.length * 38 + 8)} label={label} />;
+  return (
+    <EChart
+      build={build}
+      deps={rows}
+      height={Math.max(96, rows.length * 38 + 8)}
+      label={label}
+      onSelect={
+        clickable
+          ? (index) => {
+              const href = rows[index]?.href;
+              if (href) router.push(href, { scroll: false });
+            }
+          : undefined
+      }
+    />
+  );
 }

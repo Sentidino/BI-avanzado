@@ -109,3 +109,13 @@ export async function getEngineStatus(): Promise<EngineStatus> {
   }
   return parsed.data;
 }
+
+/** Resultado de una carga del motor sin excepciones: la página decide qué enseñar si falla. */
+export async function attempt<T>(work: Promise<T>): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+  try {
+    return { ok: true, data: await work };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, error: error.message };
+    throw error;
+  }
+}

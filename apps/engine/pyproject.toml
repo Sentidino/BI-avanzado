@@ -48,6 +48,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 "engine/metrics/sources.py" = ["E501"]
 # Textos de las recomendaciones: cada una se lee mejor en un bloque.
 "engine/reports/cashflow.py" = ["E501"]
+"engine/reports/detail.py" = ["E501"]
 # En los tests, las tablas de valores esperados se leen mejor en una sola línea.
 "tests/**" = ["S101", "S104", "S105", "S106", "E501", "C408"]
 

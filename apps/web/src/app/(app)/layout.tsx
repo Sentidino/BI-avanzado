@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Brand } from "@/components/brand";
+import { NavLink } from "@/components/nav-link";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { hasRole, ROLE_LABELS } from "@/lib/roles";
@@ -26,21 +27,15 @@ async function UserMenu() {
   );
 }
 
-/** Enlaces que solo ven los administradores. La página vuelve a comprobar el rol. */
+/** Ajustes: solo para administradores. Cada página vuelve a comprobar el rol. */
 async function AdminLinks() {
   const user = await getCurrentUser();
   if (!hasRole(user.role, "cliente_admin")) return null;
   return (
     <>
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/ajustes/conexion">Conexión</Link>
-      </Button>
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/ajustes/datos">Datos</Link>
-      </Button>
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/ajustes/plan-de-cuentas">Plan de cuentas</Link>
-      </Button>
+      <NavLink href="/ajustes" to="/ajustes/datos">
+        Ajustes
+      </NavLink>
     </>
   );
 }
@@ -59,12 +54,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               aria-label="Principal"
               className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:py-0"
             >
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/informes/flujo-de-caja-libre">Flujo de caja</Link>
-              </Button>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/estado">Estado</Link>
-              </Button>
+              <NavLink href="/resumen">Resumen</NavLink>
+              <NavLink href="/resultados">Resultados</NavLink>
+              <NavLink href="/informes/flujo-de-caja-libre">Flujo de caja</NavLink>
               <Suspense fallback={null}>
                 <AdminLinks />
               </Suspense>
