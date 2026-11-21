@@ -15,7 +15,19 @@ export const InvoicesTable = createDetailTable<Invoice>({
       label: "Factura",
       render: (r) => (
         <>
-          {r.numero ?? "—"}
+          {r.url_odoo ? (
+            <a
+              href={r.url_odoo}
+              target="_blank"
+              rel="noreferrer"
+              title="Abrir la factura en Odoo"
+              className="font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {r.numero ?? "Sin número"}
+            </a>
+          ) : (
+            (r.numero ?? "—")
+          )}
           {r.rectificativa ? <span className="ml-1.5 text-xs text-muted-foreground">rectificativa</span> : null}
         </>
       ),

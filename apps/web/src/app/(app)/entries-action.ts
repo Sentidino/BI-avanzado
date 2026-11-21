@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { getEntries, getInvoices, type Entries, type Invoices } from "@/lib/dashboard";
+import { AGING_BUCKETS, getEntries, getInvoices, type Entries, type Invoices } from "@/lib/dashboard";
 import { EngineError } from "@/lib/engine";
 import { getCurrentUser } from "@/lib/session";
 
@@ -40,6 +40,7 @@ const invoicesInput = z.object({
   periodo: z.object({ desde: date, hasta: date }),
   pendientes: z.boolean().optional(),
   filtros: z.partialRecord(z.enum(["empresa", "contacto", "comercial"]), z.array(z.number().int()).min(1).max(50)),
+  tramos: z.array(z.enum(AGING_BUCKETS)).max(5).optional(),
   busqueda: z.string().max(100).optional(),
   orden: z.enum(["fecha", "vencimiento", "importe", "pendiente", "contacto"]).optional(),
   sentido: z.enum(["asc", "desc"]).optional(),
