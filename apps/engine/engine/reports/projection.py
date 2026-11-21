@@ -28,6 +28,7 @@ from engine.metrics.periods import add_months
 HORIZON_MONTHS = 12
 ZERO = Decimal(0)
 DAYS_PER_MONTH = Decimal(30)
+SHIFT_RAMP_MONTHS = 3  # meses que tarda en notarse el cambio de plazo de un escenario
 
 
 class Assumptions(BaseModel):
@@ -150,8 +151,6 @@ def project(
     collection_days = (
         assumptions.dias_cobro if assumptions.dias_cobro is not None else base.collection_days
     )
-    if collection_days is not None:
-        collection_days = max(ZERO, collection_days + collection_days_shift)
     payment_days = assumptions.dias_pago if assumptions.dias_pago is not None else base.payment_days
 
     base_purchases = base.monthly_cost_of_sales + base.monthly_external_overheads
@@ -166,8 +165,13 @@ def project(
         external = base.monthly_external_overheads * overheads_factor
         ebitda = revenue - cost - overheads
 
+        # El retraso o adelanto de cobro de un escenario llega poco a poco, no de golpe.
+        month_days = collection_days
+        if month_days is not None:
+            ramp = Decimal(min(index, SHIFT_RAMP_MONTHS)) / SHIFT_RAMP_MONTHS
+            month_days = max(ZERO, month_days + collection_days_shift * ramp)
         new_receivables = _balance(
-            revenue, base.monthly_revenue, base.receivables, collection_days, base.collection_days
+            revenue, base.monthly_revenue, base.receivables, month_days, base.collection_days
         )
         new_payables = _balance(
             cost + external, base_purchases, base.payables, payment_days, base.payment_days
@@ -193,7 +197,7 @@ def scenarios(base: Baseline, assumptions: Assumptions) -> list[Scenario]:
         Scenario(
             "prudente",
             "Prudente",
-            "Ventas 2 puntos por debajo cada mes, cobro 15 días después y gastos un 5 % mayores.",
+            "Ventas 2 puntos menos cada mes, cobro hasta 15 días después y gastos un 5 % mayores.",
             project(
                 base,
                 assumptions,
@@ -208,7 +212,7 @@ def scenarios(base: Baseline, assumptions: Assumptions) -> list[Scenario]:
         Scenario(
             "optimista",
             "Optimista",
-            "Ventas 2 puntos por encima cada mes, cobro 10 días antes y gastos un 3 % menores.",
+            "Ventas 2 puntos más cada mes, cobro hasta 10 días antes y gastos un 3 % menores.",
             project(
                 base,
                 assumptions,

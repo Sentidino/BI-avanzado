@@ -119,6 +119,11 @@ def test_caja_y_punto_de_partida(api: TestClient) -> None:
     data = report(api)
     assert data["metadatos"]["periodo_referencia"] == Q1  # los tres últimos meses completos
     assert data["metadatos"]["meses_de_historia"] == 15
+    assert data["metadatos"]["datos"] == {"desde": "2025-01-20", "hasta": "2026-03-31"}
+    assert data["metadatos"]["empresas"] == [
+        {"id": 1, "nombre": "Empresa Demo", "moneda": "EUR"},
+        {"id": 2, "nombre": "Filial Lisboa", "moneda": "EUR"},
+    ]
     cash = data["caja"]
     assert cash["actual"] == "12875"
     assert cash["flujo_caja_libre_mensual"] == "-105"  # -315 / 3
@@ -281,3 +286,30 @@ def test_escenarios_ordenados_y_ruptura() -> None:
     # EBITDA de -200 al mes con 1000 en caja: se rompe en el sexto mes.
     assert result[1].shortfall_month == date(2026, 6, 1)
     assert result[1].lowest.month == date(2026, 12, 1)
+
+
+def test_la_conversion_no_se_da_con_ebitda_negativo(api: TestClient) -> None:
+    # Marzo: EBITDA de 0 y caja libre de -600. Un porcentaje ahí no significa nada.
+    kpis = {
+        k["id"]: k
+        for k in report(api, {"desde": "2026-03-01", "hasta": "2026-03-31"})["indicadores"]
+    }
+    assert kpis["ebitda"]["valor"] == "0"
+    assert kpis["conversion_caja"]["valor"] is None
+
+
+def test_la_evolucion_no_pasa_del_ultimo_mes_con_datos(api: TestClient) -> None:
+    rows = report(api, {"desde": "2026-01-01", "hasta": "2026-12-31"})["evolucion"]
+    assert (rows[0]["mes"], rows[-1]["mes"]) == ("2025-04-01", "2026-03-01")
+
+
+def test_el_plazo_de_un_escenario_llega_poco_a_poco() -> None:
+    """Prudente: 15 días más de cobro, repartidos en tres meses (5, 10 y 15)."""
+    base = _base()
+    flat = project(base, Assumptions())
+    late = project(base, Assumptions(), collection_days_shift=D(15))
+    # 60 días son 2000 de saldo: cada 5 días de más retienen 166,67 de caja.
+    step = D(2000) * 5 / 60
+    for month in range(3):
+        assert abs((flat[month].free_cash_flow - late[month].free_cash_flow) - step) < D("0.0001")
+    assert late[3].free_cash_flow == flat[3].free_cash_flow

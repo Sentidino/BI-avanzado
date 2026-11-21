@@ -147,6 +147,12 @@ class CashflowReport:
         ):
             metric = self.catalog.metric(metric_id)
             current, before = self.value(metric_id, self.period), self.value(metric_id, previous)
+            if metric_id == "conversion_caja":
+                # Con EBITDA nulo o negativo el porcentaje no significa nada: mejor no darlo.
+                if (self.value("ebitda", self.period) or ZERO) <= 0:
+                    current = None
+                if (self.value("ebitda", previous) or ZERO) <= 0:
+                    before = None
             difference = current - before if current is not None and before is not None else None
             result.append(
                 {
@@ -270,11 +276,12 @@ class CashflowReport:
             "caja_final": _text(self.value("tesoreria", p)),
         }
 
-    def evolution(self) -> list[dict[str, Any]]:
-        end = month_end(self.period.end)
+    def evolution(self, last_data: date) -> list[dict[str, Any]]:
+        # Nunca más allá del último mes con apuntes: un mes futuro saldría como un falso cero.
+        end = min(month_end(self.period.end), month_end(last_data))
         window = Period(add_months(end.replace(day=1), -(HISTORY_MONTHS - 1)), end)
         if self.period.months > HISTORY_MONTHS and self.period.month_aligned:
-            window = self.period
+            window = Period(self.period.start, max(end, month_end(self.period.start)))
         metrics = (
             "ebitda", "flujo_caja_operativo", "inversiones", "flujo_caja_libre", "tesoreria",
             "clientes", "proveedores", "ingresos",
@@ -506,6 +513,19 @@ class CashflowReport:
             "ultima_sincronizacion": last_sync,
             "fiable": reliable,
             "con_datos": bounds is not None,
+            "datos": {"desde": bounds[0].isoformat(), "hasta": bounds[1].isoformat()}
+            if bounds
+            else None,
+            "empresas": [
+                {"id": row[0], "nombre": row[1], "moneda": row[2]}
+                for row in self.db.execute(
+                    text(
+                        "SELECT empresa_id, nombre, moneda FROM mart.dim_empresa "
+                        "WHERE tenant_id = :t ORDER BY nombre"
+                    ),
+                    {"t": self.tenant_id},
+                )
+            ],
         }
         if bounds is None:
             return {"metadatos": meta}
@@ -538,7 +558,7 @@ class CashflowReport:
                 "ingresos_mensuales": _text(base.monthly_revenue),
             },
             "puente": bridge,
-            "evolucion": self.evolution(),
+            "evolucion": self.evolution(bounds[1]),
             "circulante": working_capital,
             "proyeccion": {
                 "horizonte_meses": HORIZON_MONTHS,
