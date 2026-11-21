@@ -22,7 +22,6 @@ pasan por el motor con el cliente de la sesión del usuario.
 
 | Herramienta | Qué hace |
 | :--- | :--- |
-| `listar_metricas` | Catálogo con descripciones, fórmulas y dimensiones |
 | `consultar` | Llama a `POST /query`. Es la única fuente de cifras |
 | `valores_dimension` | Resuelve un nombre («el cliente Acme») a su identificador |
 | `detalle` | Apuntes o facturas que componen una cifra |
@@ -63,8 +62,9 @@ Cada pregunta deja una fila en `assistant_log` (cliente, usuario, pregunta, mode
 herramientas, resultado y duración). La respuesta no se guarda. **Ajustes > Asistente** resume el
 uso de los últimos 30 días. El coste se calcula con las tarifas públicas de Anthropic.
 
-Instrucciones y herramientas son texto fijo y se guardan en la caché de prompts de Anthropic; el
-contexto de cada pregunta va aparte para no invalidarla.
+Las instrucciones, las herramientas y el catálogo de métricas forman un prefijo fijo que se guarda
+en la caché de prompts de Anthropic; el contexto de cada pregunta va aparte para no invalidarla. El
+catálogo va en las instrucciones, no como herramienta, porque es igual en todas las preguntas.
 
 Todos los roles ven hoy las mismas páginas, así que el asistente responde lo mismo a todos, siempre
 dentro del cliente de su sesión. Si en el futuro un rol deja de ver una página, hay que restringir
@@ -86,6 +86,30 @@ ninguna sin verificar.
 
 ### Resultado
 
-Pendiente de la primera ejecución con una clave real. Las pruebas automáticas usan un modelo
-simulado: comprueban el mecanismo (herramientas, verificación, límites), no la calidad de las
-respuestas.
+Primera ejecución con una clave real, el 21 de noviembre de 2026, con `claude-sonnet-5-5` y esfuerzo
+`medium`, sobre los datos reales del primer cliente:
+
+| Medida | Resultado |
+| :--- | :--- |
+| Correctas | 37 de 40 (objetivo: 36) |
+| Cifra | 38 de 40 |
+| Métrica | 39 de 40 |
+| Periodo | 40 de 40 |
+| Sin verificar (cifras sin respaldo) | 0 |
+| Coste medio por pregunta | 0,068 $ |
+| Coste de la pasada completa | 2,73 $ |
+
+Los tres fallos y qué se hizo con cada uno:
+
+- **16 y 17, plazos medios de cobro y de pago.** El asistente consultó «del 1 de enero a hoy» y la
+  batería esperaba «el año completo». La diferencia destapó un error del motor: multiplicaba por
+  todos los días del periodo, incluidos los que aún no han pasado, e inflaba el plazo. Corregido en
+  el motor: solo cuentan los días transcurridos. La respuesta del asistente era la buena.
+- **27, clientes que deben más de 90 días.** La respuesta era correcta, pero la obtuvo leyendo las
+  facturas pendientes en vez de con la métrica. La batería acepta ahora los dos caminos.
+
+Entre 31.000 y 63.000 tokens por pregunta. La mayor parte era el catálogo de métricas, que el
+asistente pedía entero en casi todas las preguntas.
+
+Tras esa pasada el catálogo se movió a las instrucciones, en caché. **El efecto en el coste y en el
+acierto está sin medir**: hay que volver a ejecutar la batería.

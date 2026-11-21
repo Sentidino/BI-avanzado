@@ -16,7 +16,6 @@ const period = z.object({ desde: date, hasta: date }).strict();
 const filters = z.record(z.string().max(40), z.array(z.union([z.number().int(), z.string().max(60)])).min(1).max(50));
 
 const inputs = {
-  listar_metricas: z.object({}).strict(),
   consultar: z
     .object({
       metricas: z.array(z.string().max(60)).min(1).max(8),
@@ -72,13 +71,6 @@ const filtersSchema = {
 } as const;
 
 export const TOOLS: Anthropic.Beta.BetaTool[] = [
-  {
-    name: "listar_metricas",
-    description:
-      "Devuelve el catálogo de métricas: identificador, nombre, descripción, unidad, fórmula, dimensiones por las que se puede desglosar y filtrar, y si es una foto de hoy. Úsala antes de consultar si no sabes qué métrica responde a la pregunta.",
-    eager_input_streaming: true,
-    input_schema: { type: "object", properties: {}, additionalProperties: false },
-  },
   {
     name: "consultar",
     description:
@@ -214,6 +206,23 @@ const catalogSchema = z.object({
   dimensiones: z.array(z.object({ id: z.string(), nombre: z.string() })),
 });
 
+/**
+ * Catálogo en texto, para las instrucciones del asistente. Va en el prompt de sistema y no como
+ * herramienta: es igual en todas las preguntas, así que Anthropic lo guarda en caché y cuesta una
+ * décima parte que pedirlo cada vez.
+ */
+export async function catalogText(tenantId: string): Promise<string> {
+  const catalog = catalogSchema.parse(await engineFetch("/catalog", { tenantId }));
+  const metrics = [...catalog.metricas]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map(
+      (m) =>
+        `- ${m.id} · ${m.nombre} · ${m.unidad}${m.foto_actual ? " · foto actual" : ""}\n  ${m.descripcion}\n  Cálculo: ${m.formula}\n  Desglosa por: ${m.dimensiones.join(", ") || "nada"}. Filtra por: ${m.filtros.join(", ") || "nada"}.`,
+    );
+  const dimensions = catalog.dimensiones.map((d) => `${d.id} (${d.nombre})`).join(", ");
+  return `# Catálogo de métricas\n\nEstas son todas las métricas que existen. Usa sus identificadores exactos.\n\n${metrics.join("\n")}\n\n# Dimensiones\n\n${dimensions}`;
+}
+
 function compactQuery(id: string, result: QueryResult) {
   return {
     consulta_id: id,
@@ -279,12 +288,6 @@ export async function runTool(
   try {
     let output: unknown;
     switch (name as ToolName) {
-      case "listar_metricas": {
-        const catalog = catalogSchema.parse(await engineFetch("/catalog", { tenantId: context.tenantId }));
-        output = { metricas: catalog.metricas, dimensiones: catalog.dimensiones };
-        // El catálogo no contiene cifras de negocio: no entra en la verificación.
-        return { content: JSON.stringify(output), isError: false };
-      }
       case "consultar": {
         const input = parsed.data as z.infer<typeof inputs.consultar>;
         // El identificador se reserva antes de esperar al motor: dos consultas del mismo turno

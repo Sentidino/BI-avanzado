@@ -6,6 +6,7 @@ import { presetRange } from "@/lib/periods";
 import { EVAL_QUESTIONS, type EvalQuestion, type PeriodKey } from "./eval-questions";
 import { extractNumbers, isSupported } from "./numbers";
 import { anthropicCall, runAssistant, type RunSummary } from "./run";
+import { catalogText } from "./tools";
 import { conversationTokenLimit } from "./usage";
 
 export type EvalResult = {
@@ -91,7 +92,7 @@ export async function runEvalQuestion(tenantId: string, id: number, today: strin
   const base = { id, pregunta: question.pregunta };
   try {
     const expected = await expectedFor(tenantId, question, today);
-    const model = anthropicCall();
+    const model = anthropicCall(await catalogText(tenantId));
     const run = runAssistant({
       tenantId,
       question: question.pregunta,
@@ -118,7 +119,17 @@ export async function runEvalQuestion(tenantId: string, id: number, today: strin
       periodo = true;
     } else {
       const matching = queries.filter((call) => call.metricas?.some((metric) => question.metricas.includes(metric)));
-      metrica = matching.length > 0;
+      // Lo pendiente de cobro o de pago también se puede responder leyendo las facturas abiertas.
+      const fromInvoices = summary.calls.some((call) => {
+        const input = call.input as { tipo?: string; pendientes?: boolean };
+        return (
+          call.name === "detalle" &&
+          input.pendientes === true &&
+          ((question.metricas.includes("pendiente_cobro") && input.tipo === "facturas_venta") ||
+            (question.metricas.includes("pendiente_pago") && input.tipo === "facturas_compra"))
+        );
+      });
+      metrica = matching.length > 0 || fromInvoices;
       periodo = question.periodo === "libre" || matching.some((call) => samePeriod(call.periodo, evalPeriod(question.periodo, today), today));
       if (isZero(expected.valor)) {
         // Sin dato en el motor: lo correcto es decirlo, no dar una cifra.
