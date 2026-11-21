@@ -8,6 +8,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
         <NavLink href="/ajustes/conexion">Conexión</NavLink>
         <NavLink href="/ajustes/datos">Datos</NavLink>
         <NavLink href="/ajustes/plan-de-cuentas">Plan de cuentas</NavLink>
+        <NavLink href="/ajustes/informes">Informes</NavLink>
         <NavLink href="/ajustes/marca">Marca</NavLink>
         <NavLink href="/ajustes/asistente">Asistente</NavLink>
         <NavLink href="/estado">Estado del servicio</NavLink>
