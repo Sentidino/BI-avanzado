@@ -84,6 +84,7 @@ const ERROR_HELP: Record<EngineError["kind"], string> = {
   unauthorized: "ENGINE_SHARED_SECRET debe tener el mismo valor en la interfaz y en el motor.",
   invalid: "La interfaz y el motor pueden estar en versiones distintas. Vuelve a desplegar ambos.",
   rejected: "La interfaz y el motor pueden estar en versiones distintas. Vuelve a desplegar ambos.",
+  restricted: "Tu usuario no tiene acceso a esta información.",
 };
 
 async function EngineStatusPanel() {

@@ -96,3 +96,22 @@ def pending_invoices(payload: PendingIn, tenant: TenantId, db: Db) -> dict[str, 
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+
+
+@router.get("/salespeople")
+def salespeople(tenant: TenantId, db: Db) -> list[dict[str, Any]]:
+    """Comerciales que figuran en pedidos, facturas o fichas de cliente, para asignar carteras."""
+    rows = db.execute(
+        text(
+            "SELECT comercial_id, max(comercial) FROM ("
+            "  SELECT comercial_id, comercial FROM mart.fact_ventas WHERE tenant_id = :t"
+            "  UNION ALL"
+            "  SELECT comercial_id, comercial FROM mart.fact_facturas WHERE tenant_id = :t"
+            "  UNION ALL"
+            "  SELECT comercial_id, comercial FROM mart.dim_cliente WHERE tenant_id = :t"
+            ") s WHERE comercial_id IS NOT NULL AND comercial IS NOT NULL "
+            "GROUP BY comercial_id ORDER BY 2 LIMIT 200"
+        ),
+        {"t": tenant},
+    )
+    return [{"id": row[0], "nombre": row[1]} for row in rows]

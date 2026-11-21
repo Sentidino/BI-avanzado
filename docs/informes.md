@@ -90,11 +90,33 @@ Cada informe lleva un rol mínimo (`acceso`): todos los usuarios, administradore
 administradores de Sentidiño. Quien no llega a ese rol no lo ve en el índice y recibe un «no
 encontrado» si entra por la dirección.
 
+## Usuarios y filtro de datos por usuario
+
+Ajustes > Usuarios (administradores): crear usuarios, cambiar su rol, quitarles el acceso, cambiar
+su contraseña y decidir qué datos ven.
+
+A un lector se le puede asignar **la cartera de un comercial de Odoo**. Lo elige el administrador
+en la app, de la lista de comerciales que figuran en pedidos, facturas o fichas de cliente.
+
+Con una cartera asignada:
+
+- Todo lo que se puede limitar a esa cartera llega filtrado por ella: pedidos, facturación,
+  pendiente de cobro, oportunidades y las tablas de facturas.
+- Lo que no se puede limitar **no se ve**: resultados, tesorería, apuntes contables, flujo de caja
+  y previsiones son de toda la empresa. Los informes ocultan esos elementos y lo dicen.
+- No puede pedir la cartera de otro comercial cambiando la dirección: su comercial manda.
+- El asistente tiene el mismo límite, porque usa las mismas funciones.
+
+El filtro se aplica en un solo sitio, las funciones que hablan con el motor
+(`lib/scope.ts`, `lib/metrics.ts`, `lib/dashboard.ts`), no en cada pantalla. Una pantalla nueva
+queda cubierta sin hacer nada.
+
+Reglas de la gestión de usuarios: nadie se cambia su propio rol ni se desactiva; un administrador
+del cliente no puede dar ni tocar el rol de administrador de Sentidiño; cada cambio queda en el
+registro de auditoría.
+
 ## Pendiente en la fase 8
 
-- **Filtro de datos por usuario** (que un comercial solo vea sus clientes): pendiente de decidir
-  cómo se asigna cada usuario a su comercial de Odoo y qué ve de las métricas que no se pueden
-  filtrar por comercial.
 - **8c:** métricas a medida, plantillas por sector, creación con IA y alertas dentro de la app.
 
 El envío programado por correo queda fuera por decisión de producto: los informes se descargan en

@@ -6,6 +6,7 @@ import { EngineError, engineFetch } from "@/lib/engine";
 import { engineFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import type { Unit } from "@/lib/format";
 import { queryMetrics, type QueryResult } from "@/lib/metrics";
+import { currentScope, restricted } from "@/lib/scope";
 import { todayInMadrid } from "@/lib/periods";
 
 /** Métricas que son una foto de hoy: no admiten comparación ni evolución. */
@@ -231,6 +232,8 @@ export type EntriesRequest = {
 };
 
 export async function getEntries(tenantId: string, request: EntriesRequest): Promise<Entries> {
+  // Los apuntes contables no se pueden limitar a la cartera de un comercial.
+  if ((await currentScope()).comercial) throw restricted();
   const parsed = entriesSchema.safeParse(
     await engineFetch("/reports/entries", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
   );
@@ -282,9 +285,16 @@ export type InvoicesRequest = {
   desplazamiento?: number;
 };
 
+/** Filtros de facturas con el comercial del usuario, si solo ve su cartera. */
+async function invoiceScope(filtros: Record<string, number[]>): Promise<Record<string, number[]>> {
+  const scope = await currentScope();
+  return scope.comercial ? { ...filtros, comercial: [scope.comercial] } : filtros;
+}
+
 export async function getInvoices(tenantId: string, request: InvoicesRequest): Promise<Invoices> {
+  const body = { ...request, filtros: await invoiceScope(request.filtros) };
   const parsed = invoicesSchema.safeParse(
-    await engineFetch("/reports/invoices", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+    await engineFetch("/reports/invoices", { method: "POST", tenantId, body, timeoutMs: 25_000 }),
   );
   if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto facturas con formato inesperado.");
   return parsed.data;
@@ -322,8 +332,9 @@ export async function getPendingSummary(
   tenantId: string,
   request: { tipo: "venta" | "compra"; filtros: Record<string, number[]>; tramos?: AgingBucket[]; contactos?: number },
 ): Promise<PendingSummary> {
+  const body = { ...request, filtros: await invoiceScope(request.filtros) };
   const parsed = pendingSchema.safeParse(
-    await engineFetch("/reports/pending-invoices", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+    await engineFetch("/reports/pending-invoices", { method: "POST", tenantId, body, timeoutMs: 25_000 }),
   );
   if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto un resumen de pendientes con formato inesperado.");
   return parsed.data;

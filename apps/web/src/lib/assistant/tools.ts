@@ -7,6 +7,7 @@ import { getEntries, getInvoices } from "@/lib/dashboard";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { getForecasts, type Forecasts } from "@/lib/forecasts";
 import { queryMetrics, type QueryResult } from "@/lib/metrics";
+import { currentScope, restricted } from "@/lib/scope";
 
 /**
  * Herramientas del asistente. Todas son de solo lectura y pasan por el motor con el tenant de la
@@ -386,6 +387,8 @@ export async function runTool(
       }
       case "valores_dimension": {
         const input = parsed.data as z.infer<typeof inputs.valores_dimension>;
+        // Quien solo ve su cartera no puede buscar entre todos los clientes o productos.
+        if ((await currentScope()).comercial) throw restricted();
         output = await engineFetch("/reports/dimension-values", {
           method: "POST",
           tenantId: context.tenantId,
@@ -482,6 +485,7 @@ export async function runTool(
     context.data.push(output);
     return { content: JSON.stringify(output), isError: false };
   } catch (error) {
+    if (error instanceof EngineError && error.kind === "restricted") return { content: `No disponible para este usuario: ${error.message}`, isError: true };
     if (error instanceof EngineError) return { content: `El motor no ha podido responder: ${error.message}`, isError: true };
     if (error instanceof z.ZodError) return { content: "El motor ha devuelto datos con un formato inesperado.", isError: true };
     throw error;

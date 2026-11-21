@@ -232,3 +232,9 @@ def test_pendientes_validacion(api: TestClient) -> None:
         ).status_code
         == 422
     )
+
+
+def test_comerciales_para_asignar_carteras(api: TestClient) -> None:
+    people = api.get("/reports/salespeople")
+    assert people.status_code == 200
+    assert {"id": 7, "nombre": "Comercial Uno"} in people.json()

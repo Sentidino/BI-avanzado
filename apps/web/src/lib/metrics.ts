@@ -1,8 +1,10 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 
 import { EngineError, engineFetch } from "@/lib/engine";
+import { currentScope, scopedFilters } from "@/lib/scope";
 
 /** Valor de una métrica: texto decimal exacto, o null si no se puede calcular. */
 const amount = z.string().nullable();
@@ -86,11 +88,24 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
+/** Filtros que admite cada métrica, según el catálogo. Una lectura por petición. */
+const metricFilters = cache(async (tenantId: string): Promise<Map<string, string[]>> => {
+  const catalog = (await engineFetch("/catalog", { tenantId })) as { metricas?: { id: string; filtros: string[] }[] };
+  return new Map((catalog.metricas ?? []).map((metric) => [metric.id, metric.filtros]));
+});
+
+/**
+ * Única puerta a las cifras. Aquí se aplica el ámbito de datos del usuario: quien solo ve su
+ * cartera comercial recibe todo filtrado por ella, o un rechazo si la métrica no lo admite.
+ */
 export async function queryMetrics(tenantId: string, query: MetricQuery): Promise<QueryResult> {
-  return parse(
-    querySchema,
-    await engineFetch("/query", { method: "POST", tenantId, body: query, timeoutMs: 30_000 }),
-  );
+  const scope = await currentScope();
+  let body = query;
+  if (scope.comercial) {
+    const filters = await metricFilters(tenantId);
+    body = { ...query, filtros: scopedFilters(scope, query.metricas, query.filtros, (metric) => filters.get(metric)) };
+  }
+  return parse(querySchema, await engineFetch("/query", { method: "POST", tenantId, body, timeoutMs: 30_000 }));
 }
 
 export async function getAccountMapping(tenantId: string): Promise<AccountMapping> {
