@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from engine.db import get_engine
+from engine.metrics.catalog import get_catalog
+from engine.metrics.mapping import ensure_account_lines
 from engine.models import SyncRun, SyncState
 from engine.odoo import errors
 from engine.odoo.client import OdooClient
@@ -203,6 +205,13 @@ class SyncRunner:
             refresh_view(self.db, MART_VIEWS[index])
             self._set_stage(run, "transformar", {"i": index + 1})
             return
+        # Con las cuentas ya copiadas, se asigna cada una a su línea de informe.
+        unassigned = ensure_account_lines(self.db, self.tenant_id, get_catalog())
+        if unassigned:
+            run.warnings = [
+                *run.warnings,
+                f"{unassigned} cuenta(s) contable(s) sin línea de informe asignada.",
+            ]
         self._set_stage(run, "cuadrar")
 
     def _reconcile_step(self, run: SyncRun) -> None:

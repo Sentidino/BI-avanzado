@@ -46,6 +46,9 @@ function StatusCards({ status }: { status: EngineStatus }) {
               <Ok ok yes="Responde" no="No responde" />
             </Row>
             <Row label="Versión">{status.version}</Row>
+            <Row label="Métricas en el catálogo">
+              {status.catalog_metrics ?? "No disponible"}
+            </Row>
             <Row label="Hora de la respuesta">{formatDateTime(status.time)}</Row>
           </dl>
         </CardContent>

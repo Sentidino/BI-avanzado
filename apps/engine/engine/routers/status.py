@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from engine import __version__
 from engine.db import DatabaseNotConfiguredError, get_engine
+from engine.metrics.catalog import get_catalog
 
 router = APIRouter()
 
@@ -26,6 +27,15 @@ class EngineStatus(BaseModel):
     version: str
     time: datetime
     database: DatabaseStatus
+    # Métricas disponibles; None si el catálogo no se ha podido cargar.
+    catalog_metrics: int | None = None
+
+
+def count_metrics() -> int | None:
+    try:
+        return len(get_catalog().metricas)
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def check_database() -> DatabaseStatus:
@@ -60,4 +70,5 @@ def status() -> EngineStatus:
         version=__version__,
         time=datetime.now(UTC),
         database=check_database(),
+        catalog_metrics=count_metrics(),
     )

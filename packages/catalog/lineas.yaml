@@ -1,0 +1,121 @@
+# Líneas de informe: cada cuenta contable se asigna a una.
+# Ninguna fórmula lleva números de cuenta: las métricas se definen sobre estas líneas, y la
+# asignación de cuentas se puede ajustar por cliente en la pantalla «Plan de cuentas».
+
+lineas:
+  # --- Cuenta de resultados -------------------------------------------------------------
+  - {id: ingresos, nombre: Ingresos de explotación, grupo: resultado}
+  - {id: otros_ingresos, nombre: Otros ingresos de explotación, grupo: resultado}
+  - {id: coste_ventas, nombre: Coste de ventas, grupo: resultado}
+  - {id: personal, nombre: Gastos de personal, grupo: resultado}
+  - {id: otros_gastos_explotacion, nombre: Otros gastos de explotación, grupo: resultado}
+  - {id: amortizaciones, nombre: Amortizaciones y deterioros, grupo: resultado}
+  - {id: financieros, nombre: Resultado financiero, grupo: resultado}
+  - {id: otros_resultados, nombre: Otros resultados, grupo: resultado}
+  - {id: impuestos, nombre: Impuesto sobre beneficios, grupo: resultado}
+  # --- Balance ----------------------------------------------------------------------------
+  - {id: activo_no_corriente, nombre: Activo no corriente, grupo: activo}
+  - {id: existencias, nombre: Existencias, grupo: activo}
+  - {id: clientes, nombre: Clientes y deudores, grupo: activo}
+  - {id: otros_activo_corriente, nombre: Otro activo corriente, grupo: activo}
+  - {id: tesoreria, nombre: Caja y bancos, grupo: activo}
+  - {id: patrimonio, nombre: Patrimonio neto, grupo: patrimonio}
+  - {id: pasivo_no_corriente, nombre: Pasivo no corriente, grupo: pasivo}
+  - {id: proveedores, nombre: Proveedores y acreedores, grupo: pasivo}
+  - {id: pasivo_corriente, nombre: Otro pasivo corriente, grupo: pasivo}
+
+# Asignación por defecto del Plan General Contable español, por prefijo del código de cuenta.
+# Gana el prefijo más largo: «630» (impuesto sobre beneficios) prevalece sobre «63».
+pgc:
+  # Grupo 1: financiación básica
+  "10": patrimonio
+  "11": patrimonio
+  "12": patrimonio
+  "13": patrimonio
+  "14": pasivo_no_corriente
+  "15": pasivo_no_corriente
+  "16": pasivo_no_corriente
+  "17": pasivo_no_corriente
+  "18": pasivo_no_corriente
+  "19": patrimonio
+  # Grupo 2: activo no corriente
+  "2": activo_no_corriente
+  # Grupo 3: existencias
+  "3": existencias
+  # Grupo 4: acreedores y deudores
+  "40": proveedores
+  "41": proveedores
+  "43": clientes
+  "44": clientes
+  "46": pasivo_corriente
+  "460": otros_activo_corriente
+  "47": pasivo_corriente
+  "470": otros_activo_corriente
+  "471": otros_activo_corriente
+  "472": otros_activo_corriente
+  "473": otros_activo_corriente
+  "4740": otros_activo_corriente
+  "4745": otros_activo_corriente
+  "48": otros_activo_corriente
+  "485": pasivo_corriente
+  "49": clientes
+  "499": pasivo_corriente
+  # Grupo 5: cuentas financieras
+  "50": pasivo_corriente
+  "51": pasivo_corriente
+  "52": pasivo_corriente
+  "53": otros_activo_corriente
+  "54": otros_activo_corriente
+  "55": otros_activo_corriente
+  "56": pasivo_corriente
+  "565": otros_activo_corriente
+  "566": otros_activo_corriente
+  "567": otros_activo_corriente
+  "57": tesoreria
+  "58": otros_activo_corriente
+  "59": otros_activo_corriente
+  # Grupo 6: compras y gastos
+  "6": otros_gastos_explotacion
+  "60": coste_ventas
+  "61": coste_ventas
+  "62": otros_gastos_explotacion
+  "63": otros_gastos_explotacion
+  "630": impuestos
+  "633": impuestos
+  "638": impuestos
+  "64": personal
+  "65": otros_gastos_explotacion
+  "66": financieros
+  "67": otros_resultados
+  "68": amortizaciones
+  "69": amortizaciones
+  # Grupo 7: ventas e ingresos
+  "7": otros_ingresos
+  "70": ingresos
+  "71": coste_ventas
+  "73": otros_ingresos
+  "74": otros_ingresos
+  "75": otros_ingresos
+  "76": financieros
+  "77": otros_resultados
+  "79": amortizaciones
+
+# Si el código no sigue el PGC (otros países), se usa el tipo de cuenta de Odoo.
+tipos_odoo:
+  income: ingresos
+  income_other: otros_ingresos
+  expense_direct_cost: coste_ventas
+  expense: otros_gastos_explotacion
+  expense_depreciation: amortizaciones
+  asset_receivable: clientes
+  asset_cash: tesoreria
+  asset_current: otros_activo_corriente
+  asset_prepayments: otros_activo_corriente
+  asset_non_current: activo_no_corriente
+  asset_fixed: activo_no_corriente
+  liability_payable: proveedores
+  liability_credit_card: pasivo_corriente
+  liability_current: pasivo_corriente
+  liability_non_current: pasivo_no_corriente
+  equity: patrimonio
+  equity_unaffected: patrimonio

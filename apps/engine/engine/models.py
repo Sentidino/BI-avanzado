@@ -218,3 +218,23 @@ class Reconciliation(Base):
         JSONB, server_default=text("'[]'::jsonb")
     )
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AccountLine(Base):
+    """Línea de informe a la que pertenece cada cuenta contable."""
+
+    __tablename__ = "account_lines"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    cuenta_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    # NULL: cuenta sin asignar, fuera de todos los informes.
+    linea: Mapped[str | None] = mapped_column(String(50))
+    origen: Mapped[str] = mapped_column(String(10), server_default="defecto")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("origen IN ('defecto', 'manual')", name="ck_account_lines_origen"),
+        Index("ix_account_lines_linea", "tenant_id", "linea"),
+    )

@@ -97,6 +97,7 @@ const engineStatusSchema = z.object({
     migration: z.string().nullable(),
     error: z.string().nullable(),
   }),
+  catalog_metrics: z.number().nullable().optional(),
 });
 
 export type EngineStatus = z.infer<typeof engineStatusSchema>;
