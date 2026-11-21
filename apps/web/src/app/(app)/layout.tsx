@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AssistantPanel } from "@/components/assistant/panel";
+import { AssistantProvider } from "@/components/assistant/provider";
 import { Brand } from "@/components/brand";
 import { NavLink } from "@/components/nav-link";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -15,7 +17,7 @@ async function UserMenu() {
   const user = await getCurrentUser();
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden text-right text-sm leading-tight xl:block" title={user.email}>
+      <div className="hidden text-right text-sm leading-tight 2xl:block" title={user.email}>
         <div className="font-medium">{user.name}</div>
         <div className="text-muted-foreground">{ROLE_LABELS[user.role]}</div>
       </div>
@@ -55,11 +57,11 @@ async function AdminLinks() {
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <AssistantProvider>
       <header className="material z-30 border-b xl:sticky xl:top-0">
-        <div className="mx-auto flex min-h-14 w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-0">
+        <div className="mx-auto flex min-h-14 w-full max-w-7xl flex-wrap items-center sm:flex-nowrap justify-between gap-x-4 px-4 pt-2 sm:py-0">
           {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
-          <div className="contents sm:flex sm:items-center sm:gap-4">
+          <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-4">
             <Link href="/" title="Ir al inicio">
               <Suspense fallback={<Brand />}>
                 <TenantBrand />
@@ -67,7 +69,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav
               aria-label="Principal"
-              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:py-0"
+              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:py-0"
             >
               <NavLink href="/resumen">Resumen</NavLink>
               <NavLink href="/resultados">Resultados</NavLink>
@@ -76,6 +78,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <NavLink href="/ventas">Ventas</NavLink>
               <NavLink href="/compras">Compras</NavLink>
               <NavLink href="/informes/flujo-de-caja-libre">Flujo de caja</NavLink>
+              <NavLink href="/preguntar">Preguntar</NavLink>
               <Suspense fallback={null}>
                 <AdminLinks />
               </Suspense>
@@ -90,6 +93,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main>
-    </>
+      <Suspense fallback={null}>
+        <AssistantPanel />
+      </Suspense>
+    </AssistantProvider>
   );
 }

@@ -10,7 +10,15 @@ from engine.metrics.evaluator import QueryError
 from engine.metrics.mapping import ensure_account_lines
 from engine.metrics.periods import PeriodError
 from engine.reports.cashflow import CashflowIn, CashflowReport
-from engine.reports.detail import DetailError, EntriesIn, InvoicesIn, entries, invoices
+from engine.reports.detail import (
+    DetailError,
+    DimensionValuesIn,
+    EntriesIn,
+    InvoicesIn,
+    dimension_values,
+    entries,
+    invoices,
+)
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/reports", tags=["informes"])
@@ -61,6 +69,17 @@ def invoice_list(payload: InvoicesIn, tenant: TenantId, db: Db) -> dict[str, Any
     try:
         return invoices(db, tenant, payload)
     except (DetailError, PeriodError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post("/dimension-values")
+def dimension_value_search(payload: DimensionValuesIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Busca por nombre los valores de una dimensión. Lo usa el asistente."""
+    try:
+        return dimension_values(db, tenant, get_catalog(), payload)
+    except DetailError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

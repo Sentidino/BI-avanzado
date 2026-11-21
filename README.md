@@ -8,6 +8,7 @@ Business intelligence sobre Odoo, de Sentidiño Soluciones: dashboards financier
 | `apps/engine` | Motor en Python y FastAPI: conexión a Odoo, sincronización, KPIs y previsiones |
 | `packages/catalog` | Catálogo de métricas y plantillas de informes en YAML |
 | `docs/despliegue.md` | Cómo desplegar en Vercel y cómo trabajar en local |
+| `docs/asistente.md` | Asistente de IA: herramientas, verificación de cifras, coste y evaluación |
 | `docs/dashboard.md` | Páginas del dashboard, filtros, exportación y marca |
 | `docs/flujo-de-caja-libre.md` | Informe de flujo de caja libre: cálculo, proyección y recomendaciones |
 
