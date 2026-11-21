@@ -1,0 +1,38 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
+import { getReport } from "@/lib/reports/store";
+import { getCurrentUser } from "@/lib/session";
+
+import { ReportView } from "./view";
+
+type Raw = Record<string, string | string[] | undefined>;
+
+async function Body({ slug, path, searchParams }: { slug: string; path: string; searchParams: Promise<Raw> }) {
+  const user = await getCurrentUser();
+  const report = await getReport(user.tenantId, slug);
+  if (!report) notFound();
+  return (
+    <>
+      <PageHeader title={report.titulo} lead={report.descripcion} />
+      <ReportView report={report} path={path} tenantId={user.tenantId} searchParams={await searchParams} />
+    </>
+  );
+}
+
+/** Página de un informe: lee su configuración y la pinta. Sirve igual para los de partida y los propios. */
+export function ReportScreen({ slug, path, searchParams }: { slug: string | Promise<string>; path?: string; searchParams: Promise<Raw> }) {
+  return (
+    <div className="grid gap-6">
+      <Suspense fallback={<DashboardSkeleton />}>
+        <Resolved slug={slug} path={path} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Resolved({ slug, path, searchParams }: { slug: string | Promise<string>; path?: string; searchParams: Promise<Raw> }) {
+  const resolved = await slug;
+  return <Body slug={resolved} path={path ?? `/informes/${resolved}`} searchParams={searchParams} />;
+}

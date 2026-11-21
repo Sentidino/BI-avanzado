@@ -2,23 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** Enlace del menú principal: marca la página en la que estás. */
-export function NavLink({
-  href,
-  to,
-  children,
-}: {
+type Props = {
   /** Ruta que marca el enlace como activo (y sus subrutas). */
   href: string;
   /** Destino, si no es la propia ruta. */
   to?: string;
   children: React.ReactNode;
-}) {
-  const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
+};
+
+function Item({ href, to, children, active }: Props & { active: boolean }) {
   return (
     <Link
       href={to ?? href}
@@ -30,5 +26,22 @@ export function NavLink({
     >
       {children}
     </Link>
+  );
+}
+
+function Current(props: Props) {
+  const pathname = usePathname();
+  return <Item {...props} active={pathname === props.href || pathname.startsWith(`${props.href}/`)} />;
+}
+
+/**
+ * Enlace del menú principal: marca la página en la que estás. En las rutas con parámetros la
+ * ruta no se conoce al prerenderizar, así que mientras tanto se pinta sin marcar.
+ */
+export function NavLink(props: Props) {
+  return (
+    <Suspense fallback={<Item {...props} active={false} />}>
+      <Current {...props} />
+    </Suspense>
   );
 }
