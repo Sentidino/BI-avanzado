@@ -1,0 +1,47 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { auth } from "@/auth";
+import { EngineError } from "@/lib/engine";
+import { findActiveUserById, type DataScope } from "@/lib/users";
+
+/**
+ * Ámbito de datos del usuario de la petición. Se aplica en las funciones que hablan con el motor
+ * (no en las páginas), así ninguna pantalla, tabla ni herramienta del asistente puede saltárselo.
+ *
+ * Sin sesión (tareas internas, como la sincronización programada) no hay ámbito que aplicar: esas
+ * tareas no devuelven cifras a nadie. Todo lo que ve un usuario pasa por una sesión.
+ */
+export const currentScope = cache(async (): Promise<DataScope> => {
+  const session = await auth();
+  const id = session?.user?.id;
+  const user = id ? await findActiveUserById(id) : null;
+  return user?.scope ?? { comercial: null };
+});
+
+export const RESTRICTED_MESSAGE =
+  "Tu usuario solo ve los datos de su cartera comercial, y esta información no se puede limitar a ella.";
+
+export function restricted(): EngineError {
+  return new EngineError("restricted", RESTRICTED_MESSAGE);
+}
+
+/**
+ * Filtros de una consulta de métricas con el ámbito aplicado. Si alguna métrica no se puede
+ * filtrar por comercial, la consulta entera se deniega: enseñarla sería enseñar cifras de toda
+ * la empresa.
+ */
+export function scopedFilters(
+  scope: DataScope,
+  metrics: string[],
+  filters: Record<string, (number | string)[]> | undefined,
+  filterable: (metric: string) => readonly string[] | undefined,
+): Record<string, (number | string)[]> | undefined {
+  if (!scope.comercial) return filters;
+  for (const metric of metrics) {
+    if (!filterable(metric)?.includes("comercial")) throw restricted();
+  }
+  // El comercial del usuario manda sobre cualquier otro que viniera en la petición.
+  return { ...filters, comercial: [scope.comercial] };
+}

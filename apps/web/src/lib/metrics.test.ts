@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/scope", () => ({
+  currentScope: async () => ({ comercial: null }),
+  scopedFilters: (_scope: unknown, _metrics: unknown, filters: unknown) => filters,
+  restricted: () => new Error("restringido"),
+  RESTRICTED_MESSAGE: "restringido",
+}));
+
 import { queryMetrics } from "./metrics";
 
 const TENANT = "11111111-1111-1111-1111-111111111111";

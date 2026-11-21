@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/scope", () => ({
+  currentScope: async () => ({ comercial: null }),
+  scopedFilters: (_scope: unknown, _metrics: unknown, filters: unknown) => filters,
+  restricted: () => new Error("restringido"),
+  RESTRICTED_MESSAGE: "restringido",
+}));
+
 vi.mock("@/lib/metrics", () => ({ queryMetrics: vi.fn() }));
 vi.mock("@/lib/db", () => ({ query: vi.fn() }));
 

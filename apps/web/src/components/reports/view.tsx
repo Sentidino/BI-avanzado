@@ -11,6 +11,7 @@ import { InvoicesTable } from "@/components/dashboard/invoices-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DashboardEmpty, DashboardError, SectionTitle } from "@/components/dashboard/states";
 import { TrendChart } from "@/components/dashboard/trend-chart";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getCashflowReport, type CashflowDecision } from "@/lib/cashflow";
 import {
@@ -30,7 +31,7 @@ import {
   type Kpi,
   type SeriesPoint,
 } from "@/lib/dashboard";
-import { attempt } from "@/lib/engine";
+import { attempt, EngineError } from "@/lib/engine";
 import { CROSS_KEYS, engineFilters, filterHref, parseFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import { formatDateTime, formatEurosExact, formatPeriodLong, formatValue, type Unit } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
@@ -49,6 +50,7 @@ import type {
   TextElement,
   TrendElement,
 } from "@/lib/reports/schema";
+import { RESTRICTED_MESSAGE } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
 /**
@@ -133,20 +135,39 @@ type Loaded =
   | { tipo: "filas"; filas: BreakdownRow[] }
   | { tipo: "apuntes"; inicial: Entries; filtros: Record<string, (number | string)[]> }
   | { tipo: "facturas"; inicial: Invoices; filtros: Record<string, number[]> }
+  /** El usuario solo ve su cartera comercial y este elemento no se puede limitar a ella. */
+  | { tipo: "restringido" }
   | { tipo: "nada" };
+
+const isRestricted = (error: unknown) => error instanceof EngineError && error.kind === "restricted";
+
+/** Carga un elemento. Lo que el usuario no puede ver se oculta sin romper el resto del informe. */
+async function loadSafely(tenantId: string, element: ReportElement, state: FilterState, today: string): Promise<Loaded> {
+  try {
+    return await loadElement(tenantId, element, state, today);
+  } catch (error) {
+    if (isRestricted(error)) return { tipo: "restringido" };
+    throw error;
+  }
+}
 
 async function loadElement(tenantId: string, element: ReportElement, state: FilterState, today: string): Promise<Loaded> {
   const line = state.cross.linea ? PNL_LINES[state.cross.linea] : undefined;
   switch (element.tipo) {
     case "kpi": {
-      const groups = await Promise.all(
+      const loaded = await Promise.all(
         element.grupos.map((group) => {
           const scope = scopeOf(state, group.aplica);
-          return getKpis(tenantId, group.metricas, state, scope.cross, scope.extra);
+          // Un grupo que el usuario no puede ver se omite; los demás se muestran.
+          return getKpis(tenantId, group.metricas, state, scope.cross, scope.extra).catch((error: unknown) => {
+            if (isRestricted(error)) return null;
+            throw error;
+          });
         }),
       );
+      const groups = loaded.filter((group) => group !== null);
       const first = groups[0];
-      if (!first) return { tipo: "nada" };
+      if (!first) return { tipo: loaded.length ? "restringido" : "nada" };
       return { tipo: "kpi", kpis: groups.flatMap((group) => group.kpis), meta: first.meta };
     }
     case "grafica": {
@@ -530,6 +551,7 @@ function Decisions({ element, context }: { element: DecisionsElement; context: C
 }
 
 function Element({ element, data, context }: { element: ReportElement; data: Loaded; context: Context }) {
+  if (data.tipo === "restringido") return null;
   switch (element.tipo) {
     case "kpi":
       return data.tipo === "kpi" ? <Kpis element={element} data={data.kpis} context={context} /> : null;
@@ -579,16 +601,29 @@ export async function ReportView({
   const loaded = await attempt(
     Promise.all([
       getCompanies(tenantId),
-      needsTotals ? getTotals(tenantId, PNL_METRICS, state) : Promise.resolve({} as Record<string, string | null>),
+      needsTotals
+        ? getTotals(tenantId, PNL_METRICS, state).catch((error: unknown) => {
+            if (isRestricted(error)) return null;
+            throw error;
+          })
+        : Promise.resolve({} as Record<string, string | null>),
       // Las recomendaciones de caja son un extra: si fallan, el informe se muestra igual.
       needsDecisions
         ? getCashflowReport(tenantId, { periodo: state.range, empresas: state.company ? [state.company] : [] }).catch(() => null)
         : Promise.resolve(null),
-      Promise.all(elements.map((element) => loadElement(tenantId, element, state, today))),
+      Promise.all(elements.map((element) => loadSafely(tenantId, element, state, today))),
     ]),
   );
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={filterHref(path, state)} />;
-  const [companies, totals, cash, data] = loaded.data;
+  const [companies, loadedTotals, cash, rawData] = loaded.data;
+  const totals = loadedTotals ?? {};
+  // Sin la cuenta de resultados, la cascada y los gastos por partida tampoco se pueden enseñar.
+  const data = rawData.map((item, index): Loaded => {
+    const element = elements[index];
+    const needs = element?.tipo === "grafica" && (element.forma === "cascada" || element.forma === "partidas");
+    return needs && loadedTotals === null ? { tipo: "restringido" } : item;
+  });
+  const hidden = data.filter((item) => item.tipo === "restringido").length;
 
   // Nombre de cada valor filtrado: sale de la gráfica de barras de esa dimensión.
   const labels: Context["labels"] = {};
@@ -630,7 +665,12 @@ export async function ReportView({
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
       <FilterBar path={path} state={state} companies={companies} crossLabels={crossLabels} />
-      {!hasData ? (
+      {hidden > 0 && !hasData ? (
+        <Alert>
+          <AlertTitle>Este informe no tiene datos que puedas ver</AlertTitle>
+          <AlertDescription>{RESTRICTED_MESSAGE}</AlertDescription>
+        </Alert>
+      ) : !hasData ? (
         <DashboardEmpty />
       ) : (
         <div className="grid gap-x-3 gap-y-6 lg:grid-cols-12 [&>*]:min-w-0">
@@ -658,6 +698,12 @@ export async function ReportView({
           })}
         </div>
       )}
+      {hidden > 0 && hasData ? (
+        <p className="text-[13px] text-muted-foreground">
+          {hidden === 1 ? "Hay un elemento que no se muestra" : `Hay ${hidden} elementos que no se muestran`}: tu usuario solo ve
+          los datos de su cartera comercial.
+        </p>
+      ) : null}
       <DataFooter sync={meta?.ultimaSincronizacion ? formatDateTime(meta.ultimaSincronizacion) : null} reliable={meta?.fiable ?? true} />
     </div>
   );

@@ -30,7 +30,7 @@ export function resolveEngineUrl(
   return url.replace(/\/+$/, "");
 }
 
-export type EngineErrorKind = "config" | "unreachable" | "unauthorized" | "invalid" | "rejected";
+export type EngineErrorKind = "config" | "unreachable" | "unauthorized" | "invalid" | "rejected" | "restricted";
 
 export class EngineError extends Error {
   constructor(

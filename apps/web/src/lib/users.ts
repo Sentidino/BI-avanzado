@@ -11,7 +11,17 @@ export type AppUser = {
   email: string;
   name: string;
   role: Role;
+  /** Qué datos ve. Sin comercial asignado, todos. */
+  scope: DataScope;
 };
+
+/** Ámbito de datos de un usuario: con un comercial, solo ve la cartera de ese comercial de Odoo. */
+export type DataScope = { comercial: number | null };
+
+export function parseScope(value: unknown): DataScope {
+  const comercial = (value as { comercial?: unknown } | null)?.comercial;
+  return { comercial: typeof comercial === "number" && Number.isInteger(comercial) && comercial > 0 ? comercial : null };
+}
 
 type UserRow = {
   id: string;
@@ -21,6 +31,7 @@ type UserRow = {
   role: string;
   active: boolean;
   password_hash: string;
+  data_scope: unknown;
 };
 
 const MAX_FAILED_LOGINS = 10;
@@ -28,12 +39,12 @@ const LOCK_WINDOW_MINUTES = 15;
 
 function toAppUser(row: UserRow): AppUser | null {
   if (!isRole(row.role)) return null;
-  return { id: row.id, tenantId: row.tenant_id, email: row.email, name: row.name, role: row.role };
+  return { id: row.id, tenantId: row.tenant_id, email: row.email, name: row.name, role: row.role, scope: parseScope(row.data_scope) };
 }
 
 export async function findActiveUserById(id: string): Promise<AppUser | null> {
   const rows = await query<UserRow>(
-    `SELECT id, tenant_id, email, name, role, active, password_hash
+    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
        FROM users WHERE id = $1 AND active`,
     [id],
   );
@@ -55,7 +66,7 @@ export async function verifyCredentials(
   ip: string | null,
 ): Promise<AppUser | null> {
   const rows = await query<UserRow>(
-    `SELECT id, tenant_id, email, name, role, active, password_hash
+    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
        FROM users WHERE lower(email) = lower($1)`,
     [email],
   );
@@ -141,4 +152,66 @@ export async function createFirstAdmin(input: {
       run,
     );
   });
+}
+
+// --- Gestión de usuarios ---------------------------------------------------------------------
+
+export type ManagedUser = AppUser & { active: boolean; lastLogin: string | null };
+
+export async function listUsers(tenantId: string): Promise<ManagedUser[]> {
+  const rows = await query<UserRow & { last_login_at: Date | null }>(
+    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope, last_login_at
+       FROM users WHERE tenant_id = $1 ORDER BY active DESC, name`,
+    [tenantId],
+  );
+  return rows.flatMap((row) => {
+    const user = toAppUser(row);
+    return user ? [{ ...user, active: row.active, lastLogin: row.last_login_at?.toISOString() ?? null }] : [];
+  });
+}
+
+export class EmailTakenError extends Error {}
+
+export async function createUser(input: {
+  tenantId: string;
+  email: string;
+  name: string;
+  password: string;
+  role: Role;
+  scope: DataScope;
+}): Promise<string> {
+  const passwordHash = await hashPassword(input.password);
+  // El correo identifica al usuario al entrar: no puede repetirse en toda la instalación.
+  const taken = await query("SELECT 1 FROM users WHERE lower(email) = lower($1)", [input.email]);
+  if (taken.length) throw new EmailTakenError();
+  const rows = await query<{ id: string }>(
+    `INSERT INTO users (tenant_id, email, name, password_hash, role, data_scope)
+     VALUES ($1, lower($2), $3, $4, $5, $6::jsonb) RETURNING id`,
+    [input.tenantId, input.email, input.name, passwordHash, input.role, JSON.stringify(scopeJson(input.scope))],
+  );
+  return rows[0]!.id;
+}
+
+const scopeJson = (scope: DataScope) => (scope.comercial ? { comercial: scope.comercial } : {});
+
+/** Cambia rol, estado y ámbito de datos. Solo toca usuarios del mismo cliente. */
+export async function updateUser(
+  tenantId: string,
+  userId: string,
+  change: { role: Role; active: boolean; scope: DataScope },
+): Promise<boolean> {
+  const rows = await query<{ id: string }>(
+    `UPDATE users SET role = $3, active = $4, data_scope = $5::jsonb, updated_at = now()
+      WHERE tenant_id = $1 AND id = $2 RETURNING id`,
+    [tenantId, userId, change.role, change.active, JSON.stringify(scopeJson(change.scope))],
+  );
+  return rows.length > 0;
+}
+
+export async function setPassword(tenantId: string, userId: string, password: string): Promise<boolean> {
+  const rows = await query<{ id: string }>(
+    "UPDATE users SET password_hash = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING id",
+    [tenantId, userId, await hashPassword(password)],
+  );
+  return rows.length > 0;
 }
