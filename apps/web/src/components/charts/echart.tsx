@@ -14,7 +14,9 @@ import * as echarts from "echarts/core";
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
 import { LabelLayout, UniversalTransition } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
+
+import { useTheme } from "@/components/theme-switcher";
 
 import { DARK, LIGHT, type ChartTheme } from "./theme";
 
@@ -34,22 +36,9 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-const QUERY = "(prefers-color-scheme: dark)";
-
-function subscribe(callback: () => void) {
-  const media = window.matchMedia(QUERY);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-
-/** Tema de las gráficas según el modo claro u oscuro del sistema. */
+/** Tema de las gráficas según el fondo elegido. Claro y cielo comparten tarjetas blancas. */
 export function useChartTheme(): ChartTheme {
-  const dark = useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(QUERY).matches,
-    () => false,
-  );
-  return dark ? DARK : LIGHT;
+  return useTheme() === "oscuro" ? DARK : LIGHT;
 }
 
 export type ChartContext = { theme: ChartTheme; fontFamily: string; width: number };
