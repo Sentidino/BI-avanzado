@@ -66,7 +66,10 @@ export function BridgeChart({
   steps,
   hrefs,
   notes = BRIDGE_NOTES,
+  label = "Puente de caja",
 }: {
+  /** Nombre de la gráfica para lectores de pantalla. */
+  label?: string;
   steps: BridgeStep[];
   /** Enlace de cada paso (por id): un clic profundiza en esa partida. */
   hrefs?: Record<string, string>;
@@ -196,7 +199,7 @@ export function BridgeChart({
                 }
               : undefined
           }
-          label={`Puente de caja: ${bars.map((b) => `${b.step.nombre} ${formatEuros(b.value)}`).join(", ")}`}
+          label={`${label}: ${bars.map((b) => `${b.step.nombre} ${formatEuros(b.value)}`).join(", ")}`}
         />
       </div>
     </div>

@@ -156,6 +156,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
                 <BridgeChart
                   steps={steps}
                   notes={{}}
+                label="Cascada de ingresos a resultado"
                   hrefs={Object.fromEntries(
                     steps
                       .filter((step) => step.linea)

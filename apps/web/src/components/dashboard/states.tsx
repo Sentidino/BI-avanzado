@@ -60,7 +60,7 @@ export function PageHeader({ title, lead }: { title: string; lead: string }) {
 
 export function SectionTitle({ id, title, lead }: { id?: string; title: string; lead?: string }) {
   return (
-    <div id={id} className="scroll-mt-40">
+    <div id={id} className="scroll-mt-52">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       {lead ? <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{lead}</p> : null}
     </div>
