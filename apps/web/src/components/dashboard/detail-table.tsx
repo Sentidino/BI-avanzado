@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Columns3, Download, ExternalLink, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Download, ExternalLink, FileSpreadsheet, Search } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ export type Column<R> = {
   /** Clave de orden que entiende el motor, si la columna se puede ordenar. */
   sort?: string;
   numeric?: boolean;
+  /** Columna de fecha (AAAA-MM-DD): en Excel se exporta como fecha. */
+  date?: boolean;
   render: (row: R) => React.ReactNode;
   csv: (row: R) => string | null;
 };
@@ -108,6 +110,28 @@ export function createDetailTable<R>(def: TableDef<R>) {
         URL.revokeObjectURL(url);
       });
 
+
+    const download = (blob: Blob, extension: string) => {
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement("a"), { href: url, download: `${name}.${extension}` });
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
+    const exportXlsx = () =>
+      startTransition(async () => {
+        const result = await def.load(query({ limite: 1000 }));
+        if (!result.ok) return setError(result.error);
+        const visible = def.columns.filter((c) => !hidden.includes(c.id));
+        const { buildWorkbook } = await import("@/lib/xlsx");
+        const blob = await buildWorkbook(
+          def.noun[1],
+          visible.map((c) => ({ label: c.label, type: c.numeric ? "number" : c.date ? "date" : undefined })),
+          result.data.filas.map((row) => visible.map((c) => c.csv(row))),
+        );
+        download(blob, "xlsx");
+      });
+
     const columns = def.columns.filter((c) => !hidden.includes(c.id));
     const control =
       "h-9 rounded-md border border-input bg-transparent text-sm outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -155,6 +179,10 @@ export function createDetailTable<R>(def: TableDef<R>) {
           <Button type="button" variant="outline" size="sm" className="h-9" onClick={exportCsv} disabled={pending || data.total.filas === 0}>
             <Download aria-hidden />
             CSV
+          </Button>
+          <Button type="button" variant="outline" size="sm" className="h-9" onClick={exportXlsx} disabled={pending || data.total.filas === 0}>
+            <FileSpreadsheet aria-hidden />
+            Excel
           </Button>
         </div>
         {error ? (

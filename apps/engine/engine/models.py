@@ -43,10 +43,20 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(200))
     currency: Mapped[str] = mapped_column(String(3), server_default="EUR")
     fiscal_year_start_month: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    # Marca del cliente. Sin valor, se usa la de Sentidiño.
+    brand_name: Mapped[str | None] = mapped_column(String(60))
+    brand_color: Mapped[str | None] = mapped_column(String(7))
+    brand_logo: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
         CheckConstraint("fiscal_year_start_month BETWEEN 1 AND 12", name="ck_tenants_fiscal_month"),
+        CheckConstraint(
+            "brand_color IS NULL OR brand_color ~ '^#[0-9a-f]{6}$'", name="ck_tenants_brand_color"
+        ),
+        CheckConstraint(
+            "brand_logo IS NULL OR length(brand_logo) <= 200000", name="ck_tenants_brand_logo"
+        ),
     )
 
 

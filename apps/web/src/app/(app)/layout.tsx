@@ -5,6 +5,7 @@ import { Brand } from "@/components/brand";
 import { NavLink } from "@/components/nav-link";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
+import { accentCss, getBrand } from "@/lib/brand";
 import { hasRole, ROLE_LABELS } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
@@ -24,6 +25,18 @@ async function UserMenu() {
         </Button>
       </form>
     </div>
+  );
+}
+
+/** Marca del cliente: nombre, logotipo y color de acento. */
+async function TenantBrand() {
+  const user = await getCurrentUser();
+  const brand = await getBrand(user.tenantId);
+  return (
+    <>
+      {brand.color ? <style>{accentCss(brand.color)}</style> : null}
+      <Brand name={brand.name} logo={brand.logo} />
+    </>
   );
 }
 
@@ -47,8 +60,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex min-h-14 w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-0">
           {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
           <div className="contents sm:flex sm:items-center sm:gap-4">
-            <Link href="/" aria-label="Inicio">
-              <Brand />
+            <Link href="/" title="Ir al inicio">
+              <Suspense fallback={<Brand />}>
+                <TenantBrand />
+              </Suspense>
             </Link>
             <nav
               aria-label="Principal"

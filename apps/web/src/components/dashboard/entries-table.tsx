@@ -9,7 +9,7 @@ import { formatDate, formatEurosExact } from "@/lib/format";
 /** Apuntes contables que componen una cifra. */
 export const EntriesTable = createDetailTable<Entry>({
   columns: [
-    { id: "fecha", label: "Fecha", sort: "fecha", render: (r) => formatDate(r.fecha), csv: (r) => r.fecha },
+    { id: "fecha", label: "Fecha", sort: "fecha", date: true, render: (r) => formatDate(r.fecha), csv: (r) => r.fecha },
     { id: "asiento", label: "Asiento", render: (r) => r.asiento ?? "—", csv: (r) => r.asiento },
     {
       id: "cuenta",

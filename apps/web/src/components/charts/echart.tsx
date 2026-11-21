@@ -16,7 +16,7 @@ import * as echarts from "echarts/core";
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
 import { LabelLayout, UniversalTransition } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTheme } from "@/components/theme-switcher";
 
@@ -44,6 +44,9 @@ echarts.use([
 export function useChartTheme(): ChartTheme {
   return useTheme() === "oscuro" ? DARK : LIGHT;
 }
+
+/** Evento que obliga a dibujar todas las gráficas de la página. */
+export const DRAW_ALL_EVENT = "sentidino:dibujar-graficas";
 
 /** Sin animación para quien ha pedido menos movimiento en su sistema. */
 function motion(): { animation?: false } {
@@ -98,9 +101,37 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
     }
   };
 
+  // Una gráfica no se dibuja hasta que está a punto de verse: las de abajo no frenan la carga.
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
     const node = element.current;
-    if (!node) return;
+    if (!node || visible) return;
+    const show = () => setVisible(true);
+    // Cada gráfica se dibuja en su propio hueco libre, para no bloquear la página de golpe.
+    const whenIdle = () => {
+      if ("requestIdleCallback" in window) window.requestIdleCallback(show, { timeout: 400 });
+      else setTimeout(show, 0);
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) whenIdle();
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(node);
+    // Al imprimir o exportar a PDF hacen falta todas, también las que no se han visto.
+    window.addEventListener("beforeprint", show);
+    window.addEventListener(DRAW_ALL_EVENT, show);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("beforeprint", show);
+      window.removeEventListener(DRAW_ALL_EVENT, show);
+    };
+  }, [visible]);
+
+  useEffect(() => {
+    const node = element.current;
+    if (!node || !visible) return;
     const instance = echarts.init(node, undefined, { renderer: "canvas" });
     chart.current = instance;
     if (group) {
@@ -149,7 +180,7 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
       instance.dispose();
       chart.current = null;
     };
-  }, [theme, group, axisSelect]);
+  }, [theme, group, axisSelect, visible]);
 
   useEffect(() => {
     const node = element.current;
