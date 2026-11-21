@@ -55,3 +55,34 @@ def migrated_db(clean_db: Engine) -> Engine:
 
     command.upgrade(alembic_config(), "head")
     return clean_db
+
+
+@pytest.fixture(scope="module")
+def ledger_db() -> Iterator[tuple[Engine, str]]:
+    """El libro se carga una vez para todo el módulo: los tests solo leen."""
+    from alembic import command
+
+    from engine.db import get_engine
+    from engine.migrate import alembic_config
+
+    engine = get_engine()
+
+    def reset() -> None:
+        with engine.begin() as conn:
+            for schema in ("mart", "raw", "public"):
+                conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
+
+    reset()
+    command.upgrade(alembic_config(), "head")
+    with engine.begin() as conn:
+        tenant = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('demo', 'Demo') RETURNING id")
+            ).scalar_one()
+        )
+    from tests.support.ledger import load_ledger
+
+    load_ledger(engine, tenant)
+    yield engine, tenant
+    reset()

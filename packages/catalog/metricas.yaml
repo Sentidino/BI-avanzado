@@ -167,25 +167,93 @@ metricas:
     sentido: sube_bueno
     calculo: {tipo: lineas, naturaleza: saldo, lineas: {tesoreria: 1}}
 
-  - id: variacion_circulante_operativo
-    nombre: Variación del circulante operativo
-    descripcion: Aumento de clientes y existencias menos aumento de proveedores durante el periodo. Si sube, la actividad ha absorbido caja.
+  - id: variacion_circulante
+    nombre: Variación del circulante
+    descripcion: Dinero que la actividad ha inmovilizado en el periodo. Aumento de clientes, existencias y otros activos corrientes, menos aumento de proveedores y otras deudas corrientes de la actividad. Si es positiva, ha absorbido caja; si es negativa, la ha liberado.
     categoria: tesoreria
     unidad: moneda
     sentido: sube_malo
     calculo:
       tipo: lineas
       naturaleza: variacion
-      # Proveedores tiene saldo acreedor (negativo): sumado tal cual, resta.
-      lineas: {clientes: 1, existencias: 1, proveedores: 1}
+      # Las líneas de pasivo tienen saldo acreedor (negativo): sumadas tal cual, restan.
+      lineas:
+        clientes: 1
+        existencias: 1
+        otros_activo_corriente: 1
+        proveedores: 1
+        pasivo_corriente: 1
 
   - id: flujo_caja_operativo
     nombre: Flujo de caja operativo
-    descripcion: Caja generada por la actividad. EBITDA menos la variación del circulante operativo y el impuesto sobre beneficios (método indirecto, aproximado).
+    descripcion: Caja que genera o consume la actividad. EBITDA más otros resultados, menos el impuesto sobre beneficios y la variación del circulante (método indirecto).
     categoria: tesoreria
     unidad: moneda
     sentido: sube_bueno
-    calculo: {tipo: formula, expresion: ebitda - variacion_circulante_operativo - impuesto_beneficios}
+    calculo:
+      tipo: formula
+      expresion: ebitda + otros_resultados - impuesto_beneficios - variacion_circulante
+
+  - id: variacion_inmovilizado
+    nombre: Variación del inmovilizado neto
+    descripcion: Cambio del valor contable del activo no corriente en el periodo, ya descontadas las amortizaciones.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: lineas, naturaleza: variacion, lineas: {activo_no_corriente: 1}}
+
+  - id: inversiones
+    nombre: Inversiones
+    descripcion: Dinero destinado a comprar inmovilizado en el periodo, neto de ventas (capex). Variación del inmovilizado neto más las amortizaciones.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: neutro
+    calculo: {tipo: formula, expresion: variacion_inmovilizado + amortizaciones}
+
+  - id: flujo_caja_libre
+    nombre: Flujo de caja libre
+    descripcion: Caja que queda después de sostener la actividad y pagar las inversiones, antes de intereses y de devolver o recibir financiación. Flujo de caja operativo menos inversiones.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: flujo_caja_operativo - inversiones}
+
+  - id: conversion_caja
+    nombre: Conversión en caja
+    descripcion: Porcentaje del EBITDA que se convierte en flujo de caja libre. Por debajo del 100 %, parte del beneficio se queda en clientes, existencias o inversiones.
+    categoria: tesoreria
+    unidad: porcentaje
+    sentido: sube_bueno
+    calculo: {tipo: formula, expresion: flujo_caja_libre / ebitda * 100}
+
+  - id: financiacion_neta
+    nombre: Financiación neta
+    descripcion: Dinero recibido de socios y entidades financieras menos el devuelto en el periodo. Aumento del patrimonio aportado y de la deuda financiera a corto y largo plazo.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: neutro
+    calculo:
+      tipo: lineas
+      naturaleza: variacion
+      lineas: {patrimonio: -1, pasivo_no_corriente: -1, deuda_corto_plazo: -1}
+
+  - id: variacion_tesoreria
+    nombre: Variación de caja
+    descripcion: Cuánto ha subido o bajado el saldo de caja y bancos durante el periodo.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: sube_bueno
+    calculo: {tipo: lineas, naturaleza: variacion, lineas: {tesoreria: 1}}
+
+  - id: caja_sin_clasificar
+    nombre: Movimientos de caja sin clasificar
+    descripcion: Diferencia entre la variación real de caja y la que explican el flujo de caja libre, el resultado financiero y la financiación. Debe ser cero; si no lo es, hay cuentas sin línea de informe o asientos de cierre.
+    categoria: tesoreria
+    unidad: moneda
+    sentido: neutro
+    calculo:
+      tipo: formula
+      expresion: variacion_tesoreria - flujo_caja_libre - resultado_financiero - financiacion_neta
 
   - id: cobros_previstos
     nombre: Cobros previstos
@@ -257,6 +325,7 @@ metricas:
         tesoreria: 1
         proveedores: 1
         pasivo_corriente: 1
+        deuda_corto_plazo: 1
 
   - id: periodo_medio_cobro
     nombre: Periodo medio de cobro (DSO)

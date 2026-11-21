@@ -1,6 +1,5 @@
 """Cada métrica frente a su resultado calculado a mano sobre tests/support/ledger.py."""
 
-from collections.abc import Iterator
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -15,7 +14,7 @@ from sqlalchemy.orm import Session
 from engine.metrics.catalog import catalog_dir, get_catalog, load_catalog
 from engine.metrics.evaluator import Evaluator, Scope
 from engine.metrics.periods import Period
-from tests.support.ledger import A, B, load_ledger
+from tests.support.ledger import A, B
 
 D = Decimal
 JAN = {"desde": "2026-01-01", "hasta": "2026-01-31"}
@@ -23,35 +22,6 @@ FEB = {"desde": "2026-02-01", "hasta": "2026-02-28"}
 MAR = {"desde": "2026-03-01", "hasta": "2026-03-31"}
 Q1 = {"desde": "2026-01-01", "hasta": "2026-03-31"}
 C1 = {"empresa": [1]}
-
-
-@pytest.fixture(scope="module")
-def ledger_db() -> Iterator[tuple[Engine, str]]:
-    """El libro se carga una vez para todo el módulo: los tests solo leen."""
-    from alembic import command
-
-    from engine.db import get_engine
-    from engine.migrate import alembic_config
-
-    engine = get_engine()
-
-    def reset() -> None:
-        with engine.begin() as conn:
-            for schema in ("mart", "raw", "public"):
-                conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            conn.execute(text("CREATE SCHEMA public"))
-
-    reset()
-    command.upgrade(alembic_config(), "head")
-    with engine.begin() as conn:
-        tenant = str(
-            conn.execute(
-                text("INSERT INTO tenants (slug, name) VALUES ('demo', 'Demo') RETURNING id")
-            ).scalar_one()
-        )
-    load_ledger(engine, tenant)
-    yield engine, tenant
-    reset()
 
 
 @pytest.fixture
@@ -113,10 +83,10 @@ def test_cuenta_de_resultados_de_enero(api: TestClient, metric: str, expected: s
         ("coste_ventas", "320"),
         ("margen_bruto", "3080"),
         ("ebitda", "2610"),
-        ("resultado_explotacion", "2560"),
-        ("resultado_antes_impuestos", "2540"),
+        ("resultado_explotacion", "2550"),
+        ("resultado_antes_impuestos", "2530"),
         ("impuesto_beneficios", "25"),
-        ("resultado_neto", "2515"),
+        ("resultado_neto", "2505"),
     ],
 )
 def test_cuenta_de_resultados_del_trimestre(api: TestClient, metric: str, expected: str) -> None:
@@ -153,7 +123,7 @@ def test_los_borradores_no_cuentan(api: TestClient) -> None:
     [
         ("tesoreria", JAN, "10840"),  # 11210 de 2025 - 350 de nóminas - 20 de intereses
         ("tesoreria", FEB, "11475"),  # + 1089 - 484 + 30
-        ("tesoreria", MAR, "11475"),  # un mes sin movimientos conserva el saldo
+        ("tesoreria", MAR, "12875"),  # - 600 del equipo + 2000 del préstamo
         ("clientes", JAN, "1694"),  # 1210 + 605 - 121
         ("clientes", FEB, "3025"),
         ("proveedores", JAN, "1028.5"),
@@ -163,9 +133,24 @@ def test_los_borradores_no_cuentan(api: TestClient) -> None:
         ("fondo_maniobra", JAN, "11260"),
         # 80 + 3025 + 178,50 + 11475 - 544,50 - 949
         ("fondo_maniobra", FEB, "13265"),
-        # (1694 - 0) + 80 - (1028,50 - 363)
-        ("variacion_circulante_operativo", JAN, "1108.5"),
-        ("flujo_caja_operativo", JAN, "-528.5"),  # 580 - 1108,50 - 0
+        # Clientes +1694, existencias +80, IVA soportado +115,50, proveedores -665,50, IVA repercutido -294.
+        ("variacion_circulante", JAN, "930"),
+        ("flujo_caja_operativo", JAN, "-350"),  # 580 - 930
+        ("flujo_caja_operativo", FEB, "635"),  # 2030 - 25 - 1370
+        ("inversiones", JAN, "0"),  # la amortización no es una inversión
+        ("inversiones", MAR, "600"),  # el equipo: +590 de inmovilizado neto + 10 amortizados
+        ("flujo_caja_libre", JAN, "-350"),
+        ("flujo_caja_libre", MAR, "-600"),
+        ("flujo_caja_libre", Q1, "-315"),
+        ("financiacion_neta", MAR, "2000"),
+        ("financiacion_neta", FEB, "0"),  # el impuesto pendiente no es financiación
+        ("variacion_tesoreria", JAN, "-370"),
+        ("variacion_tesoreria", Q1, "1665"),
+        # La variación de caja queda explicada del todo en cada periodo.
+        ("caja_sin_clasificar", JAN, "0"),
+        ("caja_sin_clasificar", FEB, "0"),
+        ("caja_sin_clasificar", MAR, "0"),
+        ("caja_sin_clasificar", Q1, "0"),
         ("rotacion_inventario", JAN, "4"),  # 320 / 80
     ],
 )
@@ -391,11 +376,11 @@ def test_comparacion_con_el_periodo_anterior(api: TestClient) -> None:
 
 
 def test_variacion_sobre_una_base_negativa(api: TestClient) -> None:
-    # Flujo de caja de enero: -528,50. Si la base es negativa, mejorar es un porcentaje positivo.
+    # Flujo de caja operativo de enero: -350. Si la base es negativa, mejorar es un porcentaje positivo.
     row = ask(api, ["flujo_caja_operativo"], FEB, filtros=C1, comparacion="periodo_anterior")[
         "filas"
     ][0]
-    assert D(row["comparacion"]["flujo_caja_operativo"]) == D("-528.5")
+    assert D(row["comparacion"]["flujo_caja_operativo"]) == D("-350")
     assert D(row["variacion"]["flujo_caja_operativo"]["porcentaje"]) > 0
 
 
@@ -406,7 +391,7 @@ def test_evolucion_mensual(api: TestClient) -> None:
     rows = result["filas"]
     assert [r["periodo"] for r in rows] == ["2026-01-01", "2026-02-01", "2026-03-01"]
     assert [r["valores"]["ingresos"] for r in rows] == ["1400", "2000", "0"]
-    assert [r["valores"]["tesoreria"] for r in rows] == ["10840", "11475", "11475"]
+    assert [r["valores"]["tesoreria"] for r in rows] == ["10840", "11475", "12875"]
     assert rows[1]["valores"]["margen_bruto_pct"] == "100"
     assert rows[2]["valores"]["margen_bruto_pct"] is None
 

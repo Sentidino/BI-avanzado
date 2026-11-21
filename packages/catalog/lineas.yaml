@@ -23,6 +23,8 @@ lineas:
   - {id: pasivo_no_corriente, nombre: Pasivo no corriente, grupo: pasivo}
   - {id: proveedores, nombre: Proveedores y acreedores, grupo: pasivo}
   - {id: pasivo_corriente, nombre: Otro pasivo corriente, grupo: pasivo}
+  # Deuda financiera a corto plazo: es financiación, no circulante de la actividad.
+  - {id: deuda_corto_plazo, nombre: Deuda financiera a corto plazo, grupo: pasivo}
 
 # Asignación por defecto del Plan General Contable español, por prefijo del código de cuenta.
 # Gana el prefijo más largo: «630» (impuesto sobre beneficios) prevalece sobre «63».
@@ -61,9 +63,9 @@ pgc:
   "49": clientes
   "499": pasivo_corriente
   # Grupo 5: cuentas financieras
-  "50": pasivo_corriente
-  "51": pasivo_corriente
-  "52": pasivo_corriente
+  "50": deuda_corto_plazo
+  "51": deuda_corto_plazo
+  "52": deuda_corto_plazo
   "53": otros_activo_corriente
   "54": otros_activo_corriente
   "55": otros_activo_corriente
@@ -114,7 +116,7 @@ tipos_odoo:
   asset_non_current: activo_no_corriente
   asset_fixed: activo_no_corriente
   liability_payable: proveedores
-  liability_credit_card: pasivo_corriente
+  liability_credit_card: deuda_corto_plazo
   liability_current: pasivo_corriente
   liability_non_current: pasivo_no_corriente
   equity: patrimonio
