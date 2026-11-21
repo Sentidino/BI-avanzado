@@ -1,12 +1,13 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Copy, Upload } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { importReport, removeReport, restoreVersion, type ReportActionState } from "./actions";
+import { duplicateReport, type SaveResult } from "./editor-actions";
 
 function Result({ state }: { state: ReportActionState }) {
   if (!state) return null;
@@ -98,6 +99,21 @@ export function RemoveButton({ slug, label, warning }: { slug: string; label: st
       <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(false)}>
         Cancelar
       </Button>
+    </form>
+  );
+}
+
+/** Copia el informe con otro identificador y abre la copia en el editor. */
+export function DuplicateButton({ slug }: { slug: string }) {
+  const [state, action, pending] = useActionState<SaveResult | null, FormData>(duplicateReport, null);
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="slug" value={slug} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        <Copy aria-hidden className="size-3.5" />
+        {pending ? "Copiando…" : "Duplicar"}
+      </Button>
+      {state && !state.ok ? <span className="text-[13px] text-destructive">{state.message}</span> : null}
     </form>
   );
 }

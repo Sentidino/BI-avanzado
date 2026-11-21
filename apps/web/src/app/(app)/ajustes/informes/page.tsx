@@ -1,4 +1,4 @@
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, Pencil, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/format";
 import { listReports, listVersions } from "@/lib/reports/store";
 import { requireRole } from "@/lib/session";
 
-import { ImportForm, RemoveButton, RestoreButton } from "./forms";
+import { DuplicateButton, ImportForm, RemoveButton, RestoreButton } from "./forms";
 
 export const metadata: Metadata = { title: "Informes" };
 
@@ -47,6 +47,13 @@ async function Reports() {
                     Ver
                   </Link>
                 </Button>
+                <Button asChild size="sm">
+                  <Link href={`/ajustes/informes/${report.slug}`}>
+                    <Pencil aria-hidden className="size-3.5" />
+                    Editar
+                  </Link>
+                </Button>
+                <DuplicateButton slug={report.slug} />
                 <Button asChild size="sm" variant="outline">
                   <a href={`/api/informes/${report.slug}`} download>
                     <Download aria-hidden className="size-3.5" />
@@ -105,6 +112,12 @@ export default function Page() {
           Cada informe es una configuración que se puede exportar, importar en otro cliente y devolver a una versión anterior.
           Guardar un informe no requiere desplegar nada.
         </p>
+        <Button asChild size="sm" className="mt-4">
+          <Link href="/ajustes/informes/nuevo">
+            <Plus aria-hidden className="size-3.5" />
+            Nuevo informe
+          </Link>
+        </Button>
       </header>
       <section aria-labelledby="importar" className="rounded-xl border bg-card p-5 sm:p-6">
         <h2 id="importar" className="text-base font-semibold tracking-tight">Importar un informe</h2>
