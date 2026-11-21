@@ -8,6 +8,9 @@ vi.mock("@/lib/engine", () => ({
   engineFetch: vi.fn(),
 }));
 
+vi.mock("@/lib/forecasts", () => ({ getForecasts: vi.fn() }));
+
+import { getForecasts } from "@/lib/forecasts";
 import { queryMetrics } from "@/lib/metrics";
 
 import { splitAnswer } from "./prompt";
@@ -186,5 +189,82 @@ describe("consultas en paralelo", () => {
     const { events } = await run([both, toolUse("mostrar_grafica", { consulta_id: "c1", tipo: "lineas", titulo: "Ingresos por mes" }), text("Ahí tienes la evolución.")]);
     const chart = events.find((e) => e.tipo === "grafica") as Extract<AssistantEvent, { tipo: "grafica" }>;
     expect(chart.grafica).toMatchObject({ tipo: "lineas", granularidad: "mes" });
+  });
+});
+
+describe("previsiones", () => {
+  const point = (mes: string, valor: string) => ({ mes, valor, inf80: "60000.00", sup80: "70000.00", inf95: "57000.00", sup95: "73000.00" });
+  const SERIES = {
+    id: "ingresos",
+    nombre: "Ingresos",
+    descripcion: "Ventas netas contabilizadas.",
+    unidad: "moneda",
+    historia: [{ mes: "2026-10-01", valor: "61000.00" }],
+    mes_en_curso: { mes: "2026-11-01", hasta: "2026-11-21", valor: "30100.00" },
+    disponible: true,
+    motivo: null,
+    meses_historia: 34,
+    modelo: "sarima",
+    modelo_nombre: "SARIMA",
+    wape: "0.0717",
+    wape_referencia: "0.2112",
+    meses_validacion: 10,
+    estacional: true,
+    mejora_referencia: true,
+    avisos: [],
+    modelos: [],
+    puntos: [point("2026-11-01", "64000.00"), point("2026-12-01", "66000.00")],
+    cierre_ejercicio: {
+      desde: "2026-01-01",
+      hasta: "2026-12-31",
+      meses_reales: 10,
+      meses_previstos: 2,
+      real: "553327.00",
+      previsto: "130000.00",
+      total: "683327.00",
+      inf80: "673327.00",
+      sup80: "693327.00",
+      inf95: "667327.00",
+      sup95: "699327.00",
+    },
+  };
+  const FORECASTS = { calculado: "2026-11-21T03:20:00+00:00", series: [SERIES], tesoreria: null };
+
+  beforeEach(() => {
+    vi.mocked(getForecasts).mockReset().mockResolvedValue(FORECASTS as never);
+  });
+
+  it("responde cómo cerrará el año con la herramienta de previsión y su error histórico", async () => {
+    const answer =
+      "Es una estimación: el año cerraría con unos 683.327 € de ingresos, entre 673.327 € y 693.327 € con un 80 % de confianza. El modelo se ha desviado un 7,2 % al prever los últimos 10 meses.";
+    const { events, summary, sent } = await run([toolUse("prevision", { tipo: "serie", serie: "ingresos" }), text(answer)]);
+    expect(summary.outcome).toBe("ok");
+    expect(summary.calls).toEqual([{ name: "prevision", input: { tipo: "serie", serie: "ingresos" } }]);
+    const result = JSON.stringify(sent[1]?.at(-1));
+    expect(result).toContain("683327.00");
+    expect(result).toContain("es_una_estimacion");
+    // La historia completa no viaja a Claude: no hace falta para responder.
+    expect(result).not.toContain("61000.00");
+    const calc = events.find((event) => event.tipo === "calculo");
+    expect(calc && "consultas" in calc ? calc.consultas[0]?.metricas[0]?.formula : "").toContain("SARIMA; error histórico (WAPE) del 7.2 %");
+  });
+
+  it("una cifra de futuro que no sale de la previsión se rechaza", async () => {
+    const { summary } = await run([
+      toolUse("prevision", { tipo: "serie", serie: "ingresos" }),
+      text("Cerraremos el año con 750.000 € de ingresos."),
+      text("Cerraremos el año con 750.000 € de ingresos."),
+      text("Cerraremos el año con 750.000 € de ingresos."),
+    ]);
+    expect(summary.outcome).not.toBe("ok");
+    expect(summary.unsupported).toContain("750.000 €");
+  });
+
+  it("sin serie indicada devuelve las series disponibles, y sin tesorería calculada lo dice", async () => {
+    const list = await run([toolUse("prevision", { tipo: "serie" }), text("¿De qué serie quieres la previsión?")]);
+    expect(JSON.stringify(list.sent[1]?.at(-1))).toContain("series_disponibles");
+    const none = await run([toolUse("prevision", { tipo: "tesoreria" }), text("Todavía no hay previsión de tesorería.")]);
+    const result = none.sent[1]?.at(-1)?.content as { is_error?: boolean }[];
+    expect(result[0]?.is_error).toBe(true);
   });
 });

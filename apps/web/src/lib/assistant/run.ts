@@ -99,6 +99,8 @@ function statusFor(name: string, input: unknown): string {
       return data.busqueda ? `Buscando «${String(data.busqueda).slice(0, 40)}»` : "Buscando en los datos";
     case "detalle":
       return "Leyendo el detalle";
+    case "prevision":
+      return data.tipo === "tesoreria" ? "Leyendo la previsión de tesorería" : "Leyendo la previsión";
     case "mostrar_grafica":
       return "Preparando la gráfica";
     default:

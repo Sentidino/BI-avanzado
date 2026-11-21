@@ -75,6 +75,13 @@ Index("ix_raw_aml_fecha", _lines.c.tenant_id, _lines.c.company_id, _lines.c.date
 Index("ix_raw_aml_cuenta", _lines.c.tenant_id, _lines.c.account_id, _lines.c.date)
 Index("ix_raw_aml_asiento", _lines.c.tenant_id, _lines.c.move_id)
 Index("ix_raw_aml_contacto", _lines.c.tenant_id, _lines.c.partner_id)
+# Para medir el retraso real de cobro hay que agrupar los apuntes por conciliación.
+Index(
+    "ix_raw_aml_conciliacion",
+    _lines.c.tenant_id,
+    _lines.c.full_reconcile_id,
+    postgresql_where=_lines.c.full_reconcile_id.isnot(None),
+)
 _moves = RAW_TABLES["account.move"]
 Index("ix_raw_am_fecha", _moves.c.tenant_id, _moves.c.company_id, _moves.c.date)
 _sol = RAW_TABLES["sale.order.line"]
