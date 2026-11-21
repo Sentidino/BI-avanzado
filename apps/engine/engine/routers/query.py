@@ -1,5 +1,6 @@
 """Catálogo, consulta de métricas y plan de cuentas."""
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
@@ -7,11 +8,20 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from engine.metrics.catalog import get_catalog
+from engine.metrics.custom import (
+    CustomMetricError,
+    CustomMetricIn,
+    custom_ids,
+    delete_custom,
+    save_custom,
+    tenant_catalog,
+)
 from engine.metrics.evaluator import Evaluator, QueryError
 from engine.metrics.mapping import default_line, ensure_account_lines
 from engine.metrics.query import QueryIn, run_query
 from engine.metrics.sources import DIMENSION_LABELS
 from engine.routers.odoo import Db, TenantId
+from engine.templates import apply_metrics, get_templates
 
 router = APIRouter(tags=["metricas"])
 
@@ -19,7 +29,8 @@ router = APIRouter(tags=["metricas"])
 @router.get("/catalog")
 def catalog(tenant: TenantId, db: Db) -> dict[str, Any]:
     """Catálogo de métricas con lo que admite cada una. Lo usan la interfaz y el asistente."""
-    data = get_catalog()
+    data = tenant_catalog(db, tenant)
+    own = custom_ids(db, tenant)
     evaluator = Evaluator(db, tenant, data)
     return {
         "metricas": [
@@ -39,6 +50,8 @@ def catalog(tenant: TenantId, db: Db) -> dict[str, Any]:
                 else ["mes", "trimestre", "anio"],
                 "foto_actual": evaluator.is_snapshot(metric.id),
                 "origen": sorted(evaluator.origins(metric.id)),
+                # A medida: la ha definido el cliente, no viene con el producto.
+                "propia": metric.id in own,
             }
             for metric in data.metricas.values()
         ],
@@ -57,11 +70,90 @@ def query(payload: QueryIn, tenant: TenantId, db: Db) -> dict[str, Any]:
         ensure_account_lines(db, tenant, get_catalog())
         db.commit()
     try:
-        return run_query(db, tenant, get_catalog(), payload)
-    except QueryError as exc:
+        return run_query(db, tenant, tenant_catalog(db, tenant), payload)
+    except (QueryError, KeyError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+
+
+@router.get("/metrics/custom")
+def list_custom(tenant: TenantId, db: Db) -> list[dict[str, Any]]:
+    """Métricas a medida del cliente, con su definición para poder editarlas."""
+    catalog = tenant_catalog(db, tenant)
+    own = custom_ids(db, tenant)
+    return [
+        {
+            **catalog.metric(metric_id).model_dump(mode="json"),
+            "formula": catalog.formula_text(metric_id),
+        }
+        for metric_id in sorted(own)
+        if metric_id in catalog.metricas
+    ]
+
+
+@router.put("/metrics/custom/{metric_id}")
+def put_custom(metric_id: str, payload: CustomMetricIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    if not re.fullmatch(r"[a-z][a-z0-9_]{1,59}", metric_id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="El identificador admite minúsculas, números y guion bajo, y empieza por letra.",
+        )
+    try:
+        metric = save_custom(db, tenant, metric_id, payload)
+    except CustomMetricError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    db.commit()
+    return metric.model_dump(mode="json")
+
+
+@router.delete("/metrics/custom/{metric_id}")
+def remove_custom(metric_id: str, tenant: TenantId, db: Db) -> dict[str, bool]:
+    try:
+        delete_custom(db, tenant, metric_id)
+    except CustomMetricError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/templates")
+def list_templates() -> list[dict[str, Any]]:
+    """Plantillas por sector, con sus informes y los nombres de sus métricas."""
+    return [
+        {
+            "id": template.id,
+            "nombre": template.nombre,
+            "descripcion": template.descripcion,
+            "metricas": [
+                {"id": metric.id, "nombre": metric.nombre} for metric in template.metricas
+            ],
+            "informes": template.informes,
+        }
+        for template in get_templates().values()
+    ]
+
+
+@router.post("/templates/{template_id}/metrics")
+def apply_template_metrics(template_id: str, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Crea en el cliente las métricas de una plantilla. Los informes los guarda la interfaz."""
+    template = get_templates().get(template_id)
+    if template is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Esa plantilla no existe."
+        )
+    try:
+        created = apply_metrics(db, tenant, template)
+    except CustomMetricError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    db.commit()
+    return {"metricas": created}
 
 
 class MappingIn(BaseModel):

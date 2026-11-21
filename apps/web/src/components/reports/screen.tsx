@@ -6,6 +6,7 @@ import { getReport } from "@/lib/reports/store";
 import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
+import { AlertsBanner } from "./alerts-banner";
 import { ReportView } from "./view";
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -18,6 +19,11 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
   return (
     <>
       <PageHeader title={report.titulo} lead={report.descripcion} />
+      {slug === "resumen" ? (
+        <Suspense fallback={null}>
+          <AlertsBanner tenantId={user.tenantId} role={user.role} />
+        </Suspense>
+      ) : null}
       <ReportView report={report} path={path} tenantId={user.tenantId} searchParams={await searchParams} />
     </>
   );

@@ -1,0 +1,70 @@
+# Plantilla de partida para servicios profesionales: lo que factura el equipo y lo que cuesta.
+id: servicios
+nombre: Servicios profesionales
+descripcion: Despachos, consultoras e ingenierías. Lo que factura el equipo, lo que cuesta y de quién depende.
+
+metricas:
+  - id: peso_del_personal
+    nombre: Peso del personal
+    descripcion: Qué parte de los ingresos se va en personal.
+    categoria: resultados
+    unidad: porcentaje
+    sentido: sube_malo
+    tipo: formula
+    expresion: gastos_personal / ingresos * 100
+  - id: ingresos_por_euro_de_personal
+    nombre: Ingresos por euro de personal
+    descripcion: Cuántos euros se ingresan por cada euro gastado en personal.
+    categoria: resultados
+    unidad: veces
+    sentido: sube_bueno
+    tipo: formula
+    expresion: ingresos / gastos_personal
+
+informes:
+  - esquema: 1
+    slug: rentabilidad-del-equipo
+    titulo: Rentabilidad del equipo
+    descripcion: Si lo que se factura compensa lo que cuesta el equipo, y de qué clientes depende.
+    elementos:
+      - id: indicadores
+        tipo: kpi
+        pos: { x: 0, y: 0, w: 12, h: 2 }
+        grupos:
+          - metricas: [ingresos, peso_del_personal, ingresos_por_euro_de_personal, ebitda_pct]
+          - metricas: [concentracion_clientes, periodo_medio_cobro]
+      - id: evolucion
+        tipo: grafica
+        forma: evolucion
+        pos: { x: 0, y: 2, w: 12, h: 3 }
+        ancla: evolucion
+        titulo: Ingresos y coste del equipo
+        descripcion: Si las líneas se acercan, el equipo cuesta cada vez más de lo que factura.
+        metricas: [ingresos, gastos_personal]
+        nombres: { ingresos: Ingresos, gastos_personal: Personal }
+      - id: clientes
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 5, w: 6, h: 3 }
+        titulo: De qué clientes depende la facturación
+        descripcion: Facturación sin impuestos en el periodo.
+        metrica: facturacion
+        dimension: cliente
+        columna: Cliente
+        total: Sobre estos clientes
+      - id: cobro
+        tipo: grafica
+        forma: antiguedad
+        pos: { x: 6, y: 5, w: 6, h: 3 }
+        titulo: Honorarios pendientes de cobro
+        descripcion: Lo más oscuro es lo que lleva más tiempo vencido.
+        metrica: pendiente_cobro
+      - id: pendientes
+        tipo: tabla
+        fuente: facturas
+        pos: { x: 0, y: 8, w: 12, h: 4 }
+        titulo: Facturas pendientes de cobro
+        descripcion: Todas las que tienen saldo hoy, empezando por las que vencieron antes.
+        clase: venta
+        pendientes: true
+        archivo: honorarios-pendientes

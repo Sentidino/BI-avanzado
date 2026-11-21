@@ -115,9 +115,58 @@ Reglas de la gestión de usuarios: nadie se cambia su propio rol ni se desactiva
 del cliente no puede dar ni tocar el rol de administrador de Sentidiño; cada cambio queda en el
 registro de auditoría.
 
-## Pendiente en la fase 8
+## Crear un informe con IA
 
-- **8c:** métricas a medida, plantillas por sector, creación con IA y alertas dentro de la app.
+En «Nuevo informe» hay un cuadro «Crear con IA». El usuario describe lo que quiere ver («el margen
+por comercial y familia, con los diez peores clientes en cobro») y Claude devuelve la configuración
+con la herramienta `proponer_informe` (`lib/reports/propose.ts`).
+
+- Claude no escribe cifras ni código: solo una configuración con métricas del catálogo.
+- El servidor la pasa por la misma validación que cualquier informe. Si falla, devuelve los
+  errores a Claude y admite hasta dos correcciones. Nunca llega al editor algo sin validar.
+- Lo propuesto se carga en el editor como borrador, con su vista previa. No se guarda hasta que el
+  usuario pulsa Guardar, y se puede deshacer.
+- Cuenta contra el límite diario del asistente y queda en su registro de uso con su coste.
+
+## Métricas a medida
+
+Ajustes > Métricas (solo administradores de Sentidiño). Dos formas de definir una:
+
+| Forma | Ejemplo | Qué admite |
+| :--- | :--- | :--- |
+| Fórmula | `gastos_personal / ingresos * 100` | Sumas, restas, multiplicaciones, divisiones y paréntesis entre métricas y números |
+| Métrica filtrada | Otros gastos, solo de la cuenta 621 | Una métrica existente limitada a unas cuentas o diarios |
+
+El motor las valida al guardar (`engine/metrics/custom.py`): operaciones permitidas, métricas que
+existen, sin dependencias circulares, filtros que la métrica admite, y sin mezclar fotos de hoy con
+métricas de un periodo. Se guardan en `custom_metrics` y se suman al catálogo de ese cliente, así
+que aparecen en el editor de informes y en el asistente sin desplegar. Una definición que deja de
+ser válida se ignora: no tumba el catálogo. No se puede borrar una métrica que usa otra métrica o
+un informe.
+
+No disponible todavía: filtrar por cuenta analítica o por etiqueta. El modelo de datos actual no
+lleva esas dimensiones en los apuntes.
+
+## Plantillas por sector
+
+`packages/catalog/plantillas/*.yaml`: distribución, servicios profesionales, fabricación y comercio
+minorista. Cada una trae sus informes y sus métricas propias. Se aplican desde Ajustes > Informes
+(administradores de Sentidiño) al dar de alta a un cliente: el motor crea las métricas y la
+interfaz valida y guarda los informes. Aplicarla dos veces no duplica nada. Una plantilla mal
+escrita detiene el despliegue del motor, no falla después.
+
+## Avisos por umbral
+
+Ajustes > Avisos (administradores): «avisar si la tesorería prevista baja de 20.000 €». Se puede
+vigilar cualquier métrica del catálogo en un periodo, o el saldo mínimo de caja previsto a 13
+semanas (escenario esperado o prudente).
+
+- No hay envío por correo. Los avisos se comprueban al abrir el Resumen y se enseñan arriba.
+- La comparación es entre decimales exactos, sin coma flotante. En el umbral exacto no salta.
+- El valor se pide con el ámbito de datos de quien mira: un comercial con cartera asignada no ve
+  avisos sobre cifras que no puede ver.
+
+## Fuera de la fase 8
 
 El envío programado por correo queda fuera por decisión de producto: los informes se descargan en
-PDF con el botón que ya existe.
+PDF con el botón que ya existe, y los avisos se ven dentro de la app.

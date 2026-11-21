@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { catalogText } from "@/lib/assistant/tools";
+import { dailyLimit, logQuestion, questionsToday } from "@/lib/assistant/usage";
 import { audit } from "@/lib/audit";
 import { EngineError } from "@/lib/engine";
 import { DEFAULT_SLUGS } from "@/lib/reports/defaults";
+import { proposeCall, proposeReport } from "@/lib/reports/propose";
+import type { ReportConfig } from "@/lib/reports/schema";
 import { getReport, RESERVED_SLUGS, saveDraftConfig, saveReport, validateReport } from "@/lib/reports/store";
 import { clientIp } from "@/lib/request";
 import { requireRole } from "@/lib/session";
@@ -75,4 +79,50 @@ export async function duplicateReport(_previous: SaveResult | null, form: FormDa
   const result = await saveDraft({ ...source, slug, titulo: `${source.titulo} (copia)`.slice(0, 120) }, `Copia de «${source.titulo}»`, true);
   if (result.ok) redirect(`/ajustes/informes/${result.slug}`);
   return result;
+}
+
+export type AiResult = { ok: true; config: ReportConfig; explicacion: string } | { ok: false; message: string; errores?: string[] };
+
+/**
+ * Pide a Claude un informe a partir de una descripción. Devuelve una configuración ya validada
+ * para cargarla en el editor: no se guarda hasta que el usuario la revisa y pulsa Guardar.
+ */
+export async function proposeWithAi(description: string): Promise<AiResult> {
+  const user = await requireRole("cliente_admin");
+  const text = description.trim();
+  if (text.length < 10) return { ok: false, message: "Describe con algo más de detalle qué quieres ver." };
+  if (text.length > 1000) return { ok: false, message: "La descripción es demasiado larga: resume lo que quieres ver." };
+  if (!process.env.ANTHROPIC_API_KEY || !process.env.CLAUDE_MODEL?.trim()) {
+    return { ok: false, message: "El asistente no está configurado: faltan ANTHROPIC_API_KEY o CLAUDE_MODEL." };
+  }
+  // Cuenta contra el mismo límite diario que las preguntas al asistente.
+  const limit = dailyLimit();
+  if ((await questionsToday(user.tenantId, user.id)) >= limit) {
+    return { ok: false, message: `Has llegado al límite de ${limit} peticiones al asistente por día.` };
+  }
+  const started = Date.now();
+  try {
+    const { call, model } = proposeCall(await catalogText(user.tenantId));
+    const result = await proposeReport({ description: text, model, call, validate: (input) => validateReport(user.tenantId, input) });
+    await logQuestion({
+      tenantId: user.tenantId,
+      userId: user.id,
+      question: `[informe] ${text}`,
+      model,
+      usage: result.usage,
+      costUsd: result.costUsd,
+      toolCalls: result.intentos,
+      outcome: result.ok ? "ok" : "rechazada",
+      durationMs: Date.now() - started,
+    });
+    if (!result.ok) return { ok: false, message: result.message, errores: result.errores };
+    // El identificador no puede pisar una página ni otro informe.
+    let slug = result.config.slug;
+    for (let n = 2; RESERVED_SLUGS.has(slug) || (await getReport(user.tenantId, slug)); n++) slug = `${result.config.slug}-${n}`.slice(0, 60);
+    return { ok: true, config: { ...result.config, slug }, explicacion: result.explicacion };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    console.error("Fallo al proponer un informe:", error instanceof Error ? error.name : error);
+    return { ok: false, message: "No se ha podido contactar con el asistente. Inténtalo de nuevo en un momento." };
+  }
 }

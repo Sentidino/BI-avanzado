@@ -8,6 +8,8 @@ import { reportSchema } from "@/lib/reports/schema";
 import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Nuevo informe" };
+// La propuesta con IA puede tardar: una o varias llamadas a Claude con validación entre medias.
+export const maxDuration = 120;
 
 /** Punto de partida de un informe en blanco: unas tarjetas y una evolución. */
 const BLANK = reportSchema.parse({

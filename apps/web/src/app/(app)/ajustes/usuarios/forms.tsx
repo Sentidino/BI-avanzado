@@ -56,15 +56,18 @@ function RoleAndScope({ roles, role, scope, people, disabled }: { roles: Role[];
 
 export function NewUserForm({ roles, people }: { roles: Role[]; people: Salesperson[] }) {
   const [state, action, pending] = useActionState<UserActionState, FormData>(addUser, null);
+  // Nombre y correo controlados: si el alta falla, se conservan para corregir. La contraseña no.
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="grid gap-1 text-[13px] font-medium">
         Nombre
-        <input name="nombre" required maxLength={200} autoComplete="off" className={field} />
+        <input name="nombre" required maxLength={200} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} className={field} />
       </label>
       <label className="grid gap-1 text-[13px] font-medium">
         Correo
-        <input name="email" type="email" required maxLength={320} autoComplete="off" className={field} />
+        <input name="email" type="email" required maxLength={320} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} className={field} />
       </label>
       <label className="grid gap-1 text-[13px] font-medium">
         Contraseña inicial

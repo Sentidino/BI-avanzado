@@ -7,9 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { listReports, listVersions } from "@/lib/reports/store";
+import { listTemplates } from "@/lib/reports/templates";
+import { hasRole } from "@/lib/roles";
+import { attempt } from "@/lib/engine";
 import { requireRole } from "@/lib/session";
 
-import { DuplicateButton, ImportForm, RemoveButton, RestoreButton } from "./forms";
+import { ApplyTemplateButton, DuplicateButton, ImportForm, RemoveButton, RestoreButton } from "./forms";
 
 export const metadata: Metadata = { title: "Informes" };
 
@@ -103,6 +106,40 @@ async function Reports() {
   );
 }
 
+/** Plantillas por sector. Las aplica Sentidiño al dar de alta al cliente. */
+async function Templates() {
+  const user = await requireRole("cliente_admin");
+  if (!hasRole(user.role, "sentidino_admin")) return null;
+  const loaded = await attempt(listTemplates(user.tenantId));
+  if (!loaded.ok || loaded.data.length === 0) return null;
+  return (
+    <section aria-labelledby="plantillas" className="grid gap-3">
+      <div>
+        <h2 id="plantillas" className="text-xl font-semibold tracking-tight">Plantillas por sector</h2>
+        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
+          Un punto de partida según a qué se dedica el cliente: crea sus informes y sus métricas propias. Después se editan como
+          cualquier otro informe.
+        </p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {loaded.data.map((template) => (
+          <li key={template.id} className="grid content-start gap-3 rounded-xl border bg-card p-5">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight">{template.nombre}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{template.descripcion}</p>
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                {template.informes.length} {template.informes.length === 1 ? "informe" : "informes"}
+                {template.metricas.length ? ` · métricas: ${template.metricas.map((metric) => metric.nombre).join(", ")}` : ""}
+              </p>
+            </div>
+            <ApplyTemplateButton id={template.id} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function Page() {
   return (
     <div className="grid gap-6">
@@ -127,6 +164,9 @@ export default function Page() {
         </p>
         <ImportForm />
       </section>
+      <Suspense fallback={null}>
+        <Templates />
+      </Suspense>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}>
         <Reports />
       </Suspense>

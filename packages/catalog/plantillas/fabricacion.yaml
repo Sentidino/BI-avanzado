@@ -1,0 +1,73 @@
+# Plantilla de partida para fabricación: coste de lo vendido, margen y materiales.
+id: fabricacion
+nombre: Fabricación
+descripcion: Industria y talleres. Cuánto cuesta lo que se vende, qué margen deja y qué hay en materiales.
+
+metricas:
+  - id: coste_sobre_ventas
+    nombre: Coste sobre ventas
+    descripcion: Qué parte de los ingresos se va en el coste de lo vendido.
+    categoria: resultados
+    unidad: porcentaje
+    sentido: sube_malo
+    tipo: formula
+    expresion: coste_ventas / ingresos * 100
+  - id: amortizacion_sobre_ventas
+    nombre: Amortización sobre ventas
+    descripcion: Peso de las amortizaciones de maquinaria e instalaciones sobre los ingresos.
+    categoria: resultados
+    unidad: porcentaje
+    sentido: neutro
+    tipo: formula
+    expresion: amortizaciones / ingresos * 100
+
+informes:
+  - esquema: 1
+    slug: coste-y-margen
+    titulo: Coste y margen de fabricación
+    descripcion: Cuánto cuesta lo que se vende, qué queda de margen y dónde está el dinero en materiales.
+    elementos:
+      - id: indicadores
+        tipo: kpi
+        pos: { x: 0, y: 0, w: 12, h: 2 }
+        grupos:
+          - metricas: [ingresos, coste_sobre_ventas, margen_bruto_pct, amortizacion_sobre_ventas]
+          - metricas: [valor_inventario, rotacion_inventario]
+      - id: cascada
+        tipo: grafica
+        forma: cascada
+        pos: { x: 0, y: 2, w: 12, h: 3 }
+        titulo: De los ingresos al resultado
+        descripcion: Qué queda de cada euro vendido tras materiales, personal y amortizaciones.
+        destino: /resultados
+        salto: partidas
+      - id: evolucion
+        tipo: grafica
+        forma: evolucion
+        pos: { x: 0, y: 5, w: 12, h: 3 }
+        ancla: evolucion
+        titulo: Coste de ventas y margen bruto
+        descripcion: Si el coste sube más deprisa que el margen, los materiales o la mano de obra se están encareciendo.
+        metricas: [coste_ventas, margen_bruto]
+        nombres: { coste_ventas: Coste de ventas, margen_bruto: Margen bruto }
+      - id: materiales
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 8, w: 6, h: 3 }
+        titulo: Inventario por familia
+        descripcion: Valor de materiales y producto terminado, hoy.
+        metrica: valor_inventario
+        dimension: categoria
+        columna: Familia
+        total: Sobre el inventario
+        vacio: No hay inventario valorado en Odoo.
+      - id: proveedores
+        tipo: grafica
+        forma: barras
+        pos: { x: 6, y: 8, w: 6, h: 3 }
+        titulo: A quién se compra
+        descripcion: Compras del periodo por proveedor.
+        metrica: compras
+        dimension: proveedor
+        columna: Proveedor
+        total: Sobre las compras

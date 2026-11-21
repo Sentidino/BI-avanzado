@@ -358,3 +358,45 @@ class ReportDraft(Base):
     )
     config: Mapped[dict[str, Any]] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CustomMetric(Base):
+    """Métrica a medida de un cliente: una fórmula sobre otras métricas, o una métrica filtrada."""
+
+    __tablename__ = "custom_metrics"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    metric_id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Alert(Base):
+    """Aviso por umbral: «si la tesorería baja de 20.000 €». Se comprueba al abrir la app."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    # Métrica del catálogo, o un valor de las previsiones («prevision:tesoreria_minima»).
+    metric: Mapped[str] = mapped_column(String(80))
+    condition: Mapped[str] = mapped_column(String(10))
+    threshold: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    period: Mapped[str] = mapped_column(String(12), server_default="mes")
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("condition IN ('menor', 'mayor')", name="ck_alerts_condition"),
+        Index("ix_alerts_tenant", "tenant_id", "active"),
+    )

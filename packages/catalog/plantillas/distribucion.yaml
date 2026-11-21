@@ -1,0 +1,135 @@
+# Plantilla de partida para empresas de distribución: margen por familia, rotación y circulante.
+id: distribucion
+nombre: Distribución
+descripcion: Mayoristas y distribuidores. Margen por familia, rotación del almacén y lo que hay en la calle.
+
+metricas:
+  - id: margen_por_pedido
+    nombre: Margen por pedido
+    descripcion: Margen medio que deja cada pedido de venta confirmado.
+    categoria: ventas
+    unidad: moneda
+    sentido: sube_bueno
+    tipo: formula
+    expresion: margen_pedidos / pedidos
+  - id: dias_de_inventario
+    nombre: Días de inventario
+    descripcion: Días que tardaría en venderse el almacén al ritmo actual.
+    categoria: compras
+    unidad: dias
+    sentido: sube_malo
+    tipo: formula
+    expresion: existencias / coste_ventas * dias
+
+informes:
+  - esquema: 1
+    slug: margen-y-rotacion
+    titulo: Margen y rotación
+    descripcion: Qué familias dejan margen y cuánto dinero hay parado en el almacén.
+    filtros: { dependencias: { producto: categoria } }
+    elementos:
+      - id: indicadores
+        tipo: kpi
+        pos: { x: 0, y: 0, w: 12, h: 2 }
+        grupos:
+          - metricas: [importe_pedidos, margen_pedidos_pct, margen_por_pedido]
+            aplica: [categoria, producto]
+          - metricas: [valor_inventario, rotacion_inventario, dias_de_inventario]
+      - id: familias
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 2, w: 6, h: 3 }
+        titulo: Margen por familia
+        descripcion: Margen de los pedidos confirmados. Un clic filtra por esa familia y abre sus productos.
+        metrica: margen_pedidos
+        dimension: categoria
+        filtra: categoria
+        limpia: [producto]
+        columna: Familia
+        total: Sobre el margen
+      - id: productos
+        tipo: grafica
+        forma: barras
+        pos: { x: 6, y: 2, w: 6, h: 3 }
+        titulo: Productos de una familia
+        descripcion: Elige una familia en la gráfica de al lado para ver sus productos.
+        con_filtro:
+          filtro: categoria
+          titulo: Productos de {valor}
+          descripcion: Los productos que más margen dejan dentro de la familia.
+          vacio: Esta familia no tiene ventas en el periodo.
+        metrica: margen_pedidos
+        dimension: producto
+        limite: 12
+        requiere: categoria
+        aplica: [categoria]
+        filtra: producto
+        columna: Producto
+        total: Sobre la familia
+        vacio: Ninguna familia seleccionada.
+      - id: almacen
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 5, w: 6, h: 3 }
+        titulo: Dinero parado en el almacén
+        descripcion: Valor del inventario por familia, hoy.
+        metrica: valor_inventario
+        dimension: categoria
+        columna: Familia
+        total: Sobre el inventario
+        vacio: No hay inventario valorado en Odoo.
+      - id: clientes
+        tipo: grafica
+        forma: barras
+        pos: { x: 6, y: 5, w: 6, h: 3 }
+        titulo: A quién se vende
+        descripcion: Clientes con más importe de pedidos.
+        metrica: importe_pedidos
+        dimension: cliente
+        aplica: [categoria, producto]
+        columna: Cliente
+        total: Sobre estos clientes
+  - esquema: 1
+    slug: calle-y-proveedores
+    titulo: Lo que hay en la calle
+    descripcion: Cuánto deben los clientes, cuánto se debe a proveedores y cuánto tarda en cobrarse y pagarse.
+    elementos:
+      - id: indicadores
+        tipo: kpi
+        pos: { x: 0, y: 0, w: 12, h: 2 }
+        grupos:
+          - metricas: [pendiente_cobro, pendiente_pago]
+          - metricas: [periodo_medio_cobro, periodo_medio_pago, fondo_maniobra]
+      - id: cobro
+        tipo: grafica
+        forma: antiguedad
+        pos: { x: 0, y: 2, w: 6, h: 2 }
+        titulo: Por cobrar, según vencimiento
+        descripcion: Lo más oscuro es lo que lleva más tiempo vencido.
+        metrica: pendiente_cobro
+      - id: pago
+        tipo: grafica
+        forma: antiguedad
+        pos: { x: 6, y: 2, w: 6, h: 2 }
+        titulo: Por pagar, según vencimiento
+        descripcion: Lo que se debe a proveedores hoy.
+        metrica: pendiente_pago
+      - id: deudores
+        tipo: grafica
+        forma: barras
+        pos: { x: 0, y: 4, w: 12, h: 3 }
+        titulo: Quién debe más
+        descripcion: Saldo pendiente de cobro hoy, por cliente.
+        metrica: pendiente_cobro
+        dimension: cliente
+        columna: Cliente
+        total: Sobre estos clientes
+      - id: pendientes
+        tipo: tabla
+        fuente: facturas
+        pos: { x: 0, y: 7, w: 12, h: 4 }
+        titulo: Facturas pendientes de cobro
+        descripcion: Todas las que tienen saldo hoy, empezando por las que vencieron antes.
+        clase: venta
+        pendientes: true
+        archivo: pendiente-de-cobro

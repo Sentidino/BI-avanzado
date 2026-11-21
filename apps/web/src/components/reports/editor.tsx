@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, Plus, Redo2, Save, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, Plus, Redo2, Save, Sparkles, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import { previewDraft, saveDraft } from "@/app/(app)/ajustes/informes/editor-actions";
+import { previewDraft, proposeWithAi, saveDraft } from "@/app/(app)/ajustes/informes/editor-actions";
 import { Button } from "@/components/ui/button";
 import { CROSS_KEYS } from "@/lib/filters";
 import { PRESETS } from "@/lib/periods";
@@ -438,6 +438,9 @@ export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfi
   const [note, setNote] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
   const [preview, setPreview] = useState<number | null>(null);
+  const [wish, setWish] = useState("");
+  const [aiNote, setAiNote] = useState<{ ok: boolean; message: string; errores?: string[] } | null>(null);
+  const [thinking, startThinking] = useTransition();
   const [saving, startSaving] = useTransition();
   const [previewing, startPreview] = useTransition();
   const canvas = useRef<HTMLDivElement>(null);
@@ -553,6 +556,23 @@ export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfi
       }
     });
 
+  /** Carga en el editor el informe que propone la IA. Queda como borrador: se puede deshacer. */
+  const askAi = () =>
+    startThinking(async () => {
+      setAiNote(null);
+      const result = await proposeWithAi(wish);
+      if (!result.ok) {
+        setAiNote({ ok: false, message: result.message, errores: result.errores });
+        return;
+      }
+      apply(result.config);
+      setSlugTouched(true);
+      setSelected(result.config.elementos[0]?.id ?? null);
+      setAiNote({ ok: true, message: result.explicacion || "Informe propuesto. Revísalo y guarda si te sirve." });
+      const shown = await previewDraft(result.config);
+      if (shown.ok) setPreview(shown.clave);
+    });
+
   const rows = Math.max(4, ...report.elementos.map((item) => item.pos.y + item.pos.h)) + 2;
   return (
     <div className="grid gap-5 [&>*]:min-w-0">
@@ -607,6 +627,48 @@ export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfi
           </ul>
         ) : null}
       </div>
+
+      {isNew ? (
+        <section aria-labelledby="con-ia" className="grid gap-3 rounded-xl border bg-card p-5">
+          <div>
+            <h2 id="con-ia" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Sparkles aria-hidden className="size-4" />
+              Crear con IA
+            </h2>
+            <p className="mt-1 max-w-[75ch] text-[13px] text-muted-foreground">
+              Describe lo que quieres ver y la IA propone el informe con métricas del catálogo. No lo guarda: lo carga aquí
+              para que lo revises, lo ajustes y decidas.
+            </p>
+          </div>
+          <textarea
+            value={wish}
+            onChange={(event) => setWish(event.target.value)}
+            maxLength={1000}
+            rows={3}
+            aria-label="Descripción del informe"
+            placeholder="Por ejemplo: quiero ver el margen por comercial y familia, con los diez peores clientes en cobro."
+            className={cn(fieldClass, "h-auto py-2")}
+          />
+          <div className="flex flex-wrap items-start gap-3">
+            <Button type="button" size="sm" onClick={askAi} disabled={thinking || wish.trim().length < 10}>
+              <Sparkles aria-hidden className="size-3.5" />
+              {thinking ? "Preparando el informe…" : "Proponer informe"}
+            </Button>
+            {aiNote ? (
+              <div role="status" className={cn("min-w-0 flex-1 text-[13px]", aiNote.ok ? "text-muted-foreground" : "text-destructive")}>
+                <p className={aiNote.ok ? undefined : "font-medium"}>{aiNote.message}</p>
+                {aiNote.errores?.length ? (
+                  <ul className="mt-1 list-disc pl-4">
+                    {aiNote.errores.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section aria-label="Datos del informe" className="grid gap-3 rounded-xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Título">

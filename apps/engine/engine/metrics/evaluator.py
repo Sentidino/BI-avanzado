@@ -20,6 +20,7 @@ from engine.metrics.catalog import (
     Catalog,
     ConcentrationCalc,
     FactCalc,
+    FilteredCalc,
     FormulaCalc,
     LinesCalc,
 )
@@ -99,7 +100,7 @@ class Evaluator:
         calc = self.catalog.metric(metric_id).calculo
         if isinstance(calc, ConcentrationCalc):
             return set()  # es un único porcentaje: se puede filtrar, no repartir
-        if isinstance(calc, FormulaCalc):
+        if isinstance(calc, FormulaCalc | FilteredCalc):
             result = self.supported_dimensions(metric_id)
             for component in self.catalog.components(metric_id):
                 result &= self.breakdown_dimensions(component)
@@ -155,6 +156,8 @@ class Evaluator:
             values = self._fact(metric_id, calc, scope)
         elif isinstance(calc, FormulaCalc):
             values = self._formula(metric_id, calc, scope)
+        elif isinstance(calc, FilteredCalc):
+            values = self._filtered(calc, scope)
         else:
             values = self._concentration(calc, scope)
         self._cache[(metric_id, scope)] = values
@@ -179,6 +182,22 @@ class Evaluator:
 
             result[key] = formula.evaluate(calc.expresion, lookup)
         return result
+
+    def _filtered(self, calc: FilteredCalc, scope: Scope) -> Values:
+        """La métrica base con los filtros fijos de la definición, además de los de la consulta."""
+        merged: dict[str, tuple[Any, ...]] = dict(scope.filters)
+        for dimension, fixed in calc.filtros.items():
+            asked = merged.get(dimension)
+            # Si la consulta ya filtra por esa dimensión, vale lo que cumpla las dos cosas.
+            merged[dimension] = (
+                tuple(fixed) if asked is None else tuple(v for v in asked if v in fixed)
+            )
+            if not merged[dimension]:
+                return {(bucket, ()): Decimal(0) for bucket in scope.bucket_periods()}
+        inner = Scope(
+            scope.period, scope.dimensions, tuple(sorted(merged.items())), scope.granularity
+        )
+        return self.evaluate(calc.metrica, inner)
 
     def _concentration(self, calc: ConcentrationCalc, scope: Scope) -> Values:
         inner = Scope(scope.period, (calc.dimension,), scope.filters, scope.granularity)
