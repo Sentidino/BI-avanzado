@@ -329,7 +329,7 @@ metricas:
 
   - id: periodo_medio_cobro
     nombre: Periodo medio de cobro (DSO)
-    descripcion: Días que se tarda de media en cobrar una venta. Saldo de clientes entre los ingresos del periodo, por los días del periodo. El saldo incluye impuestos y los ingresos no, así que sobreestima ligeramente.
+    descripcion: Días que se tarda de media en cobrar una venta. Saldo de clientes entre los ingresos del periodo, por los días del periodo ya transcurridos. El saldo incluye impuestos y los ingresos no, así que sobreestima ligeramente.
     categoria: circulante
     unidad: dias
     sentido: sube_malo

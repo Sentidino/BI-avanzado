@@ -55,6 +55,18 @@ class Scope:
         }
 
 
+def _elapsed_days(period: Period) -> Decimal | None:
+    """Días del periodo que ya han pasado.
+
+    Un periodo que llega más allá de hoy («este año») solo tiene ventas hasta hoy: contar los
+    días que faltan inflaría los plazos medios de cobro y de pago.
+    """
+    end = min(period.end, date.today())
+    if end < period.start:
+        return None
+    return Decimal((end - period.start).days + 1)
+
+
 @dataclass
 class Evaluator:
     db: Session
@@ -161,7 +173,7 @@ class Evaluator:
             def lookup(name: str, key: Key = key) -> Decimal | None:
                 if name == "dias":
                     bucket = periods.get(key[0])
-                    return Decimal(bucket.days) if bucket else None
+                    return _elapsed_days(bucket) if bucket else None
                 # Un componente sin movimientos en este grupo vale cero.
                 return components[name].get(key, Decimal(0))
 
