@@ -74,8 +74,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <NavLink href="/clientes">Clientes</NavLink>
               <NavLink href="/ventas">Ventas</NavLink>
               <NavLink href="/compras">Compras</NavLink>
-              <NavLink href="/informes/flujo-de-caja-libre">Flujo de caja</NavLink>
-              <NavLink href="/informes/facturas-pendientes">Pendientes</NavLink>
+              <NavLink href="/informes">Informes</NavLink>
               <NavLink href="/previsiones">Previsiones</NavLink>
               <NavLink href="/preguntar">Preguntar</NavLink>
               <Suspense fallback={null}>

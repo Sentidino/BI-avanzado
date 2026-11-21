@@ -28,6 +28,19 @@ const ROWS: Row[] = [
 
 export const PNL_METRICS = ROWS.map((row) => row.id);
 
+/** Partidas de la cuenta de resultados: línea de informe y métrica que la mide. */
+export const PNL_LINES: Record<string, { metric: string; nombre: string; gasto: boolean }> = {
+  ingresos: { metric: "ingresos", nombre: "Ingresos", gasto: false },
+  otros_ingresos: { metric: "otros_ingresos", nombre: "Otros ingresos", gasto: false },
+  coste_ventas: { metric: "coste_ventas", nombre: "Coste de ventas", gasto: true },
+  personal: { metric: "gastos_personal", nombre: "Personal", gasto: true },
+  otros_gastos_explotacion: { metric: "otros_gastos_explotacion", nombre: "Otros gastos", gasto: true },
+  amortizaciones: { metric: "amortizaciones", nombre: "Amortizaciones", gasto: true },
+  financieros: { metric: "resultado_financiero", nombre: "Resultado financiero", gasto: false },
+  otros_resultados: { metric: "otros_resultados", nombre: "Otros resultados", gasto: false },
+  impuestos: { metric: "impuesto_beneficios", nombre: "Impuesto sobre beneficios", gasto: true },
+};
+
 /** Cambia el signo de un decimal en texto, sin pasar por coma flotante. */
 export function negate(value: string): string {
   if (/^-?0+(\.0+)?$/.test(value)) return "0";
