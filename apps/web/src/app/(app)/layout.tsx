@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Brand } from "@/components/brand";
-import { Badge } from "@/components/ui/badge";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { hasRole, ROLE_LABELS } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
@@ -13,13 +13,10 @@ async function UserMenu() {
   const user = await getCurrentUser();
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden text-right text-sm leading-tight md:block">
+      <div className="hidden text-right text-sm leading-tight md:block" title={user.email}>
         <div className="font-medium">{user.name}</div>
-        <div className="text-muted-foreground">{user.email}</div>
+        <div className="text-muted-foreground">{ROLE_LABELS[user.role]}</div>
       </div>
-      <Badge variant="secondary" className="hidden sm:inline-flex">
-        {ROLE_LABELS[user.role]}
-      </Badge>
       <form action={logout}>
         <Button type="submit" variant="outline" size="sm">
           Salir
@@ -73,9 +70,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               </Suspense>
             </nav>
           </div>
-          <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-md bg-muted" />}>
-            <UserMenu />
-          </Suspense>
+          <div className="flex items-center gap-3">
+            <ThemeSwitcher />
+            <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-md bg-muted" />}>
+              <UserMenu />
+            </Suspense>
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>

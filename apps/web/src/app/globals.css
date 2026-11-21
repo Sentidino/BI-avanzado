@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* El tema oscuro sigue la preferencia del sistema. La fase 5 añade el selector manual. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Tres fondos: claro (día), cielo (intermedio) y oscuro. El tema va en <html data-theme>. */
+@custom-variant dark (&:where([data-theme="oscuro"], [data-theme="oscuro"] *));
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
@@ -42,8 +42,9 @@
 
 /* Paleta sobria con un único color de acento (azul Sentidiño), configurable por cliente. */
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(0.985 0.002 250);
+  --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.02 255);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 0.02 255);
@@ -75,35 +76,46 @@
   --ring: oklch(0.6 0.15 258);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.012 255);
-    --foreground: oklch(0.95 0.005 250);
-    --card: oklch(0.21 0.014 255);
-    --card-foreground: oklch(0.95 0.005 250);
-    --popover: oklch(0.21 0.014 255);
-    --popover-foreground: oklch(0.95 0.005 250);
-    --primary: oklch(0.68 0.15 255);
-    --primary-foreground: oklch(0.17 0.012 255);
-    --secondary: oklch(0.26 0.014 255);
-    --secondary-foreground: oklch(0.95 0.005 250);
-    --muted: oklch(0.26 0.014 255);
-    --muted-foreground: oklch(0.72 0.015 250);
-    --accent: oklch(0.28 0.03 255);
-    --accent-foreground: oklch(0.95 0.005 250);
-    --destructive: oklch(0.7 0.19 25);
-    --success: oklch(0.75 0.15 155);
-    --status-critical: #e66767;
-    --chart-positive: #3987e5;
-    --chart-negative: #e66767;
-    --chart-total: #aeb5c4;
-    --chart-1: #3987e5;
-    --chart-2: #d95926;
-    --chart-3: #199e70;
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 18%);
-    --ring: oklch(0.6 0.15 258);
-  }
+/* Cielo: azul gris claro, muy suave, con tarjetas blancas. Las gráficas usan los tonos del claro. */
+:root[data-theme="cielo"] {
+  --background: oklch(0.945 0.014 242);
+  --foreground: oklch(0.21 0.025 255);
+  --secondary: oklch(0.955 0.011 242);
+  --muted: oklch(0.955 0.011 242);
+  --muted-foreground: oklch(0.45 0.025 252);
+  --accent: oklch(0.94 0.018 245);
+  --border: oklch(0.885 0.014 242);
+  --input: oklch(0.83 0.018 244);
+}
+
+:root[data-theme="oscuro"] {
+  color-scheme: dark;
+  --background: oklch(0.17 0.012 255);
+  --foreground: oklch(0.95 0.005 250);
+  --card: oklch(0.21 0.014 255);
+  --card-foreground: oklch(0.95 0.005 250);
+  --popover: oklch(0.21 0.014 255);
+  --popover-foreground: oklch(0.95 0.005 250);
+  --primary: oklch(0.68 0.15 255);
+  --primary-foreground: oklch(0.17 0.012 255);
+  --secondary: oklch(0.26 0.014 255);
+  --secondary-foreground: oklch(0.95 0.005 250);
+  --muted: oklch(0.26 0.014 255);
+  --muted-foreground: oklch(0.72 0.015 250);
+  --accent: oklch(0.28 0.03 255);
+  --accent-foreground: oklch(0.95 0.005 250);
+  --destructive: oklch(0.7 0.19 25);
+  --success: oklch(0.75 0.15 155);
+  --status-critical: #e66767;
+  --chart-positive: #3987e5;
+  --chart-negative: #e66767;
+  --chart-total: #aeb5c4;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(0.6 0.15 258);
 }
 
 @layer base {
