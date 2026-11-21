@@ -76,16 +76,16 @@
   --ring: oklch(0.6 0.15 258);
 }
 
-/* Cielo: fondo azul claro con tarjetas blancas. Las gráficas usan los tonos del tema claro. */
+/* Cielo: azul gris claro, muy suave, con tarjetas blancas. Las gráficas usan los tonos del claro. */
 :root[data-theme="cielo"] {
-  --background: oklch(0.925 0.04 236);
-  --foreground: oklch(0.2 0.03 255);
-  --secondary: oklch(0.945 0.025 238);
-  --muted: oklch(0.945 0.025 238);
-  --muted-foreground: oklch(0.42 0.035 252);
-  --accent: oklch(0.93 0.04 240);
-  --border: oklch(0.86 0.035 238);
-  --input: oklch(0.8 0.04 240);
+  --background: oklch(0.945 0.014 242);
+  --foreground: oklch(0.21 0.025 255);
+  --secondary: oklch(0.955 0.011 242);
+  --muted: oklch(0.955 0.011 242);
+  --muted-foreground: oklch(0.45 0.025 252);
+  --accent: oklch(0.94 0.018 245);
+  --border: oklch(0.885 0.014 242);
+  --input: oklch(0.83 0.018 244);
 }
 
 :root[data-theme="oscuro"] {
