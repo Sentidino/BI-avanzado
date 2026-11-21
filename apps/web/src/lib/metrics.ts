@@ -88,10 +88,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
-/** Filtros que admite cada métrica, según el catálogo. Una lectura por petición. */
-const metricFilters = cache(async (tenantId: string): Promise<Map<string, string[]>> => {
-  const catalog = (await engineFetch("/catalog", { tenantId })) as { metricas?: { id: string; filtros: string[] }[] };
-  return new Map((catalog.metricas ?? []).map((metric) => [metric.id, metric.filtros]));
+/** Lo que hay que saber de cada métrica antes de pedirla. Una lectura del catálogo por petición. */
+export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Map<string, string[]>; snapshots: Set<string> }> => {
+  const catalog = (await engineFetch("/catalog", { tenantId })) as {
+    metricas?: { id: string; filtros: string[]; foto_actual: boolean }[];
+  };
+  const metrics = catalog.metricas ?? [];
+  return {
+    filters: new Map(metrics.map((metric) => [metric.id, metric.filtros])),
+    // Fotos de hoy (pendiente de cobro, inventario…): no admiten comparación ni evolución.
+    snapshots: new Set(metrics.filter((metric) => metric.foto_actual).map((metric) => metric.id)),
+  };
 });
 
 /**
@@ -102,7 +109,7 @@ export async function queryMetrics(tenantId: string, query: MetricQuery): Promis
   const scope = await currentScope();
   let body = query;
   if (scope.comercial) {
-    const filters = await metricFilters(tenantId);
+    const { filters } = await catalogInfo(tenantId);
     body = { ...query, filtros: scopedFilters(scope, query.metricas, query.filtros, (metric) => filters.get(metric)) };
   }
   return parse(querySchema, await engineFetch("/query", { method: "POST", tenantId, body, timeoutMs: 30_000 }));

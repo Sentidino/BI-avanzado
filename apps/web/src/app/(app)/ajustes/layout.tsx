@@ -1,4 +1,15 @@
+import { Suspense } from "react";
+
 import { NavLink } from "@/components/nav-link";
+import { hasRole } from "@/lib/roles";
+import { getCurrentUser } from "@/lib/session";
+
+/** Lo que solo gestiona Sentidiño. La página vuelve a comprobar el rol. */
+async function SentidinoLinks() {
+  const user = await getCurrentUser();
+  if (!hasRole(user.role, "sentidino_admin")) return null;
+  return <NavLink href="/ajustes/metricas">Métricas</NavLink>;
+}
 
 /** Submenú de ajustes. Cada página comprueba por su cuenta que el usuario es administrador. */
 export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
@@ -10,6 +21,9 @@ export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
         <NavLink href="/ajustes/plan-de-cuentas">Plan de cuentas</NavLink>
         <NavLink href="/ajustes/usuarios">Usuarios</NavLink>
         <NavLink href="/ajustes/informes">Informes</NavLink>
+        <Suspense fallback={null}>
+          <SentidinoLinks />
+        </Suspense>
         <NavLink href="/ajustes/marca">Marca</NavLink>
         <NavLink href="/ajustes/asistente">Asistente</NavLink>
         <NavLink href="/estado">Estado del servicio</NavLink>

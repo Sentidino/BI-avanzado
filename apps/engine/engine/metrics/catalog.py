@@ -71,8 +71,24 @@ class ConcentrationCalc(_Strict):
     n: int = Field(gt=0, le=1000)
 
 
+class FilteredCalc(_Strict):
+    """Otra métrica con filtros fijos: «gastos de las cuentas de marketing»."""
+
+    tipo: Literal["filtrada"]
+    metrica: str
+    filtros: dict[str, tuple[int | str, ...]] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def _check(self) -> "FilteredCalc":
+        for dimension, values in self.filtros.items():
+            if not values or len(values) > 200:
+                raise ValueError(f"El filtro «{dimension}» debe tener entre 1 y 200 valores.")
+        return self
+
+
 Calc = Annotated[
-    LinesCalc | FactCalc | FormulaCalc | ConcentrationCalc, Field(discriminator="tipo")
+    LinesCalc | FactCalc | FormulaCalc | ConcentrationCalc | FilteredCalc,
+    Field(discriminator="tipo"),
 ]
 
 
@@ -103,7 +119,7 @@ class Catalog(_Strict):
         calc = self.metric(metric_id).calculo
         if isinstance(calc, FormulaCalc):
             return [n for n in formula.names(calc.expresion) if n not in FORMULA_VARIABLES]
-        if isinstance(calc, ConcentrationCalc):
+        if isinstance(calc, ConcentrationCalc | FilteredCalc):
             return [calc.metrica]
         return []
 
@@ -121,6 +137,9 @@ class Catalog(_Strict):
             return f"{prefix[calc.naturaleza]} de: " + " ".join(terms).removeprefix("+ ")
         if isinstance(calc, ConcentrationCalc):
             return f"{calc.metrica} de los {calc.n} mayores por {calc.dimension} / total * 100"
+        if isinstance(calc, FilteredCalc):
+            parts = [f"{dimension} ({len(values)})" for dimension, values in calc.filtros.items()]
+            return f"{calc.metrica} solo de: " + ", ".join(parts)
         verb = {
             "suma": "Suma de",
             "contar": "Número de registros de",
@@ -161,6 +180,18 @@ def _validate(catalog: Catalog) -> None:
 
     for metric_id in catalog.metricas:
         visit(metric_id, ())
+
+
+def extend_catalog(base: Catalog, custom: list[Metric]) -> Catalog:
+    """Catálogo de un cliente: el común más sus métricas a medida. Valida que encajen."""
+    for metric in custom:
+        if metric.id in base.metricas:
+            raise ValueError(f"Ya existe una métrica «{metric.id}» en el catálogo común.")
+    extended = base.model_copy(
+        update={"metricas": {**base.metricas, **{metric.id: metric for metric in custom}}}
+    )
+    _validate(extended)
+    return extended
 
 
 def load_catalog(directory: Path) -> Catalog:

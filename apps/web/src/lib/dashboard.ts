@@ -5,18 +5,9 @@ import { z } from "zod";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { engineFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import type { Unit } from "@/lib/format";
-import { queryMetrics, type QueryResult } from "@/lib/metrics";
+import { catalogInfo, queryMetrics, type QueryResult } from "@/lib/metrics";
 import { currentScope, restricted } from "@/lib/scope";
 import { todayInMadrid } from "@/lib/periods";
-
-/** Métricas que son una foto de hoy: no admiten comparación ni evolución. */
-const SNAPSHOTS = new Set([
-  "pendiente_cobro",
-  "pendiente_pago",
-  "valor_inventario",
-  "cartera_oportunidades",
-  "cartera_ponderada",
-]);
 
 export type Kpi = {
   id: string;
@@ -71,6 +62,8 @@ export async function getKpis(
   extra: Record<string, (number | string)[]> = {},
 ): Promise<{ kpis: Kpi[]; meta: DashboardMeta }> {
   const filtros = { ...engineFilters(state, cross), ...extra };
+  // Qué métricas son fotos de hoy lo dice el catálogo, también para las métricas a medida.
+  const SNAPSHOTS = (await catalogInfo(tenantId)).snapshots;
   const flows = ids.filter((id) => !SNAPSHOTS.has(id));
   const snapshots = ids.filter((id) => SNAPSHOTS.has(id));
   const [total, series, photo] = await Promise.all([
