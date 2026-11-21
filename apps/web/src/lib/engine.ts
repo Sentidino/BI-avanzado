@@ -30,7 +30,7 @@ export function resolveEngineUrl(
   return url.replace(/\/+$/, "");
 }
 
-export type EngineErrorKind = "config" | "unreachable" | "unauthorized" | "invalid";
+export type EngineErrorKind = "config" | "unreachable" | "unauthorized" | "invalid" | "rejected";
 
 export class EngineError extends Error {
   constructor(
@@ -76,6 +76,14 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
   }
   if (response.status === 401) {
     throw new EngineError("unauthorized", "El motor ha rechazado el secreto compartido.");
+  }
+  if (response.status === 422) {
+    // Petición rechazada por el motor: su explicación sirve para corregirla.
+    const detail = await response
+      .json()
+      .then((body: { detail?: unknown }) => (typeof body.detail === "string" ? body.detail : null))
+      .catch(() => null);
+    throw new EngineError("rejected", detail ?? "El motor ha rechazado la petición.");
   }
   if (!response.ok) {
     throw new EngineError("unreachable", `El motor ha respondido con un error ${response.status}.`);

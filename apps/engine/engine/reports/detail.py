@@ -280,3 +280,56 @@ def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, A
             "truncado": int(totals[0]) > request.desplazamiento + len(rows),
         },
     }
+
+
+# --- Valores de una dimensión ----------------------------------------------------------------
+
+# Dimensión -> (tabla, columna del identificador, expresión del nombre). SQL fijo, nunca de la petición.
+_DIMENSION_VALUES: dict[str, tuple[str, str, str]] = {
+    "empresa": ("mart.dim_empresa", "empresa_id", "nombre"),
+    "cuenta": ("mart.dim_cuenta", "cuenta_id", "codigo || ' ' || nombre"),
+    "diario": ("mart.dim_diario", "diario_id", "nombre"),
+    "cliente": ("mart.dim_cliente", "cliente_id", "nombre"),
+    "proveedor": ("mart.dim_proveedor", "proveedor_id", "nombre"),
+    "contacto": ("raw.res_partner", "odoo_id", "name"),
+    "producto": ("mart.dim_producto", "producto_id", "nombre"),
+    "categoria": ("mart.dim_producto", "categoria_id", "COALESCE(categoria_completa, categoria)"),
+    "comercial": ("mart.dim_cliente", "comercial_id", "comercial"),
+}
+
+
+class DimensionValuesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dimension: str = Field(max_length=40)
+    busqueda: str = Field(default="", max_length=100)
+    limite: int = Field(default=10, gt=0, le=50)
+
+
+def dimension_values(
+    db: Session, tenant: uuid.UUID, catalog: Catalog, request: DimensionValuesIn
+) -> dict[str, Any]:
+    """Resuelve un nombre («el cliente Acme») al identificador con el que se filtra."""
+    search = request.busqueda.strip()
+    if request.dimension == "linea":
+        lines = [
+            {"id": line.id, "nombre": line.nombre}
+            for line in catalog.lineas.values()
+            if search.lower() in line.nombre.lower() or search.lower() in line.id
+        ]
+        return {"dimension": "linea", "valores": lines[: request.limite]}
+    if request.dimension not in _DIMENSION_VALUES:
+        raise DetailError(f"No se pueden buscar valores de la dimensión «{request.dimension}».")
+    table, id_column, label = _DIMENSION_VALUES[request.dimension]
+    rows = db.execute(
+        text(
+            f"SELECT DISTINCT {id_column}, {label} AS nombre FROM {table} "  # noqa: S608
+            f"WHERE tenant_id = :t AND {id_column} IS NOT NULL AND {label} IS NOT NULL "
+            f"AND ({label}) ILIKE :q ORDER BY nombre LIMIT :limite"
+        ),
+        {"t": tenant, "q": f"%{search}%", "limite": request.limite},
+    ).all()
+    return {
+        "dimension": request.dimension,
+        "valores": [{"id": row[0], "nombre": row[1]} for row in rows],
+    }

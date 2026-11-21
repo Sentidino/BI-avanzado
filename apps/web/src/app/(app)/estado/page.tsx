@@ -83,6 +83,7 @@ const ERROR_HELP: Record<EngineError["kind"], string> = {
   unreachable: "Comprueba que el proyecto del motor está desplegado y que ENGINE_URL apunta a él.",
   unauthorized: "ENGINE_SHARED_SECRET debe tener el mismo valor en la interfaz y en el motor.",
   invalid: "La interfaz y el motor pueden estar en versiones distintas. Vuelve a desplegar ambos.",
+  rejected: "La interfaz y el motor pueden estar en versiones distintas. Vuelve a desplegar ambos.",
 };
 
 async function EngineStatusPanel() {

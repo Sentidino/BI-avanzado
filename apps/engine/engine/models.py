@@ -110,6 +110,35 @@ class AuditLog(Base):
     __table_args__ = (Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),)
 
 
+class AssistantLog(Base):
+    """Una fila por pregunta al asistente: uso, coste y resultado de la verificación."""
+
+    __tablename__ = "assistant_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # Pregunta del usuario. La respuesta no se guarda.
+    question: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(String(100))
+    input_tokens: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    cache_read_tokens: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    cache_write_tokens: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    tool_calls: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    # ok | sin_verificar | rechazada | error | limite
+    outcome: Mapped[str] = mapped_column(String(20))
+    duration_ms: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_assistant_log_user_day", "tenant_id", "user_id", "created_at"),)
+
+
 class OdooConnection(Base):
     """Conexión al Odoo del cliente. La API key solo se guarda cifrada (AES-256-GCM)."""
 

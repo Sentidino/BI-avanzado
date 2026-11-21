@@ -1,8 +1,9 @@
 "use client";
 
-import { ChartColumn, Table2 } from "lucide-react";
+import { ChartColumn, Sparkles, Table2 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useAssistant } from "@/components/assistant/provider";
 import { cn } from "@/lib/utils";
 
 export type TableData = { columns: string[]; rows: (string | null)[][] };
@@ -38,6 +39,7 @@ export function ChartCard({
 }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const id = useId();
+  const assistant = useAssistant();
   return (
     <section aria-labelledby={id} className={cn("rounded-xl border bg-card p-5 sm:p-6", className)}>
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -47,7 +49,20 @@ export function ChartCard({
           </h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
-        <div role="group" aria-label="Formato" className="flex shrink-0 rounded-lg border p-0.5">
+        <div className="flex shrink-0 items-center gap-2">
+          {assistant ? (
+            <button
+              type="button"
+              onClick={() => assistant.ask({ elemento: title })}
+              title="Preguntar a la IA sobre esto"
+              className="press inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Sparkles aria-hidden className="size-3.5" />
+              <span className="sr-only sm:not-sr-only">Preguntar</span>
+              <span className="sr-only"> a la IA sobre {title}</span>
+            </button>
+          ) : null}
+        <div role="group" aria-label="Formato" className="flex rounded-lg border p-0.5">
           {(
             [
               ["chart", "Gráfica", ChartColumn],
@@ -68,6 +83,7 @@ export function ChartCard({
               {label}
             </button>
           ))}
+        </div>
         </div>
       </header>
       {legend && view === "chart" ? (

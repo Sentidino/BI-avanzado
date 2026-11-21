@@ -143,3 +143,32 @@ def test_facturas_filtros_y_validacion(api: TestClient) -> None:
         {},
     ):
         assert api.post("/reports/invoices", json={"periodo": Q1, **bad}).status_code == 422, bad
+
+
+def test_valores_de_dimension(api: TestClient) -> None:
+    def values(**body: Any) -> list[dict[str, Any]]:
+        response = api.post("/reports/dimension-values", json=body)
+        assert response.status_code == 200, response.text
+        return response.json()["valores"]
+
+    assert values(dimension="contacto", busqueda="cliente a") == [{"id": 10, "nombre": "Cliente A"}]
+    assert [v["nombre"] for v in values(dimension="contacto", busqueda="CLIENTE")] == [
+        "Cliente A",
+        "Cliente B",
+        "Cliente C",
+    ]
+    assert values(dimension="cuenta", busqueda="banco") == [
+        {"id": 572000, "nombre": "572000 Bancos"}
+    ]
+    assert values(dimension="linea", busqueda="personal") == [
+        {"id": "personal", "nombre": "Gastos de personal"}
+    ]
+    assert values(dimension="categoria", busqueda="torni") == [{"id": 1, "nombre": "Tornillería"}]
+    assert len(values(dimension="contacto", limite=2)) == 2
+    assert values(dimension="contacto", busqueda="%' OR 1=1 --") == []
+    for bad in (
+        {"dimension": "tenants"},
+        {"dimension": "contacto", "limite": 500},
+        {"dimension": "contacto", "x": 1},
+    ):
+        assert api.post("/reports/dimension-values", json=bad).status_code == 422, bad
