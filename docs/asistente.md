@@ -22,7 +22,6 @@ pasan por el motor con el cliente de la sesión del usuario.
 
 | Herramienta | Qué hace |
 | :--- | :--- |
-| `listar_metricas` | Catálogo con descripciones, fórmulas y dimensiones |
 | `consultar` | Llama a `POST /query`. Es la única fuente de cifras |
 | `valores_dimension` | Resuelve un nombre («el cliente Acme») a su identificador |
 | `detalle` | Apuntes o facturas que componen una cifra |
@@ -63,8 +62,9 @@ Cada pregunta deja una fila en `assistant_log` (cliente, usuario, pregunta, mode
 herramientas, resultado y duración). La respuesta no se guarda. **Ajustes > Asistente** resume el
 uso de los últimos 30 días. El coste se calcula con las tarifas públicas de Anthropic.
 
-Instrucciones y herramientas son texto fijo y se guardan en la caché de prompts de Anthropic; el
-contexto de cada pregunta va aparte para no invalidarla.
+Las instrucciones, las herramientas y el catálogo de métricas forman un prefijo fijo que se guarda
+en la caché de prompts de Anthropic; el contexto de cada pregunta va aparte para no invalidarla. El
+catálogo va en las instrucciones, no como herramienta, porque es igual en todas las preguntas.
 
 Todos los roles ven hoy las mismas páginas, así que el asistente responde lo mismo a todos, siempre
 dentro del cliente de su sesión. Si en el futuro un rol deja de ver una página, hay que restringir
@@ -110,3 +110,6 @@ Los tres fallos y qué se hizo con cada uno:
 
 Entre 31.000 y 63.000 tokens por pregunta. La mayor parte era el catálogo de métricas, que el
 asistente pedía entero en casi todas las preguntas.
+
+Tras esa pasada el catálogo se movió a las instrucciones, en caché. **El efecto en el coste y en el
+acierto está sin medir**: hay que volver a ejecutar la batería.

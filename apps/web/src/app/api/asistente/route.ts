@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { anthropicCall, AssistantConfigError, runAssistant, type AssistantEvent, type Outcome } from "@/lib/assistant/run";
+import { anthropicCall, assertConfigured, AssistantConfigError, runAssistant, type AssistantEvent, type Outcome } from "@/lib/assistant/run";
+import { catalogText } from "@/lib/assistant/tools";
+import { EngineError } from "@/lib/engine";
 import { EMPTY_USAGE } from "@/lib/assistant/pricing";
 import { conversationTokenLimit, dailyLimit, logQuestion, questionsToday } from "@/lib/assistant/usage";
 import { todayInMadrid } from "@/lib/periods";
@@ -42,9 +44,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return json(400, "La pregunta no es válida.");
   const { pregunta, historial, contexto } = parsed.data;
 
-  let model: ReturnType<typeof anthropicCall>;
   try {
-    model = anthropicCall();
+    assertConfigured();
   } catch (error) {
     if (error instanceof AssistantConfigError) {
       return json(503, "El asistente no está configurado todavía. Pide a un administrador que añada la clave de Claude.");
@@ -55,6 +56,16 @@ export async function POST(request: Request): Promise<Response> {
   const limit = dailyLimit();
   if ((await questionsToday(user.tenantId, user.id)) >= limit) {
     return json(429, `Has llegado al límite de ${limit} preguntas por día. Mañana podrás seguir preguntando.`);
+  }
+
+  let model: ReturnType<typeof anthropicCall>;
+  try {
+    model = anthropicCall(await catalogText(user.tenantId));
+  } catch (error) {
+    if (error instanceof EngineError || error instanceof z.ZodError) {
+      return json(503, "El motor de cálculo no responde ahora. Vuelve a intentarlo en un momento.");
+    }
+    throw error;
   }
 
   const started = Date.now();

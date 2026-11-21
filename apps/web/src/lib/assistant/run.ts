@@ -40,8 +40,17 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export class AssistantConfigError extends Error {}
 
-/** Llamada real a Claude: SDK oficial, streaming, caché de prompts y respaldo ante rechazos. */
-export function anthropicCall(): { call: ModelCall; model: string } {
+/** Lanza AssistantConfigError si falta la clave o el modelo. */
+export function assertConfigured(): void {
+  if (!process.env.ANTHROPIC_API_KEY) throw new AssistantConfigError("Falta la variable de entorno ANTHROPIC_API_KEY.");
+  if (!process.env.CLAUDE_MODEL?.trim()) throw new AssistantConfigError("Falta la variable de entorno CLAUDE_MODEL.");
+}
+
+/**
+ * Llamada real a Claude: SDK oficial, streaming, caché de prompts y respaldo ante rechazos.
+ * Comprueba la configuración antes de tocar el motor: `assertConfigured` no hace ninguna llamada.
+ */
+export function anthropicCall(catalog: string): { call: ModelCall; model: string } {
   const model = process.env.CLAUDE_MODEL?.trim();
   if (!process.env.ANTHROPIC_API_KEY) throw new AssistantConfigError("Falta la variable de entorno ANTHROPIC_API_KEY.");
   if (!model) throw new AssistantConfigError("Falta la variable de entorno CLAUDE_MODEL.");
@@ -56,7 +65,12 @@ export function anthropicCall(): { call: ModelCall; model: string } {
         thinking: { type: "adaptive" },
         output_config: { effort },
         // Instrucciones y herramientas son fijas: se guardan en caché entre preguntas.
-        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+        // El catálogo va detrás de las instrucciones y lleva la marca de caché: todo lo anterior
+        // (herramientas, instrucciones y catálogo) se reutiliza entre preguntas.
+        system: [
+          { type: "text", text: SYSTEM_PROMPT },
+          { type: "text", text: catalog, cache_control: { type: "ephemeral" } },
+        ],
         tools: TOOLS,
         messages,
         // Si el modelo declina por sus salvaguardas, el servidor reintenta en el modelo de respaldo.
@@ -79,8 +93,6 @@ function usageOf(message: Message): Usage {
 function statusFor(name: string, input: unknown): string {
   const data = (input ?? {}) as Record<string, unknown>;
   switch (name) {
-    case "listar_metricas":
-      return "Revisando el catálogo de métricas";
     case "consultar":
       return `Consultando ${Array.isArray(data.metricas) ? data.metricas.slice(0, 3).join(", ").replaceAll("_", " ") : "los datos"}`;
     case "valores_dimension":

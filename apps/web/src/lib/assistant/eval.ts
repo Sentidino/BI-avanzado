@@ -6,6 +6,7 @@ import { presetRange } from "@/lib/periods";
 import { EVAL_QUESTIONS, type EvalQuestion, type PeriodKey } from "./eval-questions";
 import { extractNumbers, isSupported } from "./numbers";
 import { anthropicCall, runAssistant, type RunSummary } from "./run";
+import { catalogText } from "./tools";
 import { conversationTokenLimit } from "./usage";
 
 export type EvalResult = {
@@ -91,7 +92,7 @@ export async function runEvalQuestion(tenantId: string, id: number, today: strin
   const base = { id, pregunta: question.pregunta };
   try {
     const expected = await expectedFor(tenantId, question, today);
-    const model = anthropicCall();
+    const model = anthropicCall(await catalogText(tenantId));
     const run = runAssistant({
       tenantId,
       question: question.pregunta,
