@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { getEntries, getInvoices } from "@/lib/dashboard";
 import { EngineError, engineFetch } from "@/lib/engine";
+import { getForecasts, type Forecasts } from "@/lib/forecasts";
 import { queryMetrics, type QueryResult } from "@/lib/metrics";
 
 /**
@@ -40,6 +41,9 @@ const inputs = {
       orden: z.enum(["fecha", "importe", "vencimiento", "pendiente"]).optional(),
       limite: z.number().int().min(1).max(30).optional(),
     })
+    .strict(),
+  prevision: z
+    .object({ tipo: z.enum(["serie", "tesoreria"]), serie: z.string().max(60).optional() })
     .strict(),
   mostrar_grafica: z
     .object({
@@ -128,6 +132,21 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
         limite: { type: "integer", description: "Máximo de filas, hasta 30." },
       },
       required: ["tipo", "periodo"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "prevision",
+    description:
+      "Devuelve una previsión ya calculada por el motor. Es la única fuente de cifras de futuro: úsala para «cómo cerraremos el año», «cuánto ingresaremos el mes que viene» o «cómo estará la caja». Con tipo `serie` da la previsión mensual a doce meses de una serie (ingresos, gastos, margen_bruto, ebitda, resultado_neto, o una familia de producto con el identificador `familia:<id>`), con el cierre previsto del ejercicio (lo real hasta el último mes cerrado más lo previsto), los intervalos al 80 % y al 95 %, el modelo elegido y su error histórico (WAPE, en tanto por ciento). Con tipo `tesoreria` da el saldo de caja previsto a 13 semanas en tres escenarios. Si no se indica `serie`, devuelve la lista de series disponibles.",
+    eager_input_streaming: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: ["serie", "tesoreria"] },
+        serie: { type: "string", description: "Identificador de la serie. Solo con tipo `serie`." },
+      },
+      required: ["tipo"],
       additionalProperties: false,
     },
   },
@@ -257,6 +276,56 @@ function visualize(input: z.infer<typeof inputs.mostrar_grafica>, result: QueryR
   };
 }
 
+/** Tanto por uno a tanto por ciento con un decimal, como texto: «0.0717» -> «7.2». */
+const toPercent = (value: string | null) => (value === null ? null : (Number(value) * 100).toFixed(1));
+
+/** Previsión de una serie, resumida para Claude: sin la historia, que no hace falta para responder. */
+function compactSeries(series: Forecasts["series"][number]) {
+  if (!series.disponible) {
+    return { serie: series.id, nombre: series.nombre, disponible: false, motivo: series.motivo, meses_historia: series.meses_historia };
+  }
+  return {
+    serie: series.id,
+    nombre: series.nombre,
+    disponible: true,
+    es_una_estimacion: true,
+    intervalos_de_confianza_pct: [80, 95],
+    modelo: series.modelo_nombre,
+    error_historico_wape_pct: toPercent(series.wape),
+    error_de_la_referencia_pct: toPercent(series.wape_referencia),
+    meses_validados: series.meses_validacion,
+    meses_historia: series.meses_historia,
+    avisos: series.avisos,
+    mes_en_curso: series.mes_en_curso,
+    cierre_ejercicio: series.cierre_ejercicio,
+    meses_previstos: series.puntos.map((p) => ({ mes: p.mes, valor: p.valor, inf80: p.inf80, sup80: p.sup80 })),
+  };
+}
+
+function compactTreasury(treasury: NonNullable<Forecasts["tesoreria"]>) {
+  return {
+    es_una_estimacion: true,
+    fecha: treasury.fecha,
+    saldo_hoy: treasury.saldo_inicial,
+    escenarios: treasury.escenarios.map((s) => ({
+      id: s.id,
+      nombre: s.nombre,
+      descripcion: s.descripcion,
+      saldo_final_semana_13: s.saldo_final,
+      saldo_minimo: s.saldo_minimo,
+      semana_del_minimo: s.semana_minima,
+      primera_semana_en_negativo: s.semana_descubierto,
+      saldo_por_semana: s.semanas.map((w) => ({ semana: w.semana, entradas: w.entradas, salidas: w.salidas, saldo: w.saldo })),
+    })),
+    semanas: treasury.semanas,
+    retraso_medio_cobro_dias: treasury.supuestos.retraso_cobro_dias,
+    retraso_medio_pago_dias: treasury.supuestos.retraso_pago_dias,
+    error_historico: treasury.error_historico,
+    recurrentes: treasury.recurrentes.map((r) => ({ tipo: r.tipo, concepto: r.concepto, importe_mensual: r.importe_mensual })),
+    avisos: treasury.avisos,
+  };
+}
+
 /** El enlace a Odoo es para la interfaz; a Claude no le aporta nada. */
 const withoutLink = <T extends { url_odoo: string | null }>(row: T): Omit<T, "url_odoo"> => {
   const copy: Partial<T> = { ...row };
@@ -348,6 +417,57 @@ export async function runTool(
           });
           output = { filas: data.filas.map(withoutLink), total: data.total, truncado: data.metadatos.truncado };
         }
+        break;
+      }
+      case "prevision": {
+        const input = parsed.data as z.infer<typeof inputs.prevision>;
+        const forecasts = await getForecasts(context.tenantId);
+        const record = (nombre: string, formula: string, periodo: { desde: string; hasta: string }) => {
+          context.sequence += 1;
+          context.records.push({
+            id: `c${context.sequence}`,
+            metricas: [{ id: "prevision", nombre, formula, unidad: "moneda" }],
+            periodo,
+            comparacion: null,
+            periodoComparacion: null,
+            dimensiones: [],
+            filtros: {},
+            ultimaSincronizacion: forecasts.calculado,
+            fiable: true,
+          });
+        };
+        if (input.tipo === "tesoreria") {
+          if (!forecasts.tesoreria) {
+            return { content: "Todavía no hay previsión de tesorería calculada: se calcula al terminar la sincronización.", isError: true };
+          }
+          const weeks = forecasts.tesoreria.semanas;
+          record(
+            "Previsión de tesorería a 13 semanas",
+            "Saldo de hoy más cobros y pagos pendientes en la fecha en que suele pagar cada contacto, más recurrentes. Es una estimación.",
+            { desde: forecasts.tesoreria.fecha, hasta: weeks.at(-1)?.hasta ?? forecasts.tesoreria.fecha },
+          );
+          output = compactTreasury(forecasts.tesoreria);
+          break;
+        }
+        const series = forecasts.series.find((item) => item.id === input.serie);
+        if (!series) {
+          // Lista de series: no lleva cifras, así que no entra en lo verificable.
+          return {
+            content: JSON.stringify({
+              series_disponibles: forecasts.series.map((item) => ({ serie: item.id, nombre: item.nombre, disponible: item.disponible })),
+              nota: forecasts.series.length ? "Vuelve a llamar con una de estas series." : "Todavía no hay previsiones calculadas.",
+            }),
+            isError: false,
+          };
+        }
+        if (series.disponible) {
+          record(
+            `Previsión de ${series.nombre.toLowerCase()}`,
+            `${series.modelo_nombre}; error histórico (WAPE) del ${toPercent(series.wape) ?? "—"} % sobre ${series.meses_validacion} meses. Es una estimación.`,
+            { desde: series.puntos[0]?.mes ?? series.mes_en_curso.mes, hasta: series.puntos.at(-1)?.mes ?? series.mes_en_curso.mes },
+          );
+        }
+        output = compactSeries(series);
         break;
       }
       case "mostrar_grafica": {
