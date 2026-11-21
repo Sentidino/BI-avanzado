@@ -96,3 +96,10 @@ Los nombres que llegan en una petición (métricas, dimensiones, campos) solo si
 - **Fotos actuales.** El pendiente de cobro y pago, el inventario y la cartera de oportunidades reflejan la última sincronización. No tienen histórico, evolución ni comparación.
 - **Periodos medios de cobro y pago.** Usan saldos con impuestos frente a ingresos y gastos sin impuestos, así que sobreestiman ligeramente. Es la simplificación habitual y está indicada en la descripción de la métrica.
 - **Antigüedad de saldos por factura.** Se calcula sobre el vencimiento de la factura, no sobre cada plazo de pago.
+
+## Detalle de apuntes
+
+`POST /reports/entries` devuelve los apuntes contabilizados que componen una cifra: periodo, filtros
+por empresa, línea de informe, cuenta, contacto o diario, búsqueda, orden y paginación (máximo 1.000
+filas por petición). Incluye los totales de debe, haber y saldo de todo el conjunto, no solo de la
+página, y el enlace a cada asiento en Odoo. Lo usa la tabla de detalle de los dashboards.
