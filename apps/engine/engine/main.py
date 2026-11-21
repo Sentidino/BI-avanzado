@@ -3,7 +3,7 @@
 from fastapi import Depends, FastAPI
 
 from engine import __version__
-from engine.routers import odoo, query, reports, status, sync
+from engine.routers import forecasts, odoo, query, reports, status, sync
 from engine.security import require_engine_secret
 from engine.sync import tables as _raw_tables  # noqa: F401 - registra las tablas raw
 
@@ -30,3 +30,4 @@ app.include_router(odoo.router, dependencies=protected)
 app.include_router(sync.router, dependencies=protected)
 app.include_router(query.router, dependencies=protected)
 app.include_router(reports.router, dependencies=protected)
+app.include_router(forecasts.router, dependencies=protected)

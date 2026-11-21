@@ -3,7 +3,7 @@
 Las funciones de Vercel tienen un límite de duración. Cada invocación trabaja hasta agotar
 su presupuesto de tiempo, confirma lo hecho y deja el resto para la siguiente:
 
-    cargar (modelo a modelo, con sus borrados) -> transformar (mart) -> cuadrar -> fin
+    cargar (modelo a modelo, con sus borrados) -> transformar (mart) -> cuadrar -> prever -> fin
 """
 
 import logging
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from engine.db import get_engine
+from engine.forecast import store as forecast_store
 from engine.metrics.catalog import get_catalog
 from engine.metrics.mapping import ensure_account_lines
 from engine.models import SyncRun, SyncState
@@ -182,6 +183,8 @@ class SyncRunner:
             self._transform_step(run)
         elif run.stage == "cuadrar":
             self._reconcile_step(run)
+        elif run.stage == "prever":
+            self._forecast_step(run)
         else:
             self._finish(run)
 
@@ -219,7 +222,7 @@ class SyncRunner:
         if "periodos" not in cursor:
             plan = self._plan_reconciliation()
             if plan is None:
-                self._finish(run)
+                self._set_stage(run, "prever", {"i": 0})
             else:
                 self._set_stage(run, "cuadrar", plan)
             return
@@ -234,7 +237,7 @@ class SyncRunner:
                     *run.warnings,
                     f"La prueba de cuadre no coincide con Odoo en {failed} periodo(s).",
                 ]
-            self._finish(run)
+            self._set_stage(run, "prever", {"i": 0})
             return
 
         company_id, period = pending[position]
@@ -249,6 +252,27 @@ class SyncRunner:
         cursor["i"] = position + 1
         cursor["descuadres"] = int(cursor.get("descuadres", 0)) + (0 if ok else 1)
         self._set_stage(run, "cuadrar", cursor)
+
+    def _forecast_step(self, run: SyncRun) -> None:
+        """Rehace una previsión por paso, para que las pantallas no esperen a los modelos."""
+        cursor = dict(run.stage_cursor)
+        try:
+            # En un punto de guardado: si el cálculo falla, la sincronización sigue en pie.
+            with self.db.begin_nested():
+                if "tareas" not in cursor:
+                    cursor = {"tareas": forecast_store.plan(self.db, self.tenant_id), "i": 0}
+                position = int(cursor["i"])
+                tasks: list[list[Any]] = cursor["tareas"]
+                if position < len(tasks):
+                    forecast_store.compute(self.db, self.tenant_id, tasks[position], position)
+                    cursor["i"] = position + 1
+                    self._set_stage(run, "prever", cursor)
+                    return
+                forecast_store.clear_stale(self.db, self.tenant_id, tasks)
+        except Exception:
+            logger.exception("Sincronización %s: no se han podido rehacer las previsiones", run.id)
+            run.warnings = [*run.warnings, "No se han podido recalcular las previsiones."]
+        self._finish(run)
 
     def _plan_reconciliation(self) -> dict[str, Any] | None:
         """Lista de (empresa, mes) a comprobar, o None si no hay contabilidad."""

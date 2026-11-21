@@ -277,3 +277,25 @@ class AccountLine(Base):
         CheckConstraint("origen IN ('defecto', 'manual')", name="ck_account_lines_origen"),
         Index("ix_account_lines_linea", "tenant_id", "linea"),
     )
+
+
+class StoredForecast(Base):
+    """Previsión ya calculada. Se rehace tras cada sincronización; las pantallas solo la leen."""
+
+    __tablename__ = "forecasts"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)  # serie | tesoreria
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    duration_ms: Mapped[int] = mapped_column(Integer, server_default="0")
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('serie', 'tesoreria')", name="ck_forecasts_kind"),
+    )
