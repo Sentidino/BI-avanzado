@@ -43,7 +43,7 @@ async function AdminLinks() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <header className="border-b bg-card">
+      <header className="material z-30 border-b lg:sticky lg:top-0">
         <div className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-0">
           {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
           <div className="contents sm:flex sm:items-center sm:gap-6">

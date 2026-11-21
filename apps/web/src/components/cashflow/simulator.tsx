@@ -372,7 +372,7 @@ export function Simulator({ initial, period, companies, referenceLabel, startDat
         </div>
       </ChartCard>
 
-      <section id="decisiones" aria-labelledby="decisiones-titulo" className="scroll-mt-6">
+      <section id="decisiones" aria-labelledby="decisiones-titulo" className="scroll-mt-52">
         <h2 id="decisiones-titulo" className="text-xl font-semibold tracking-tight">
           Qué decidir ahora
         </h2>

@@ -131,7 +131,7 @@ export function EntriesTable({
             <Columns3 aria-hidden className="size-4" />
             Columnas
           </summary>
-          <div className="absolute right-0 z-10 mt-1 grid w-44 gap-1 rounded-lg border bg-popover p-2 shadow-md">
+          <div className="pop absolute right-0 z-10 mt-1 grid w-44 gap-1 rounded-lg border bg-popover p-2 shadow-md">
             {COLUMNS.map((column) => (
               <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent/60">
                 <input

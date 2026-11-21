@@ -166,6 +166,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
               <BridgeChart
                 steps={steps}
                 notes={{}}
+                label="Cascada de ingresos a resultado"
                 hrefs={Object.fromEntries(
                   steps
                     .filter((step) => step.linea)
@@ -177,7 +178,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
               />
             </ChartCard>
 
-            <div id="evolucion" className="scroll-mt-40">
+            <div id="evolucion" className="scroll-mt-52">
               <ChartCard
                 title={selected ? `Evolución de ${selected.nombre.toLowerCase()}` : "Evolución de ingresos, EBITDA y resultado"}
                 description="Un clic en un punto profundiza en ese periodo: de año a trimestre, de trimestre a mes y de mes a sus apuntes."
@@ -215,7 +216,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
               </ChartCard>
             </div>
 
-            <div id="partidas" className="grid scroll-mt-40 gap-3 lg:grid-cols-2 [&>*]:min-w-0">
+            <div id="partidas" className="grid scroll-mt-52 gap-3 lg:grid-cols-2 [&>*]:min-w-0">
               <ChartCard
                 title="En qué se va el dinero"
                 description="Gastos del periodo por partida, de mayor a menor. Un clic filtra por esa partida."

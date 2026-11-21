@@ -45,6 +45,11 @@ export function useChartTheme(): ChartTheme {
   return useTheme() === "oscuro" ? DARK : LIGHT;
 }
 
+/** Sin animación para quien ha pedido menos movimiento en su sistema. */
+function motion(): { animation?: false } {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { animation: false } : {};
+}
+
 export type ChartContext = { theme: ChartTheme; fontFamily: string; width: number };
 
 type Props = {
@@ -128,7 +133,7 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
     const draw = () => {
       const width = node.clientWidth;
       const fontFamily = getComputedStyle(document.body).fontFamily;
-      instance.setOption(buildRef.current({ theme, fontFamily, width }), { notMerge: true });
+      instance.setOption({ ...buildRef.current({ theme, fontFamily, width }), ...motion() }, { notMerge: true });
       applyHidden(instance);
       lastWidth = width;
     };
@@ -151,9 +156,10 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
     const instance = chart.current;
     if (!node || !instance) return;
     const fontFamily = getComputedStyle(document.body).fontFamily;
-    instance.setOption(buildRef.current({ theme, fontFamily, width: node.clientWidth }), {
-      replaceMerge: ["series"],
-    });
+    instance.setOption(
+      { ...buildRef.current({ theme, fontFamily, width: node.clientWidth }), ...motion() },
+      { replaceMerge: ["series"] },
+    );
     applyHidden(instance);
     // `theme` ya redibuja en el efecto anterior.
     // eslint-disable-next-line react-hooks/exhaustive-deps

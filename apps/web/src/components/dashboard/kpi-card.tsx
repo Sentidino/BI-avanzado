@@ -76,7 +76,7 @@ export function KpiCard({ kpi, href, hero }: { kpi: Kpi; href?: string; hero?: b
     <Link
       href={href}
       title={`${kpi.nombre}: ${kpi.formula}`}
-      className={cn(frame, "group transition-colors outline-none hover:border-ring/60 focus-visible:ring-3 focus-visible:ring-ring/50")}
+      className={cn(frame, "group press press-soft outline-none hover:border-ring/60 focus-visible:ring-3 focus-visible:ring-ring/50")}
     >
       {body}
     </Link>
