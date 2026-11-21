@@ -40,7 +40,7 @@ export function DecisionList({ decisions }: { decisions: CashflowDecision[] }) {
         >
           <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", SEVERITY[decision.severidad].bar)} />
           <SeverityTag severity={decision.severidad} />
-          <h4 className="mt-2 text-[17px] leading-snug font-semibold tracking-tight">{decision.titulo}</h4>
+          <h3 className="mt-2 text-[17px] leading-snug font-semibold tracking-tight">{decision.titulo}</h3>
           <p className="mt-1.5 text-sm text-muted-foreground">{decision.detalle}</p>
           <p className="mt-3 text-sm font-medium">{decision.accion}</p>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t pt-4">

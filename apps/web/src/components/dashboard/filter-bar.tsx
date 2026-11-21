@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 
+import { PrintButton } from "@/components/dashboard/print-button";
 import { Button } from "@/components/ui/button";
 import { COMPARISONS, CROSS_KEYS, filterHref, type CrossKey, type FilterState } from "@/lib/filters";
 import { formatDate } from "@/lib/format";
@@ -34,7 +35,7 @@ export function FilterBar({
   crossLabels?: CrossLabel[];
 }) {
   return (
-    <div className="material sticky top-0 z-20 -mx-4 border-b px-4 py-3 xl:top-14">
+    <div data-filter-bar className="material sticky top-0 z-20 -mx-4 border-b px-4 py-3 xl:top-14">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <nav aria-label="Periodo" className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-0.5">
           {PRESETS.map((item) => (
@@ -92,6 +93,9 @@ export function FilterBar({
             Aplicar
           </Button>
         </form>
+        <div className="ml-auto">
+          <PrintButton />
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground">
         <span>

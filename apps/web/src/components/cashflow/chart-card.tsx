@@ -42,9 +42,9 @@ export function ChartCard({
     <section aria-labelledby={id} className={cn("rounded-xl border bg-card p-5 sm:p-6", className)}>
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 max-w-[62ch]">
-          <h3 id={id} className="text-base font-semibold tracking-tight">
+          <h2 id={id} className="text-base font-semibold tracking-tight">
             {title}
-          </h3>
+          </h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
         <div role="group" aria-label="Formato" className="flex shrink-0 rounded-lg border p-0.5">

@@ -264,7 +264,7 @@ export function Simulator({ initial, period, companies, referenceLabel, startDat
         <div className="mt-6 border-t pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="text-sm font-semibold">Supuestos del escenario esperado</h4>
+              <h3 className="text-sm font-semibold">Supuestos del escenario esperado</h3>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 Hoy: {formatEuros(base.ingresos_mensuales)} de ingresos al mes
                 {base.margen_bruto_pct ? `, margen bruto del ${formatPercent(base.margen_bruto_pct)}` : ""} y{" "}

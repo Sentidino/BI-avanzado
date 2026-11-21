@@ -13,6 +13,7 @@ import {
 } from "@/components/cashflow/charts";
 import { SEVERITY } from "@/components/cashflow/decisions";
 import { Simulator } from "@/components/cashflow/simulator";
+import { PrintButton } from "@/components/dashboard/print-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getCashflowReport, type CashflowKpi, type CashflowMeta, type CashflowReport } from "@/lib/cashflow";
@@ -56,7 +57,7 @@ function Filters({
     "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
   const companyQuery = company ? `&empresa=${company}` : "";
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+    <div data-filter-bar className="flex flex-wrap items-end gap-x-4 gap-y-3">
       <nav aria-label="Periodo" className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-0.5">
         {PRESETS.map((item) => (
           <Link
@@ -98,6 +99,9 @@ function Filters({
           Aplicar
         </Button>
       </form>
+      <div className="ml-auto">
+        <PrintButton />
+      </div>
     </div>
   );
 }
@@ -177,7 +181,7 @@ function Kpis({ report }: { report: CashflowReport }) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {rest.map((kpi) => (
           <div key={kpi.id} className="rounded-xl border bg-card p-5" title={kpi.descripcion}>
-            <h3 className="text-sm font-medium text-muted-foreground">{kpi.nombre}</h3>
+            <h2 className="text-sm font-medium text-muted-foreground">{kpi.nombre}</h2>
             <p className="mt-2 text-2xl font-semibold tracking-tight">{formatValue(kpi.valor, kpi.unidad)}</p>
             <div className="mt-2">
               <Delta kpi={kpi} />
@@ -185,7 +189,7 @@ function Kpis({ report }: { report: CashflowReport }) {
           </div>
         ))}
         <div className="rounded-xl border bg-card p-5" title="Ingresos mensuales a partir de los cuales el EBITDA es positivo, con el margen y los gastos de los últimos meses.">
-          <h3 className="text-sm font-medium text-muted-foreground">Punto de equilibrio</h3>
+          <h2 className="text-sm font-medium text-muted-foreground">Punto de equilibrio</h2>
           <p className="mt-2 text-2xl font-semibold tracking-tight">
             {caja.punto_equilibrio_mensual !== null ? formatEuros(caja.punto_equilibrio_mensual) : "—"}
           </p>
@@ -305,7 +309,7 @@ function Evolution({ report }: { report: CashflowReport }) {
       }}
     >
       <FreeCashFlowChart rows={rows} />
-      <h4 className="mt-6 mb-1 text-sm font-medium text-muted-foreground">Saldo de caja y bancos a fin de mes</h4>
+      <h3 className="mt-6 mb-1 text-sm font-medium text-muted-foreground">Saldo de caja y bancos a fin de mes</h3>
       <CashBalanceChart rows={rows} />
     </ChartCard>
   );

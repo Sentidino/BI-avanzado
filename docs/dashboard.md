@@ -1,0 +1,62 @@
+# Dashboard
+
+Seis páginas más el informe de flujo de caja libre. Todas leen de PostgreSQL a través del motor
+(`POST /query` y los detalles de `POST /reports/*`); el navegador no calcula cifras de negocio.
+
+| Página | Ruta | Para qué |
+| :--- | :--- | :--- |
+| Resumen ejecutivo | `/resumen` | La situación en una pantalla y lo más urgente |
+| Resultados | `/resultados` | De los ingresos al resultado, por partida y cuenta |
+| Tesorería | `/tesoreria` | Saldo, cuentas bancarias y lo pendiente de entrar y salir |
+| Clientes y cobros | `/clientes` | Quién compra, quién debe y cuánto lleva vencido |
+| Ventas | `/ventas` | Pedidos, margen, categorías, comerciales y cartera |
+| Compras y stock | `/compras` | Proveedores, pagos pendientes e inventario |
+| Flujo de caja libre | `/informes/flujo-de-caja-libre` | Ver `flujo-de-caja-libre.md` |
+
+## Filtros
+
+El estado vive entero en la URL, así que un enlace reproduce la vista exacta:
+
+| Parámetro | Valores |
+| :--- | :--- |
+| `periodo` | `mes`, `trimestre`, `anio`, `12m` |
+| `desde`, `hasta` | Fechas `AAAA-MM-DD` para un rango a medida |
+| `comparar` | `periodo_anterior` (por defecto) o `anio_anterior` |
+| `empresa` | Identificador de la empresa en Odoo |
+| `detalle` | `mes` (por defecto), `trimestre` o `anio` en las gráficas de evolución |
+| `linea`, `cuenta`, `cliente`, `proveedor`, `comercial`, `categoria`, `producto` | Filtros cruzados |
+
+Un clic en una barra pone un filtro cruzado; aparece como etiqueta bajo los filtros y se quita con
+otro clic. Un clic en un punto de una gráfica de evolución baja un nivel: año, trimestre, mes y, por
+último, la tabla de apuntes o facturas de ese mes.
+
+## Tablas de detalle
+
+Apuntes y facturas comparten tabla: orden y búsqueda resueltos en el motor, columnas a elegir, total
+de todo el conjunto (no solo de lo que se ve), enlace al registro en Odoo y exportación a CSV y a
+Excel (hasta 1.000 filas). En ambos formatos, un texto que empieza como una fórmula se guarda como
+texto.
+
+## PDF
+
+El botón **PDF** abre el diálogo de impresión del navegador con una hoja pensada para A4 apaisado:
+sin cabecera ni controles, con todas las gráficas dibujadas y siempre en fondo claro.
+
+## Marca del cliente
+
+En **Ajustes > Marca** un administrador cambia el nombre visible, el color de acento y el logotipo
+(PNG, JPEG o WebP de hasta 100 KB). El color se ajusta solo si no contrasta lo suficiente con el
+fondo. Las gráficas no cambian de color: en ellas cada color tiene un significado.
+
+## Rendimiento y accesibilidad
+
+Las gráficas se dibujan cuando están a punto de verse, cada una en un hueco libre del navegador.
+Medido con Lighthouse 12 en local, con datos de demostración:
+
+| | Rendimiento | Accesibilidad |
+| :--- | :--- | :--- |
+| Escritorio, siete páginas | 98 a 100 | 100 |
+| Móvil, siete páginas | 90 a 95 | 100 |
+
+En móvil la medida varía unos puntos entre pasadas: en tres repeticiones de las dos páginas más
+pesadas salió una vez 86.

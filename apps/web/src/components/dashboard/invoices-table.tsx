@@ -9,7 +9,7 @@ import { formatDate, formatEurosExact } from "@/lib/format";
 /** Facturas de venta o de compra que componen una cifra. */
 export const InvoicesTable = createDetailTable<Invoice>({
   columns: [
-    { id: "fecha", label: "Fecha", sort: "fecha", render: (r) => (r.fecha ? formatDate(r.fecha) : "—"), csv: (r) => r.fecha },
+    { id: "fecha", label: "Fecha", sort: "fecha", date: true, render: (r) => (r.fecha ? formatDate(r.fecha) : "—"), csv: (r) => r.fecha },
     {
       id: "numero",
       label: "Factura",
@@ -27,6 +27,7 @@ export const InvoicesTable = createDetailTable<Invoice>({
       id: "vencimiento",
       label: "Vencimiento",
       sort: "vencimiento",
+      date: true,
       render: (r) => (
         <>
           {r.vencimiento ? formatDate(r.vencimiento) : "—"}

@@ -48,7 +48,7 @@ export function KpiCard({ kpi, href, hero }: { kpi: Kpi; href?: string; hero?: b
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-medium text-muted-foreground">{kpi.nombre}</h3>
+        <h2 className="text-sm font-medium text-muted-foreground">{kpi.nombre}</h2>
         {href ? (
           <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
         ) : null}
