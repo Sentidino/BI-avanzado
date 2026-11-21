@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CROSS_KEYS } from "@/lib/filters";
 import { PRESETS } from "@/lib/periods";
+import { ROLES } from "@/lib/roles";
 
 /**
  * Un informe es configuración: este esquema es lo único que hay que cumplir para que se pinte.
@@ -211,6 +212,8 @@ export const reportSchema = z
     titulo: short.min(1),
     /** Entradilla bajo el título. */
     descripcion: text.default(""),
+    /** Rol mínimo que puede ver el informe. Por defecto, cualquier usuario del cliente. */
+    acceso: z.enum(ROLES).default("lector"),
     filtros: z
       .object({
         periodo: z.enum(PRESETS.map((p) => p.id) as [string, ...string[]]).default("anio"),
@@ -254,18 +257,26 @@ export function reportIssues(error: z.ZodError): string[] {
   return error.issues.slice(0, 20).map((issue) => `${issue.path.join(".") || "informe"}: ${issue.message}`);
 }
 
-/** Métricas y dimensiones que usa un informe, para comprobarlas contra el catálogo. */
-export function referencedMetrics(report: ReportConfig): { metric: string; dimension?: string; element: string }[] {
-  const used: { metric: string; dimension?: string; element: string }[] = [];
+export type MetricUse = { metric: string; dimension?: string; element: string; applies: string[] };
+
+/** Dimensión por la que acaba filtrando una entrada de `aplica`: «cliente:contacto» filtra por contacto. */
+const appliedAs = (item: string) => item.split(":")[1] ?? item;
+
+/** Métricas, dimensiones y filtros que usa un informe, para comprobarlos contra el catálogo. */
+export function referencedMetrics(report: ReportConfig): MetricUse[] {
+  const used: MetricUse[] = [];
   for (const element of report.elementos) {
+    const applies = element.aplica.map(appliedAs);
     if (element.tipo === "kpi") {
-      for (const group of element.grupos) for (const id of group.metricas) used.push({ metric: id, element: element.id });
-    } else if (element.tipo === "grafica") {
-      if (element.forma === "evolucion") for (const id of element.metricas) used.push({ metric: id, element: element.id });
-      if (element.forma === "barras" && element.metrica) {
-        used.push({ metric: element.metrica, dimension: element.dimension, element: element.id });
+      for (const group of element.grupos) {
+        for (const id of group.metricas) used.push({ metric: id, element: element.id, applies: group.aplica.map(appliedAs) });
       }
-      if (element.forma === "antiguedad") used.push({ metric: element.metrica, dimension: "antiguedad", element: element.id });
+    } else if (element.tipo === "grafica") {
+      if (element.forma === "evolucion") for (const id of element.metricas) used.push({ metric: id, element: element.id, applies });
+      if (element.forma === "barras" && element.metrica) {
+        used.push({ metric: element.metrica, dimension: element.dimension, element: element.id, applies });
+      }
+      if (element.forma === "antiguedad") used.push({ metric: element.metrica, dimension: "antiguedad", element: element.id, applies });
     }
   }
   return used;

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
 import { getReport } from "@/lib/reports/store";
+import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 import { ReportView } from "./view";
@@ -12,7 +13,8 @@ type Raw = Record<string, string | string[] | undefined>;
 async function Body({ slug, path, searchParams }: { slug: string; path: string; searchParams: Promise<Raw> }) {
   const user = await getCurrentUser();
   const report = await getReport(user.tenantId, slug);
-  if (!report) notFound();
+  // Un informe restringido no existe para quien no llega a ese rol.
+  if (!report || !hasRole(user.role, report.acceso)) notFound();
   return (
     <>
       <PageHeader title={report.titulo} lead={report.descripcion} />

@@ -44,7 +44,7 @@ function Card({ href, titulo, descripcion, nota }: { href: string; titulo: strin
 
 async function Custom() {
   const user = await getCurrentUser();
-  const reports = (await listReports(user.tenantId)).filter((report) => !report.dePartida);
+  const reports = (await listReports(user.tenantId)).filter((report) => !report.dePartida && hasRole(user.role, report.acceso));
   const admin = hasRole(user.role, "cliente_admin");
   return (
     <section aria-labelledby="propios" className="grid gap-3">

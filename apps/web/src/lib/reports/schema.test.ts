@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_REPORTS, defaultReport } from "./defaults";
 import { referencedMetrics, reportIssues, reportSchema } from "./schema";
 
+const clientesUses = () => referencedMetrics(defaultReport("clientes") as NonNullable<ReturnType<typeof defaultReport>>);
+
 const minimal = {
   esquema: 1,
   slug: "margen-por-comercial",
@@ -33,6 +35,7 @@ describe("esquema de informe", () => {
   it("un informe mínimo se completa con los valores por defecto", () => {
     const report = reportSchema.parse(minimal);
     expect(report.filtros).toEqual({ periodo: "anio", detalle_fijo: false, dependencias: {} });
+    expect(report.acceso).toBe("lector");
     const bars = report.elementos[1];
     expect(bars).toMatchObject({ limite: 10, limpia: [], aplica: [], columna: "Concepto", total: "Sobre lo mostrado" });
   });
@@ -75,9 +78,12 @@ describe("esquema de informe", () => {
   it("lista las métricas y dimensiones que hay que comprobar contra el catálogo", () => {
     const used = referencedMetrics(reportSchema.parse(minimal));
     expect(used).toEqual([
-      { metric: "importe_pedidos", element: "indicadores" },
-      { metric: "margen_pedidos", dimension: "comercial", element: "comerciales" },
+      { metric: "importe_pedidos", element: "indicadores", applies: [] },
+      { metric: "margen_pedidos", dimension: "comercial", element: "comerciales", applies: [] },
     ]);
+    // «cliente:contacto» acaba filtrando por contacto: es lo que tiene que admitir la métrica.
+    const collection = clientesUses().find((use) => use.metric === "periodo_medio_cobro");
+    expect(collection?.applies).toEqual(["contacto"]);
     const clientes = defaultReport("clientes");
     expect(clientes && referencedMetrics(clientes).some((use) => use.dimension === "antiguedad")).toBe(true);
   });

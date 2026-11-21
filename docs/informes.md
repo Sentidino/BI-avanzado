@@ -64,10 +64,37 @@ Ajustes > Informes (administradores):
 
 Los informes propios se ven en `/informes/<identificador>` y aparecen en el índice de Informes.
 
+## Editor
+
+Ajustes > Informes > Editar (o «Nuevo informe»). Solo para administradores.
+
+- **Distribución:** cada elemento es un bloque en la rejilla de 12 columnas. Se mueve arrastrando,
+  cambia de tamaño arrastrando su esquina, y también con botones y campos para quien no use ratón.
+  Al mover uno, los que pisa bajan: nunca se solapan.
+- **Elementos:** se añaden por tipo, se duplican y se quitan.
+- **Propiedades:** la métrica se elige del catálogo, agrupada por área; el desglose solo ofrece
+  las dimensiones que esa métrica admite, y «le afectan los filtros de» solo los filtros que admite.
+- **Deshacer y rehacer**, hasta 100 pasos. Arrastrar cuenta como un solo paso.
+- **Vista previa con datos reales** sin guardar: el borrador se valida, se guarda aparte (tabla
+  `report_drafts`, uno por usuario) y se pinta en `/vista-previa-informe`, dentro del editor, con
+  sus filtros y sus clics funcionando.
+- **Guardar** valida contra el esquema y el catálogo y crea una versión, con una nota opcional.
+- **Duplicar** un informe desde la lista abre la copia en el editor.
+
+El editor no calcula nada: solo cambia la configuración. La validación que decide es la del
+servidor.
+
+## Quién puede ver un informe
+
+Cada informe lleva un rol mínimo (`acceso`): todos los usuarios, administradores del cliente o
+administradores de Sentidiño. Quien no llega a ese rol no lo ve en el índice y recibe un «no
+encontrado» si entra por la dirección.
+
 ## Pendiente en la fase 8
 
-- **8b:** editor visual (añadir, mover y redimensionar), duplicar, deshacer, permisos por informe
-  y rol, y filtro de datos por usuario.
+- **Filtro de datos por usuario** (que un comercial solo vea sus clientes): pendiente de decidir
+  cómo se asigna cada usuario a su comercial de Odoo y qué ve de las métricas que no se pueden
+  filtrar por comercial.
 - **8c:** métricas a medida, plantillas por sector, creación con IA y alertas dentro de la app.
 
 El envío programado por correo queda fuera por decisión de producto: los informes se descargan en

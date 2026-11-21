@@ -3,8 +3,9 @@ import "server-only";
 import { cache } from "react";
 
 import { query, transaction } from "@/lib/db";
-import { engineFetch } from "@/lib/engine";
+import type { Role } from "@/lib/roles";
 
+import { getCatalog } from "./catalog";
 import { DEFAULT_REPORTS, DEFAULT_SLUGS, defaultReport } from "./defaults";
 import { referencedMetrics, reportIssues, reportSchema, type ReportConfig } from "./schema";
 
@@ -23,10 +24,12 @@ export type ReportSummary = {
   version: number;
   actualizado: string | null;
   elementos: number;
+  /** Rol mínimo que puede verlo. */
+  acceso: Role;
 };
 
 /** Rutas que no puede usar un informe a medida: ya son páginas de la aplicación. */
-export const RESERVED_SLUGS = new Set([...DEFAULT_SLUGS, "flujo-de-caja-libre", "facturas-pendientes", "nuevo"]);
+export const RESERVED_SLUGS = new Set([...DEFAULT_SLUGS, "flujo-de-caja-libre", "facturas-pendientes", "nuevo", "nuevo-informe", "vista-previa"]);
 
 type Row = { slug: string; config: unknown; version: number; updated_at: Date };
 
@@ -61,6 +64,7 @@ export async function listReports(tenantId: string): Promise<ReportSummary[]> {
     version: row?.version ?? 0,
     actualizado: row?.updated_at.toISOString() ?? null,
     elementos: config.elementos.length,
+    acceso: config.acceso,
   });
   const defaults = DEFAULT_REPORTS.map((base) => {
     const row = stored.get(base.slug);
@@ -75,25 +79,29 @@ export async function listReports(tenantId: string): Promise<ReportSummary[]> {
   return [...defaults, ...custom];
 }
 
-const catalogShape = (data: unknown): Map<string, Set<string>> => {
-  const metrics = (data as { metricas?: { id: string; dimensiones: string[] }[] }).metricas ?? [];
-  return new Map(metrics.map((metric) => [metric.id, new Set(metric.dimensiones)]));
-};
-
-/** Valida una configuración: forma, y que sus métricas y dimensiones existan en el catálogo. */
+/** Valida una configuración: forma, y que sus métricas, dimensiones y filtros existan en el catálogo. */
 export async function validateReport(
   tenantId: string,
   input: unknown,
 ): Promise<{ ok: true; config: ReportConfig } | { ok: false; errores: string[] }> {
   const parsed = reportSchema.safeParse(input);
   if (!parsed.success) return { ok: false, errores: reportIssues(parsed.error) };
-  const catalog = catalogShape(await engineFetch("/catalog", { tenantId }));
+  const catalog = await getCatalog(tenantId);
+  const metrics = new Map(catalog.metricas.map((metric) => [metric.id, metric]));
   const errores: string[] = [];
   for (const use of referencedMetrics(parsed.data)) {
-    const dimensions = catalog.get(use.metric);
-    if (!dimensions) errores.push(`${use.element}: la métrica «${use.metric}» no existe en el catálogo.`);
-    else if (use.dimension && !dimensions.has(use.dimension)) {
-      errores.push(`${use.element}: «${use.metric}» no se puede desglosar por «${use.dimension}».`);
+    const metric = metrics.get(use.metric);
+    if (!metric) {
+      errores.push(`${use.element}: la métrica «${use.metric}» no existe en el catálogo.`);
+      continue;
+    }
+    if (use.dimension && !metric.dimensiones.includes(use.dimension)) {
+      errores.push(`${use.element}: «${metric.nombre}» no se puede desglosar por «${use.dimension}».`);
+    }
+    for (const filter of use.applies) {
+      if (!metric.filtros.includes(filter)) {
+        errores.push(`${use.element}: «${metric.nombre}» no se puede filtrar por «${filter}».`);
+      }
     }
   }
   return errores.length ? { ok: false, errores: [...new Set(errores)] } : { ok: true, config: parsed.data };
@@ -167,4 +175,22 @@ export async function deleteReport(tenantId: string, slug: string): Promise<bool
     slug,
   ]);
   return rows.length > 0;
+}
+
+/** Guarda el borrador que el usuario quiere ver en la vista previa. Se sobrescribe cada vez. */
+export async function saveDraftConfig(tenantId: string, userId: string, config: ReportConfig): Promise<void> {
+  await query(
+    `INSERT INTO report_drafts (tenant_id, user_id, config) VALUES ($1, $2, $3::jsonb)
+     ON CONFLICT (tenant_id, user_id) DO UPDATE SET config = EXCLUDED.config, updated_at = now()`,
+    [tenantId, userId, JSON.stringify(config)],
+  );
+}
+
+export async function getDraftConfig(tenantId: string, userId: string): Promise<ReportConfig | null> {
+  const rows = await query<{ config: unknown }>("SELECT config FROM report_drafts WHERE tenant_id = $1 AND user_id = $2", [
+    tenantId,
+    userId,
+  ]);
+  const parsed = rows[0] ? reportSchema.safeParse(rows[0].config) : null;
+  return parsed?.success ? parsed.data : null;
 }
