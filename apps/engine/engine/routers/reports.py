@@ -15,9 +15,11 @@ from engine.reports.detail import (
     DimensionValuesIn,
     EntriesIn,
     InvoicesIn,
+    PendingIn,
     dimension_values,
     entries,
     invoices,
+    pending_summary,
 )
 from engine.routers.odoo import Db, TenantId
 
@@ -79,6 +81,17 @@ def dimension_value_search(payload: DimensionValuesIn, tenant: TenantId, db: Db)
     """Busca por nombre los valores de una dimensión. Lo usa el asistente."""
     try:
         return dimension_values(db, tenant, get_catalog(), payload)
+    except DetailError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post("/pending-invoices")
+def pending_invoices(payload: PendingIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Resumen de lo pendiente de cobro o de pago hoy: totales, antigüedad y contactos."""
+    try:
+        return pending_summary(db, tenant, payload)
     except DetailError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

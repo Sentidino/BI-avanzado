@@ -37,6 +37,22 @@ de todo el conjunto (no solo de lo que se ve), enlace al registro en Odoo y expo
 Excel (hasta 1.000 filas). En ambos formatos, un texto que empieza como una fórmula se guarda como
 texto.
 
+## Informe de facturas pendientes
+
+`/informes/facturas-pendientes` (menú «Pendientes»). Foto de la última sincronización, con dos
+vistas: por cobrar y por pagar.
+
+- **Indicadores:** total pendiente, importe ya vencido, lo que vence en 7 días y los días de la
+  factura más atrasada.
+- **Según vencimiento y por contacto:** un clic en una barra filtra todo el informe por ese tramo
+  o por ese cliente o proveedor. Los filtros van en la URL (`tipo`, `empresa`, `tramo`, `contacto`).
+- **A quién reclamar primero** (o qué pagar primero): los contactos con más importe vencido.
+- **Tabla de facturas:** el número de cada factura abre la factura en Odoo. Se ordena, se busca y
+  se exporta a CSV y Excel como el resto de tablas de detalle.
+
+El resumen sale de `POST /reports/pending-invoices` y la tabla de `POST /reports/invoices`, que
+acepta `tramos` para filtrar por antigüedad.
+
 ## PDF
 
 El botón **PDF** abre el diálogo de impresión del navegador con una hoja pensada para A4 apaisado:

@@ -265,11 +265,16 @@ const invoicesSchema = z.object({
 export type Invoice = z.infer<typeof invoiceSchema>;
 export type Invoices = z.infer<typeof invoicesSchema>;
 
+export const AGING_BUCKETS = ["0_no_vencido", "1_0_30", "2_31_60", "3_61_90", "4_mas_90"] as const;
+export type AgingBucket = (typeof AGING_BUCKETS)[number];
+
 export type InvoicesRequest = {
   tipo: "venta" | "compra";
   periodo: { desde: string; hasta: string };
   pendientes?: boolean;
   filtros: Record<string, number[]>;
+  /** Tramos de antigüedad del vencimiento, respecto a hoy. */
+  tramos?: AgingBucket[];
   busqueda?: string;
   orden?: "fecha" | "vencimiento" | "importe" | "pendiente" | "contacto";
   sentido?: "asc" | "desc";
@@ -282,6 +287,45 @@ export async function getInvoices(tenantId: string, request: InvoicesRequest): P
     await engineFetch("/reports/invoices", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
   );
   if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto facturas con formato inesperado.");
+  return parsed.data;
+}
+
+const pendingSchema = z.object({
+  tipo: z.enum(["venta", "compra"]),
+  total: z.object({
+    facturas: z.number(),
+    pendiente: z.string(),
+    vencido: z.string(),
+    facturas_vencidas: z.number(),
+    vence_en_7_dias: z.string(),
+    facturas_en_7_dias: z.number(),
+    contactos: z.number(),
+    max_dias_vencida: z.number(),
+  }),
+  tramos: z.array(z.object({ id: z.enum(AGING_BUCKETS), nombre: z.string(), pendiente: z.string(), facturas: z.number() })),
+  contactos: z.array(
+    z.object({
+      id: z.number().nullable(),
+      nombre: z.string(),
+      pendiente: z.string(),
+      vencido: z.string(),
+      facturas: z.number(),
+      max_dias_vencida: z.number(),
+    }),
+  ),
+});
+
+export type PendingSummary = z.infer<typeof pendingSchema>;
+
+/** Foto de hoy de lo pendiente de cobro o de pago: totales, antigüedad y contactos. */
+export async function getPendingSummary(
+  tenantId: string,
+  request: { tipo: "venta" | "compra"; filtros: Record<string, number[]>; tramos?: AgingBucket[]; contactos?: number },
+): Promise<PendingSummary> {
+  const parsed = pendingSchema.safeParse(
+    await engineFetch("/reports/pending-invoices", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+  );
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto un resumen de pendientes con formato inesperado.");
   return parsed.data;
 }
 

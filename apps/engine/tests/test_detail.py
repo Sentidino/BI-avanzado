@@ -172,3 +172,63 @@ def test_valores_de_dimension(api: TestClient) -> None:
         {"dimension": "contacto", "x": 1},
     ):
         assert api.post("/reports/dimension-values", json=bad).status_code == 422, bad
+
+
+def pending(api: TestClient, **body: Any) -> dict[str, Any]:
+    response = api.post("/reports/pending-invoices", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_resumen_de_pendientes_de_cobro(api: TestClient) -> None:
+    data = pending(api, tipo="venta")
+    listed = invoices(api, tipo="venta", pendientes=True)
+    assert data["total"]["facturas"] == listed["total"]["filas"]
+    assert D(data["total"]["pendiente"]) == D(listed["total"]["pendiente"])
+    buckets = {b["id"]: b for b in data["tramos"]}
+    assert list(buckets) == ["0_no_vencido", "1_0_30", "2_31_60", "3_61_90", "4_mas_90"]
+    # Vencida hace 10 días (605) y hace 100 días (121).
+    assert D(buckets["1_0_30"]["pendiente"]) == D("605") and buckets["1_0_30"]["facturas"] == 1
+    assert D(buckets["4_mas_90"]["pendiente"]) == D("121")
+    assert D(data["total"]["vencido"]) == D("726") and data["total"]["facturas_vencidas"] == 2
+    assert data["total"]["max_dias_vencida"] == 100
+    # Vence dentro de 5 días.
+    assert D(data["total"]["vence_en_7_dias"]) == D("2420")
+    assert sum(D(b["pendiente"]) for b in data["tramos"]) == D(data["total"]["pendiente"])
+    assert sum(D(c["pendiente"]) for c in data["contactos"]) == D(data["total"]["pendiente"])
+    top = data["contactos"][0]
+    assert D(top["pendiente"]) >= D(data["contactos"][-1]["pendiente"])
+
+
+def test_pendientes_por_tramo_y_por_contacto(api: TestClient) -> None:
+    old = pending(api, tipo="venta", tramos=["4_mas_90"])
+    assert D(old["total"]["pendiente"]) == D("121") and old["total"]["facturas"] == 1
+    # El desglose por antigüedad sigue completo: sirve para cambiar de tramo.
+    assert D({b["id"]: b for b in old["tramos"]}["1_0_30"]["pendiente"]) == D("605")
+    rows = invoices(api, tipo="venta", pendientes=True, tramos=["4_mas_90"])
+    assert [r["dias_vencida"] for r in rows["filas"]] == [100]
+    assert rows["filas"][0]["pendiente"] == "121"
+    contact = old["contactos"][0]["id"]
+    one = pending(api, tipo="venta", filtros={"contacto": [contact]})
+    assert one["total"]["contactos"] == 1
+
+
+def test_resumen_de_pendientes_de_pago(api: TestClient) -> None:
+    data = pending(api, tipo="compra")
+    assert D(data["total"]["pendiente"]) == D("544.50")
+    buckets = {b["id"]: D(b["pendiente"]) for b in data["tramos"]}
+    assert buckets["2_31_60"] == D("363") and buckets["0_no_vencido"] == D("181.50")
+    assert data["contactos"][0]["max_dias_vencida"] == 45
+
+
+def test_pendientes_validacion(api: TestClient) -> None:
+    assert (
+        api.post("/reports/pending-invoices", json={"tipo": "venta", "tramos": ["x"]}).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            "/reports/pending-invoices", json={"tipo": "venta", "filtros": {"cuenta": [1]}}
+        ).status_code
+        == 422
+    )

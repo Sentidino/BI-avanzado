@@ -17,12 +17,9 @@ async function UserMenu() {
   const user = await getCurrentUser();
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden text-right text-sm leading-tight 2xl:block" title={user.email}>
-        <div className="font-medium">{user.name}</div>
-        <div className="text-muted-foreground">{ROLE_LABELS[user.role]}</div>
-      </div>
+      {/* El menú ocupa todo el ancho: quién ha entrado se dice en el botón de salir. */}
       <form action={logout}>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" size="sm" title={`${user.name} · ${ROLE_LABELS[user.role]} · ${user.email}`}>
           Salir
         </Button>
       </form>
@@ -61,7 +58,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <header className="material z-30 border-b xl:sticky xl:top-0">
         <div className="mx-auto flex min-h-14 w-full max-w-7xl flex-wrap items-center sm:flex-nowrap justify-between gap-x-4 px-4 pt-2 sm:py-0">
           {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
-          <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-4">
+          <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
             <Link href="/" title="Ir al inicio">
               <Suspense fallback={<Brand />}>
                 <TenantBrand />
@@ -69,7 +66,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav
               aria-label="Principal"
-              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:py-0"
+              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-0.5 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:py-0"
             >
               <NavLink href="/resumen">Resumen</NavLink>
               <NavLink href="/resultados">Resultados</NavLink>
@@ -78,6 +75,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <NavLink href="/ventas">Ventas</NavLink>
               <NavLink href="/compras">Compras</NavLink>
               <NavLink href="/informes/flujo-de-caja-libre">Flujo de caja</NavLink>
+              <NavLink href="/informes/facturas-pendientes">Pendientes</NavLink>
               <NavLink href="/previsiones">Previsiones</NavLink>
               <NavLink href="/preguntar">Preguntar</NavLink>
               <Suspense fallback={null}>
@@ -87,7 +85,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <div className="flex items-center gap-3">
             <ThemeSwitcher />
-            <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-md bg-muted" />}>
+            <Suspense fallback={<div className="h-8 w-14 animate-pulse rounded-md bg-muted" />}>
               <UserMenu />
             </Suspense>
           </div>

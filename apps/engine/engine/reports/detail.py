@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from engine.metrics.catalog import Catalog
 from engine.metrics.periods import Period
+from engine.metrics.sources import AGING_LABELS, AGING_SQL
 
 MAX_ROWS = 1000
 
@@ -177,6 +178,32 @@ _INVOICE_ORDER = {
 }
 
 
+AgingBucket = Literal["0_no_vencido", "1_0_30", "2_31_60", "3_61_90", "4_mas_90"]
+
+
+def _invoice_filters(
+    filters: dict[str, list[int]], buckets: list[str], where: list[str], params: dict[str, Any]
+) -> None:
+    """Añade al WHERE los filtros de una petición de facturas. Los valores van como parámetros."""
+    for name, values in filters.items():
+        if name not in _INVOICE_FILTERS:
+            raise DetailError(f"No se pueden filtrar las facturas por «{name}».")
+        if not values or len(values) > 500:
+            raise DetailError("Cada filtro debe tener entre 1 y 500 valores.")
+        names = []
+        for index, value in enumerate(values):
+            key = f"{name}_{index}"
+            params[key] = value
+            names.append(f":{key}")
+        where.append(f"{_INVOICE_FILTERS[name]} IN ({', '.join(names)})")
+    if buckets:
+        names = []
+        for index, bucket in enumerate(buckets):
+            params[f"tramo_{index}"] = bucket
+            names.append(f":tramo_{index}")
+        where.append(f"({AGING_SQL}) IN ({', '.join(names)})")
+
+
 class InvoicesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -185,6 +212,8 @@ class InvoicesIn(BaseModel):
     # Solo facturas con saldo pendiente, de cualquier fecha: es una foto de hoy.
     pendientes: bool = False
     filtros: dict[str, list[int]] = Field(default_factory=dict)
+    # Tramos de antigüedad del vencimiento, respecto a hoy.
+    tramos: list[AgingBucket] = Field(default_factory=list, max_length=5)
     busqueda: str | None = Field(default=None, max_length=100)
     orden: Literal["fecha", "vencimiento", "importe", "pendiente", "contacto"] = "fecha"
     sentido: Literal["asc", "desc"] = "desc"
@@ -201,17 +230,7 @@ def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, A
     else:
         where.append("f.fecha BETWEEN :desde AND :hasta")
         params.update(desde=period.start, hasta=period.end)
-    for name, values in request.filtros.items():
-        if name not in _INVOICE_FILTERS:
-            raise DetailError(f"No se pueden filtrar las facturas por «{name}».")
-        if not values or len(values) > 500:
-            raise DetailError("Cada filtro debe tener entre 1 y 500 valores.")
-        names = []
-        for index, value in enumerate(values):
-            key = f"{name}_{index}"
-            params[key] = value
-            names.append(f":{key}")
-        where.append(f"{_INVOICE_FILTERS[name]} IN ({', '.join(names)})")
+    _invoice_filters(request.filtros, list(request.tramos), where, params)
     if request.busqueda and request.busqueda.strip():
         params["q"] = f"%{request.busqueda.strip()}%"
         where.append("(f.numero ILIKE :q OR p.name ILIKE :q OR f.comercial ILIKE :q)")
@@ -282,6 +301,104 @@ def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, A
     }
 
 
+# --- Facturas pendientes: resumen para decidir ------------------------------------------------
+
+
+class PendingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: Literal["venta", "compra"]
+    filtros: dict[str, list[int]] = Field(default_factory=dict)
+    tramos: list[AgingBucket] = Field(default_factory=list, max_length=5)
+    contactos: int = Field(default=10, gt=0, le=50)
+
+
+def pending_summary(db: Session, tenant: uuid.UUID, request: PendingIn) -> dict[str, Any]:
+    """Foto de hoy de lo pendiente de cobro o de pago: totales, antigüedad y contactos."""
+    params: dict[str, Any] = {"t": tenant, "tipo": request.tipo}
+    base = ["f.tenant_id = :t", "f.tipo = :tipo", "f.pendiente <> 0"]
+    # El desglose por antigüedad no se filtra por tramo: sirve para elegirlo.
+    scope = list(base)
+    _invoice_filters(request.filtros, [], scope, params)
+    narrowed = list(base)
+    narrowed_params = dict(params)
+    _invoice_filters(request.filtros, list(request.tramos), narrowed, narrowed_params)
+    condition = " AND ".join(narrowed)
+
+    totals = db.execute(
+        text(
+            "SELECT count(*), COALESCE(sum(f.pendiente), 0), "
+            "COALESCE(sum(f.pendiente) FILTER (WHERE f.vencimiento < CURRENT_DATE), 0), "
+            "count(*) FILTER (WHERE f.vencimiento < CURRENT_DATE), "
+            "COALESCE(sum(f.pendiente) FILTER (WHERE f.vencimiento BETWEEN CURRENT_DATE "
+            "                                   AND CURRENT_DATE + 7), 0), "
+            "count(*) FILTER (WHERE f.vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + 7), "
+            "count(DISTINCT f.contacto_id), "
+            "COALESCE(max(CURRENT_DATE - f.vencimiento) "
+            "         FILTER (WHERE f.vencimiento < CURRENT_DATE AND f.pendiente > 0), 0) "
+            f"FROM mart.fact_facturas f WHERE {condition}"
+        ),
+        narrowed_params,
+    ).one()
+    buckets = {
+        row[0]: (row[1], int(row[2]))
+        for row in db.execute(
+            text(
+                f"SELECT {AGING_SQL}, COALESCE(sum(f.pendiente), 0), count(*) "
+                f"FROM mart.fact_facturas f WHERE {' AND '.join(scope)} GROUP BY 1"
+            ),
+            params,
+        )
+    }
+    contacts = db.execute(
+        text(
+            "SELECT f.contacto_id, COALESCE(p.name, 'Sin contacto'), sum(f.pendiente), "
+            "COALESCE(sum(f.pendiente) FILTER (WHERE f.vencimiento < CURRENT_DATE), 0), "
+            "count(*), "
+            "COALESCE(max(CURRENT_DATE - f.vencimiento) "
+            "         FILTER (WHERE f.vencimiento < CURRENT_DATE), 0) "
+            "FROM mart.fact_facturas f "
+            "LEFT JOIN raw.res_partner p "
+            "       ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
+            f"WHERE {condition} GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT :n"
+        ),
+        {**narrowed_params, "n": request.contactos},
+    ).all()
+    return {
+        "tipo": request.tipo,
+        "total": {
+            "facturas": int(totals[0]),
+            "pendiente": _text(totals[1]),
+            "vencido": _text(totals[2]),
+            "facturas_vencidas": int(totals[3]),
+            "vence_en_7_dias": _text(totals[4]),
+            "facturas_en_7_dias": int(totals[5]),
+            "contactos": int(totals[6]),
+            "max_dias_vencida": int(totals[7] or 0),
+        },
+        "tramos": [
+            {
+                "id": bucket,
+                "nombre": label,
+                "pendiente": _text(buckets.get(bucket, (Decimal(0), 0))[0]),
+                "facturas": buckets.get(bucket, (Decimal(0), 0))[1],
+            }
+            for bucket, label in AGING_LABELS.items()
+        ],
+        "contactos": [
+            {
+                "id": row[0],
+                "nombre": row[1],
+                "pendiente": _text(row[2]),
+                "vencido": _text(row[3]),
+                "facturas": int(row[4]),
+                "max_dias_vencida": int(row[5] or 0),
+            }
+            for row in contacts
+        ],
+    }
+
+
 # --- Valores de una dimensión ----------------------------------------------------------------
 
 # Dimensión -> (tabla, columna del identificador, expresión del nombre). SQL fijo, nunca de la petición.
@@ -323,7 +440,7 @@ def dimension_values(
     table, id_column, label = _DIMENSION_VALUES[request.dimension]
     rows = db.execute(
         text(
-            f"SELECT DISTINCT {id_column}, {label} AS nombre FROM {table} "  # noqa: S608
+            f"SELECT DISTINCT {id_column}, {label} AS nombre FROM {table} "
             f"WHERE tenant_id = :t AND {id_column} IS NOT NULL AND {label} IS NOT NULL "
             f"AND ({label}) ILIKE :q ORDER BY nombre LIMIT :limite"
         ),

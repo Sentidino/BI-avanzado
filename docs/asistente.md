@@ -108,6 +108,27 @@ Los tres fallos y qué se hizo con cada uno:
 - **27, clientes que deben más de 90 días.** La respuesta era correcta, pero la obtuvo leyendo las
   facturas pendientes en vez de con la métrica. La batería acepta ahora los dos caminos.
 
+Segunda ejecución el mismo día, tras corregir el motor y pasar el catálogo de métricas a las
+instrucciones en caché:
+
+| Medida | Primera | Segunda |
+| :--- | :--- | :--- |
+| Correctas | 37 de 40 | 39 de 40 |
+| Cifra | 38 de 40 | 40 de 40 |
+| Métrica | 39 de 40 | 40 de 40 |
+| Periodo | 40 de 40 | 39 de 40 |
+| Sin verificar | 0 | 0 |
+| Coste medio por pregunta | 0,068 $ | 0,0105 $ |
+| Coste de la pasada completa | 2,73 $ | 0,42 $ |
+
+El coste por pregunta baja un 85 %. El único fallo:
+
+- **35, ingresos de los últimos doce meses.** El asistente tomó 365 días hacia atrás desde hoy y
+  la batería esperaba lo mismo que el filtro «Últimos 12 meses» del panel: los doce meses naturales
+  que terminan en el mes en curso. La cifra coincidía porque no había ingresos en los días de
+  diferencia. Las instrucciones dicen ahora que «últimos N meses» son meses naturales, como en el
+  panel, para que el asistente y el dashboard den siempre la misma cifra.
+
 Entre 31.000 y 63.000 tokens por pregunta. La mayor parte era el catálogo de métricas, que el
 asistente pedía entero en casi todas las preguntas.
 

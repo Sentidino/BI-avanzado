@@ -74,6 +74,7 @@ _AGING = """CASE
     WHEN CURRENT_DATE - f.vencimiento <= 60 THEN '2_31_60'
     WHEN CURRENT_DATE - f.vencimiento <= 90 THEN '3_61_90'
     ELSE '4_mas_90' END"""
+AGING_SQL = _AGING
 AGING_LABELS = {
     "0_no_vencido": "No vencido",
     "1_0_30": "0-30 días",
