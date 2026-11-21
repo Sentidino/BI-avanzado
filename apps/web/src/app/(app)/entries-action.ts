@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { getEntries, type Entries } from "@/lib/dashboard";
+import { getEntries, getInvoices, type Entries, type Invoices } from "@/lib/dashboard";
 import { EngineError } from "@/lib/engine";
 import { getCurrentUser } from "@/lib/session";
 
@@ -29,6 +29,33 @@ export async function loadEntries(input: unknown): Promise<EntriesResult> {
   if (!parsed.success) return { ok: false, error: "La consulta del detalle no es válida." };
   try {
     return { ok: true, data: await getEntries(user.tenantId, parsed.data) };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+const invoicesInput = z.object({
+  tipo: z.enum(["venta", "compra"]),
+  periodo: z.object({ desde: date, hasta: date }),
+  pendientes: z.boolean().optional(),
+  filtros: z.partialRecord(z.enum(["empresa", "contacto", "comercial"]), z.array(z.number().int()).min(1).max(50)),
+  busqueda: z.string().max(100).optional(),
+  orden: z.enum(["fecha", "vencimiento", "importe", "pendiente", "contacto"]).optional(),
+  sentido: z.enum(["asc", "desc"]).optional(),
+  limite: z.number().int().min(1).max(1000).optional(),
+  desplazamiento: z.number().int().min(0).max(1_000_000).optional(),
+});
+
+export type InvoicesResult = { ok: true; data: Invoices } | { ok: false; error: string };
+
+/** Facturas para la tabla de detalle. */
+export async function loadInvoices(input: unknown): Promise<InvoicesResult> {
+  const user = await getCurrentUser();
+  const parsed = invoicesInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "La consulta de facturas no es válida." };
+  try {
+    return { ok: true, data: await getInvoices(user.tenantId, parsed.data) };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, error: error.message };
     throw error;

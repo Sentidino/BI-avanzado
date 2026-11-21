@@ -159,3 +159,124 @@ def entries(db: Session, tenant: uuid.UUID, catalog: Catalog, request: EntriesIn
             "truncado": int(totals[0]) > request.desplazamiento + len(rows),
         },
     }
+
+
+# --- Facturas -------------------------------------------------------------------------------
+
+_INVOICE_FILTERS: dict[str, str] = {
+    "empresa": "f.empresa_id",
+    "contacto": "f.contacto_id",
+    "comercial": "f.comercial_id",
+}
+_INVOICE_ORDER = {
+    "fecha": "f.fecha",
+    "vencimiento": "f.vencimiento",
+    "importe": "abs(f.base)",
+    "pendiente": "abs(f.pendiente)",
+    "contacto": "p.name",
+}
+
+
+class InvoicesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: Literal["venta", "compra"]
+    periodo: PeriodIn
+    # Solo facturas con saldo pendiente, de cualquier fecha: es una foto de hoy.
+    pendientes: bool = False
+    filtros: dict[str, list[int]] = Field(default_factory=dict)
+    busqueda: str | None = Field(default=None, max_length=100)
+    orden: Literal["fecha", "vencimiento", "importe", "pendiente", "contacto"] = "fecha"
+    sentido: Literal["asc", "desc"] = "desc"
+    limite: int = Field(default=200, gt=0, le=MAX_ROWS)
+    desplazamiento: int = Field(default=0, ge=0, le=1_000_000)
+
+
+def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, Any]:
+    period = Period(request.periodo.desde, request.periodo.hasta)
+    where = ["f.tenant_id = :t", "f.tipo = :tipo"]
+    params: dict[str, Any] = {"t": tenant, "tipo": request.tipo}
+    if request.pendientes:
+        where.append("f.pendiente <> 0")
+    else:
+        where.append("f.fecha BETWEEN :desde AND :hasta")
+        params.update(desde=period.start, hasta=period.end)
+    for name, values in request.filtros.items():
+        if name not in _INVOICE_FILTERS:
+            raise DetailError(f"No se pueden filtrar las facturas por «{name}».")
+        if not values or len(values) > 500:
+            raise DetailError("Cada filtro debe tener entre 1 y 500 valores.")
+        names = []
+        for index, value in enumerate(values):
+            key = f"{name}_{index}"
+            params[key] = value
+            names.append(f":{key}")
+        where.append(f"{_INVOICE_FILTERS[name]} IN ({', '.join(names)})")
+    if request.busqueda and request.busqueda.strip():
+        params["q"] = f"%{request.busqueda.strip()}%"
+        where.append("(f.numero ILIKE :q OR p.name ILIKE :q OR f.comercial ILIKE :q)")
+
+    joins = (
+        "FROM mart.fact_facturas f "
+        "LEFT JOIN raw.res_partner p ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
+    )
+    condition = " AND ".join(where)
+    direction = "ASC" if request.sentido == "asc" else "DESC"
+    order = f"{_INVOICE_ORDER[request.orden]} {direction} NULLS LAST, f.factura_id {direction}"
+
+    totals = db.execute(
+        text(
+            f"SELECT count(*), COALESCE(sum(f.base), 0), COALESCE(sum(f.total), 0), "
+            f"COALESCE(sum(f.pendiente), 0) {joins} WHERE {condition}"
+        ),
+        params,
+    ).one()
+    rows = db.execute(
+        text(
+            f"SELECT f.factura_id, f.numero, f.rectificativa, f.fecha, f.vencimiento, f.contacto_id, "
+            f"p.name, f.comercial, f.base, f.total, f.pendiente, "
+            f"CASE WHEN f.pendiente <> 0 AND f.vencimiento < CURRENT_DATE "
+            f"THEN CURRENT_DATE - f.vencimiento ELSE 0 END "
+            f"{joins} WHERE {condition} ORDER BY {order} LIMIT :limite OFFSET :desplazamiento"
+        ),
+        {**params, "limite": request.limite, "desplazamiento": request.desplazamiento},
+    ).all()
+
+    base = db.execute(
+        text("SELECT url FROM odoo_connections WHERE tenant_id = :t"), {"t": tenant}
+    ).scalar_one_or_none()
+    base = base.rstrip("/") if base else None
+
+    return {
+        "filas": [
+            {
+                "factura_id": row[0],
+                "numero": row[1],
+                "rectificativa": bool(row[2]),
+                "fecha": row[3].isoformat() if row[3] else None,
+                "vencimiento": row[4].isoformat() if row[4] else None,
+                "contacto_id": row[5],
+                "contacto": row[6],
+                "comercial": row[7],
+                "base": _text(row[8]),
+                "total": _text(row[9]),
+                "pendiente": _text(row[10]),
+                "dias_vencida": int(row[11] or 0),
+                "url_odoo": f"{base}/web#id={row[0]}&model=account.move&view_type=form"
+                if base
+                else None,
+            }
+            for row in rows
+        ],
+        "total": {
+            "filas": int(totals[0]),
+            "base": _text(totals[1]),
+            "total": _text(totals[2]),
+            "pendiente": _text(totals[3]),
+        },
+        "metadatos": {
+            "limite": request.limite,
+            "desplazamiento": request.desplazamiento,
+            "truncado": int(totals[0]) > request.desplazamiento + len(rows),
+        },
+    }

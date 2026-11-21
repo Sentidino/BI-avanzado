@@ -17,10 +17,10 @@ import {
   getKpis,
   getSeries,
   getTotals,
-  trailingYear,
+  trendRange,
 } from "@/lib/dashboard";
 import { attempt } from "@/lib/engine";
-import { engineFilters, filterHref, GRAINS, parseFilters, type FilterState } from "@/lib/filters";
+import { engineFilters, filterHref, GRAINS, parseFilters } from "@/lib/filters";
 import { formatDateTime, formatEurosExact, formatPeriodLong, formatValue } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
 import { PNL_METRICS, pnlSteps } from "@/lib/pnl";
@@ -42,24 +42,6 @@ const LINES: Record<string, { metric: string; nombre: string; gasto: boolean }> 
   otros_resultados: { metric: "otros_resultados", nombre: "Otros resultados", gasto: false },
   impuestos: { metric: "impuesto_beneficios", nombre: "Impuesto sobre beneficios", gasto: true },
 };
-
-/** Rango de la gráfica de evolución según el detalle elegido. */
-function trendRange(state: FilterState, today: string) {
-  const endYear = Number(state.range.hasta.slice(0, 4));
-  const monthEnd = trailingYear(today, today).hasta;
-  const cap = (hasta: string) => (hasta > monthEnd ? monthEnd : hasta);
-  if (state.grain === "anio") return { desde: `${endYear - 2}-01-01`, hasta: cap(`${endYear}-12-31`) };
-  if (state.grain === "trimestre") {
-    return { desde: `${state.range.desde.slice(0, 4)}-01-01`, hasta: cap(`${endYear}-12-31`) };
-  }
-  const months =
-    (endYear - Number(state.range.desde.slice(0, 4))) * 12 +
-    Number(state.range.hasta.slice(5, 7)) -
-    Number(state.range.desde.slice(5, 7)) +
-    1;
-  if (months < 3) return trailingYear(state.range.hasta, today);
-  return { desde: state.range.desde, hasta: cap(state.range.hasta) };
-}
 
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
@@ -260,8 +242,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
               <EntriesTable
                 key={JSON.stringify([state.range, entryFilters])}
                 initial={entries}
-                periodo={state.range}
-                filtros={entryFilters}
+                request={{ periodo: state.range, filtros: entryFilters }}
                 name={`apuntes-${state.range.desde}-${state.range.hasta}`}
               />
             </section>

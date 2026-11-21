@@ -30,9 +30,9 @@ const DETAIL: Record<string, string> = {
   ebitda: "/resultados",
   resultado_neto: "/resultados",
   margen_bruto_pct: "/resultados",
-  tesoreria: CASH,
+  tesoreria: "/tesoreria",
   flujo_caja_libre: CASH,
-  pendiente_cobro: CASH,
+  pendiente_cobro: "/clientes",
 };
 
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -67,7 +67,12 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
       const target = DETAIL[id] ?? "/resultados";
       return filterHref(target, target === CASH ? { ...view, comparison: "periodo_anterior" } : view);
     };
-    const customerRows: HBarRow[] = customers.map((row) => ({ nombre: row.nombre, valor: row.valor, tone: 1 as const }));
+    const customerRows: HBarRow[] = customers.map((row) => ({
+      nombre: row.nombre,
+      valor: row.valor,
+      tone: 1 as const,
+      href: filterHref("/clientes", view, { cross: { cliente: row.id } }),
+    }));
     const series = ["ingresos", "ebitda", "resultado_neto"].map((id) => ({ id, nombre: trend.metricas[id]?.nombre ?? id }));
 
     return (
@@ -169,7 +174,7 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
               </ChartCard>
               <ChartCard
                 title="Clientes que más facturan"
-                description="Facturación sin impuestos en el periodo."
+                description="Facturación sin impuestos en el periodo. Un clic abre ese cliente."
                 table={{ columns: ["Cliente", "Facturación"], rows: customerRows.map((row) => [row.nombre, formatEurosExact(row.valor)]) }}
               >
                 {customerRows.length ? (

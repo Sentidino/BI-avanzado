@@ -15,7 +15,16 @@ export const GRAINS = [
 export type Grain = (typeof GRAINS)[number]["id"];
 
 /** Filtros cruzados: los pone un clic en una gráfica y se quitan con otro. */
-export const CROSS_KEYS = ["linea", "cuenta", "contacto", "cliente", "comercial", "producto", "categoria"] as const;
+export const CROSS_KEYS = [
+  "linea",
+  "cuenta",
+  "contacto",
+  "cliente",
+  "proveedor",
+  "comercial",
+  "producto",
+  "categoria",
+] as const;
 export type CrossKey = (typeof CROSS_KEYS)[number];
 const TEXT_KEYS: ReadonlySet<CrossKey> = new Set(["linea"]);
 

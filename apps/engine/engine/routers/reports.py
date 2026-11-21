@@ -10,7 +10,7 @@ from engine.metrics.evaluator import QueryError
 from engine.metrics.mapping import ensure_account_lines
 from engine.metrics.periods import PeriodError
 from engine.reports.cashflow import CashflowIn, CashflowReport
-from engine.reports.detail import DetailError, EntriesIn, entries
+from engine.reports.detail import DetailError, EntriesIn, InvoicesIn, entries, invoices
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/reports", tags=["informes"])
@@ -53,3 +53,14 @@ def companies(tenant: TenantId, db: Db) -> list[dict[str, Any]]:
         {"t": tenant},
     )
     return [{"id": row[0], "nombre": row[1], "moneda": row[2]} for row in rows]
+
+
+@router.post("/invoices")
+def invoice_list(payload: InvoicesIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Facturas de venta o de compra que componen una cifra, con enlace a Odoo."""
+    try:
+        return invoices(db, tenant, payload)
+    except (DetailError, PeriodError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
