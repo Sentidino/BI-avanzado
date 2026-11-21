@@ -88,9 +88,7 @@ def test_tendencia_sin_estacionalidad():
 
 def test_si_nada_mejora_a_la_referencia_se_muestra_la_referencia_y_se_dice():
     # Estacionalidad exacta, sin tendencia ni ruido: repetir el año anterior no tiene error.
-    history = [
-        (add_months(START, t), Decimal(1000 + 300 * (t % 12))) for t in range(48)
-    ]
+    history = [(add_months(START, t), Decimal(1000 + 300 * (t % 12))) for t in range(48)]
     result = forecast_series(history)
     assert result.model == "ingenuo_estacional"
     assert not result.beats_reference

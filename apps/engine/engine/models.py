@@ -296,6 +296,4 @@ class StoredForecast(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    __table_args__ = (
-        CheckConstraint("kind IN ('serie', 'tesoreria')", name="ck_forecasts_kind"),
-    )
+    __table_args__ = (CheckConstraint("kind IN ('serie', 'tesoreria')", name="ck_forecasts_kind"),)

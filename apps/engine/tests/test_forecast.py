@@ -174,7 +174,8 @@ def test_series_parten_de_meses_completos_y_cuadran_con_el_libro(ledger_db):
         payload = builder.build(SERIES[0])
     history = {row["mes"]: row["valor"] for row in payload["historia"]}
     # Enero de 2025 a febrero de 2026: marzo está a medias y queda fuera.
-    assert list(history)[0] == "2025-01-01" and list(history)[-1] == "2026-02-01"
+    months = list(history)
+    assert months[0] == "2025-01-01" and months[-1] == "2026-02-01"
     # Las previsiones suman todas las empresas: 1.400 de la empresa 1 y 100 de la filial.
     assert history["2026-01-01"] == "1500.00" and history["2026-02-01"] == "2000.00"
     assert history["2025-01-01"] == "1000.00" and history["2025-06-01"] == "0.00"
@@ -283,3 +284,40 @@ def test_las_previsiones_que_ya_no_tocan_se_borran(ledger_db):
 
 def test_previsiones_exigen_secreto(client: TestClient):
     assert client.get("/forecasts").status_code in (401, 403)
+
+
+def test_el_retraso_real_sale_de_las_facturas_conciliadas(ledger_db):
+    """Una factura cobrada 12 días después de vencer da 12 días de retraso a su cliente."""
+    engine, tenant = ledger_db
+    today = date.today()
+    due, paid = today - timedelta(days=40), today - timedelta(days=28)
+    with Session(engine) as db:
+        db.execute(
+            text(
+                "INSERT INTO raw.account_move (tenant_id, odoo_id, name, move_type, state, date, "
+                "invoice_date, invoice_date_due, company_id, partner_id, commercial_partner_id) "
+                "VALUES (:t, 9001, 'F9001', 'out_invoice', 'posted', :d, :d, :due, 1, 10, 10)"
+            ),
+            {"t": tenant, "d": due - timedelta(days=30), "due": due},
+        )
+        for line_id, move, day, debit, credit in (
+            (90011, 9001, due - timedelta(days=30), 500, 0),
+            (90012, 9002, paid, 0, 500),
+        ):
+            db.execute(
+                text(
+                    "INSERT INTO raw.account_move_line (tenant_id, odoo_id, move_id, date, "
+                    "company_id, parent_state, account_id, partner_id, debit, credit, balance, "
+                    "date_maturity, full_reconcile_id) VALUES (:t, :id, :m, :d, 1, 'posted', "
+                    "430000, 10, :db, :cr, :bal, :due, 77)"
+                ),
+                {"t": tenant, "id": line_id, "m": move, "d": day, "db": debit, "cr": credit,
+                 "bal": debit - credit, "due": due},
+            )  # fmt: skip
+        try:
+            rows = TreasuryForecast(db, tenant, get_catalog()).paid_invoices()
+            assert rows["compra"] == []
+            assert rows["venta"] == [(10, due, paid, D("500"))]
+            assert average_delays(rows["venta"]).by_contact[10] == 12
+        finally:
+            db.rollback()

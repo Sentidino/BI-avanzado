@@ -192,7 +192,7 @@ def _safe(fitter: Fitter, series: pd.Series, horizon: int) -> Band | None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             band = fitter(series, horizon)
-    except Exception:  # noqa: BLE001 - statsmodels lanza tipos muy variados al no converger
+    except Exception:  # statsmodels lanza tipos muy variados al no converger
         return None
     arrays = (band.mean, band.low80, band.high80, band.low95, band.high95)
     return band if all(np.all(np.isfinite(a)) for a in arrays) else None
@@ -203,9 +203,7 @@ def wape(actual: np.ndarray, predicted: np.ndarray) -> Decimal | None:
     total = float(np.abs(actual).sum())
     if total == 0:
         return None
-    return Decimal(str(float(np.abs(actual - predicted).sum()) / total)).quantize(
-        Decimal("0.0001")
-    )
+    return Decimal(str(float(np.abs(actual - predicted).sum()) / total)).quantize(Decimal("0.0001"))
 
 
 def _money(value: float) -> Decimal:
