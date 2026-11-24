@@ -60,6 +60,7 @@ async function ModuleLinks() {
   return (
     <>
       {user.modules.includes("finanzas") ? <FinanceLinks /> : null}
+      {user.modules.includes("crm") ? <NavLink href="/crm">CRM</NavLink> : null}
       {user.modules.length ? <NavLink href="/preguntar">Preguntar</NavLink> : null}
     </>
   );

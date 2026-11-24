@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -62,16 +63,34 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
   if (request.tenantId) headers["X-Tenant-Id"] = request.tenantId;
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
 
-  let response: Response;
-  try {
-    response = await fetch(`${base}${path}`, {
-      method: request.method ?? "GET",
+  const method = request.method ?? "GET";
+  const send = () =>
+    fetch(`${base}${path}`, {
+      method,
       headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
       cache: "no-store",
       signal: AbortSignal.timeout(request.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
-  } catch {
+  const started = Date.now();
+  let response: Response;
+  try {
+    try {
+      response = await send();
+    } catch (error) {
+      unstable_rethrow(error);
+      // Una lectura que pierde la conexión antes de tener respuesta se repite una vez. Un tiempo
+      // agotado no: el motor podría seguir trabajando y repetir solo duplicaría la carga.
+      if (method !== "GET" || isTimeout(error)) throw error;
+      console.warn(`Motor: ${method} ${path} sin respuesta (${failureCause(error)}); se repite una vez.`);
+      response = await send();
+    }
+  } catch (error) {
+    // Next cancela las peticiones de un prerenderizado que ya ha terminado. Ese rechazo es suyo y
+    // React lo descarta; convertirlo en «El motor no responde» lo pintaba como un fallo real.
+    unstable_rethrow(error);
+    // Sin cuerpo ni cabeceras: solo la ruta, la causa y cuánto tardó, para poder diagnosticarlo.
+    console.error(`Motor: ${method} ${path} sin respuesta tras ${Date.now() - started} ms (${failureCause(error)}).`);
     throw new EngineError("unreachable", "El motor no responde.");
   }
   if (response.status === 401) {
@@ -126,4 +145,16 @@ export async function attempt<T>(work: Promise<T>): Promise<{ ok: true; data: T 
     if (error instanceof EngineError) return { ok: false, error: error.message };
     throw error;
   }
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
+/** Causa técnica de un fallo de red («ECONNRESET», «TimeoutError»…), sin datos de la petición. */
+export function failureCause(error: unknown): string {
+  if (isTimeout(error)) return (error as DOMException).name;
+  const cause = error instanceof Error ? (error.cause as { code?: unknown } | undefined) : undefined;
+  if (cause && typeof cause.code === "string") return cause.code;
+  return error instanceof Error ? `${error.name}: ${error.message.slice(0, 120)}` : "desconocida";
 }
