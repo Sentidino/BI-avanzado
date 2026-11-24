@@ -7,7 +7,8 @@ import { passwordProblem } from "@/lib/password";
 import { clientIp } from "@/lib/request";
 import { hasRole, isRole, type Role } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
-import { createUser, EmailTakenError, listUsers, setPassword, updateUser, type DataScope } from "@/lib/users";
+import { CONFIGURABLE_ROLES, MODULES, parseModules, type Module } from "@/lib/modules";
+import { createUser, EmailTakenError, listUsers, saveRoleModules, setPassword, updateUser, type DataScope } from "@/lib/users";
 
 export type UserActionState = { ok: boolean; message: string } | null;
 
@@ -22,6 +23,12 @@ function scopeFrom(form: FormData, role: Role): DataScope {
   return { comercial: role === "lector" && Number.isInteger(value) && value > 0 ? value : null };
 }
 
+/** Módulos propios elegidos en el formulario, o null si hereda los de su rol. */
+function modulesFrom(form: FormData, role: Role): Module[] | null {
+  if (role === "sentidino_admin" || form.get("modulos_modo") !== "propios") return null;
+  return parseModules(form.getAll("modulo")) ?? [];
+}
+
 export async function addUser(_previous: UserActionState, form: FormData): Promise<UserActionState> {
   const actor = await requireRole("cliente_admin");
   const name = String(form.get("nombre") ?? "").trim();
@@ -34,15 +41,16 @@ export async function addUser(_previous: UserActionState, form: FormData): Promi
   const problem = passwordProblem(password);
   if (problem) return { ok: false, message: problem };
   const scope = scopeFrom(form, role);
+  const modules = modulesFrom(form, role);
   try {
-    const id = await createUser({ tenantId: actor.tenantId, email, name, password, role, scope });
+    const id = await createUser({ tenantId: actor.tenantId, email, name, password, role, scope, modules });
     await audit({
       tenantId: actor.tenantId,
       userId: actor.id,
       action: "usuario.creado",
       entity: "user",
       entityId: id,
-      detail: { rol: role, comercial: scope.comercial },
+      detail: { rol: role, comercial: scope.comercial, modulos: modules ?? "los de su rol" },
       ip: await clientIp(),
     });
   } catch (error) {
@@ -68,14 +76,15 @@ export async function saveUser(_previous: UserActionState, form: FormData): Prom
     return { ok: false, message: "No puedes cambiar tu propio rol ni desactivarte." };
   }
   const scope = scopeFrom(form, role);
-  await updateUser(actor.tenantId, id, { role, active, scope });
+  const modules = modulesFrom(form, role);
+  await updateUser(actor.tenantId, id, { role, active, scope, modules });
   await audit({
     tenantId: actor.tenantId,
     userId: actor.id,
     action: "usuario.actualizado",
     entity: "user",
     entityId: id,
-    detail: { rol: role, activo: active, comercial: scope.comercial },
+    detail: { rol: role, activo: active, comercial: scope.comercial, modulos: modules ?? "los de su rol" },
     ip: await clientIp(),
   });
   revalidatePath("/ajustes/usuarios");
@@ -100,4 +109,26 @@ export async function changePassword(_previous: UserActionState, form: FormData)
     ip: await clientIp(),
   });
   return { ok: true, message: "Contraseña cambiada. Las sesiones que esa persona tuviera abiertas se han cerrado." };
+}
+
+/** Módulos que ve cada rol. Los cambios valen desde la siguiente página que abra cada persona. */
+export async function saveRoleModulesAction(_previous: UserActionState, form: FormData): Promise<UserActionState> {
+  const actor = await requireRole("cliente_admin");
+  const saved: Record<string, Module[]> = {};
+  for (const role of CONFIGURABLE_ROLES) {
+    const modules = MODULES.filter((module) => form.get(`${role}:${module}`) === "on");
+    await saveRoleModules(actor.tenantId, role, modules);
+    saved[role] = modules;
+  }
+  await audit({
+    tenantId: actor.tenantId,
+    userId: actor.id,
+    action: "modulos.rol",
+    entity: "tenant",
+    entityId: actor.tenantId,
+    detail: saved,
+    ip: await clientIp(),
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Módulos guardados." };
 }

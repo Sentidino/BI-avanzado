@@ -3,10 +3,11 @@
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CONFIGURABLE_ROLES, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULES, type ConfigurableRole, type Module } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
-import { addUser, changePassword, saveUser, type UserActionState } from "./actions";
+import { addUser, changePassword, saveRoleModulesAction, saveUser, type UserActionState } from "./actions";
 
 export type Salesperson = { id: number; nombre: string };
 
@@ -54,7 +55,101 @@ function RoleAndScope({ roles, role, scope, people, disabled }: { roles: Role[];
   );
 }
 
-export function NewUserForm({ roles, people }: { roles: Role[]; people: Salesperson[] }) {
+/** Módulos de un usuario: los de su rol o unos propios. Sentidiño lo ve todo siempre. */
+function ModulesField({ own, roleModules, disabled }: { own: Module[] | null; roleModules: Module[]; disabled?: boolean }) {
+  const [custom, setCustom] = useState(own !== null);
+  const [chosen, setChosen] = useState<Module[]>(own ?? roleModules);
+  if (disabled) {
+    return <p className="text-[13px] text-muted-foreground sm:col-span-full">Ve todos los módulos.</p>;
+  }
+  return (
+    <fieldset className="grid gap-2 text-[13px] sm:col-span-full">
+      <legend className="mb-1 font-medium">Módulos que ve</legend>
+      <input type="hidden" name="modulos_modo" value={custom ? "propios" : "rol"} />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <label className="inline-flex items-center gap-2">
+          <input type="radio" checked={!custom} onChange={() => setCustom(false)} className="size-4 accent-[var(--primary)]" />
+          Los de su rol ({roleModules.length ? roleModules.map((m) => MODULE_LABELS[m]).join(", ") : "ninguno"})
+        </label>
+        <label className="inline-flex items-center gap-2">
+          <input type="radio" checked={custom} onChange={() => setCustom(true)} className="size-4 accent-[var(--primary)]" />
+          Elegir para esta persona
+        </label>
+      </div>
+      {custom ? (
+        <div className="flex flex-wrap gap-x-5 gap-y-2 pl-1">
+          {MODULES.map((module) => (
+            <label key={module} className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                name="modulo"
+                value={module}
+                checked={chosen.includes(module)}
+                onChange={(event) => setChosen((current) => (event.target.checked ? [...current, module] : current.filter((m) => m !== module)))}
+                className="size-4 accent-[var(--primary)]"
+              />
+              {MODULE_LABELS[module]}
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Qué ve cada rol por defecto. Sentidiño no se configura: lo ve todo. */
+export function RoleModulesForm({ current }: { current: Record<ConfigurableRole, Module[]> }) {
+  const [state, action, pending] = useActionState<UserActionState, FormData>(saveRoleModulesAction, null);
+  const [values, setValues] = useState(current);
+  const toggle = (role: ConfigurableRole, module: Module, on: boolean) =>
+    setValues((all) => ({ ...all, [role]: on ? [...all[role], module] : all[role].filter((m) => m !== module) }));
+  return (
+    <form action={action} className="grid gap-4">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] text-sm">
+          <caption className="sr-only">Módulos que ve cada rol</caption>
+          <thead>
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th scope="col" className="py-2 pr-4 font-medium">Rol</th>
+              {MODULES.map((module) => (
+                <th key={module} scope="col" className="px-4 py-2 font-medium" title={MODULE_DESCRIPTIONS[module]}>
+                  {MODULE_LABELS[module]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {CONFIGURABLE_ROLES.map((role) => (
+              <tr key={role} className="border-b last:border-0">
+                <th scope="row" className="py-2.5 pr-4 text-left font-medium">{ROLE_LABELS[role]}</th>
+                {MODULES.map((module) => (
+                  <td key={module} className="px-4 py-2.5">
+                    <input
+                      type="checkbox"
+                      name={`${role}:${module}`}
+                      aria-label={`${ROLE_LABELS[role]} ve ${MODULE_LABELS[module]}`}
+                      checked={values[role].includes(module)}
+                      onChange={(event) => toggle(role, module, event.target.checked)}
+                      className="size-4 accent-[var(--primary)]"
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Guardando…" : "Guardar módulos por rol"}
+        </Button>
+        <Result state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function NewUserForm({ roles, people, roleModules }: { roles: Role[]; people: Salesperson[]; roleModules: Record<ConfigurableRole, Module[]> }) {
   const [state, action, pending] = useActionState<UserActionState, FormData>(addUser, null);
   // Nombre y correo controlados: si el alta falla, se conservan para corregir. La contraseña no.
   const [name, setName] = useState("");
@@ -75,6 +170,7 @@ export function NewUserForm({ roles, people }: { roles: Role[]; people: Salesper
         <span className="font-normal text-muted-foreground">Al menos 12 caracteres.</span>
       </label>
       <RoleAndScope roles={roles} role="lector" scope={null} people={people} />
+      <ModulesField own={null} roleModules={roleModules.lector} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Creando…" : "Crear usuario"}
@@ -92,7 +188,7 @@ export function UserRow({
   self,
   locked,
 }: {
-  user: { id: string; role: Role; active: boolean; scope: number | null };
+  user: { id: string; role: Role; active: boolean; scope: number | null; ownModules: Module[] | null; roleModules: Module[] };
   roles: Role[];
   people: Salesperson[];
   /** Es el propio administrador: no puede quitarse el acceso. */
@@ -118,6 +214,7 @@ export function UserRow({
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
           {pending ? "Guardando…" : "Guardar"}
         </Button>
+        <ModulesField own={user.ownModules} roleModules={user.roleModules} disabled={user.role === "sentidino_admin"} />
         <div className="sm:col-span-4">
           <Result state={state} />
         </div>

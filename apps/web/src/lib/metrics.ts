@@ -4,7 +4,8 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { EngineError, engineFetch } from "@/lib/engine";
-import { currentScope, scopedFilters } from "@/lib/scope";
+import { moduleDenied, moduleOfCategory, MODULES, type Module } from "@/lib/modules";
+import { currentModules, currentScope, scopedFilters } from "@/lib/scope";
 
 /** Valor de una métrica: texto decimal exacto, o null si no se puede calcular. */
 const amount = z.string().nullable();
@@ -89,15 +90,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 /** Lo que hay que saber de cada métrica antes de pedirla. Una lectura del catálogo por petición. */
-export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Map<string, string[]>; snapshots: Set<string> }> => {
+export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Map<string, string[]>; snapshots: Set<string>; modules: Map<string, Module> }> => {
   const catalog = (await engineFetch("/catalog", { tenantId })) as {
-    metricas?: { id: string; filtros: string[]; foto_actual: boolean }[];
+    metricas?: { id: string; filtros: string[]; foto_actual: boolean; categoria?: string }[];
   };
   const metrics = catalog.metricas ?? [];
   return {
     filters: new Map(metrics.map((metric) => [metric.id, metric.filtros])),
     // Fotos de hoy (pendiente de cobro, inventario…): no admiten comparación ni evolución.
     snapshots: new Set(metrics.filter((metric) => metric.foto_actual).map((metric) => metric.id)),
+    // Cada métrica pertenece a un módulo: las comerciales al CRM y el resto a Finanzas.
+    modules: new Map(metrics.map((metric) => [metric.id, moduleOfCategory(metric.categoria)])),
   };
 });
 
@@ -106,6 +109,16 @@ export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Ma
  * cartera comercial recibe todo filtrado por ella, o un rechazo si la métrica no lo admite.
  */
 export async function queryMetrics(tenantId: string, query: MetricQuery): Promise<QueryResult> {
+  // Primero el módulo: quien no ve Finanzas no recibe ni una cifra contable, tampoco por el asistente.
+  const allowed = await currentModules();
+  // Con todos los módulos no hace falta mirar a cuál pertenece cada métrica.
+  if (MODULES.some((module) => !allowed.includes(module))) {
+    const { modules } = await catalogInfo(tenantId);
+    for (const metric of query.metricas) {
+      const owner = modules.get(metric) ?? "finanzas";
+      if (!allowed.includes(owner)) throw new EngineError("restricted", moduleDenied(owner));
+    }
+  }
   const scope = await currentScope();
   let body = query;
   if (scope.comercial) {

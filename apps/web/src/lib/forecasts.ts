@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { EngineError, engineFetch } from "@/lib/engine";
-import { currentScope, restricted } from "@/lib/scope";
+import { currentScope, requireModuleData, restricted } from "@/lib/scope";
 
 /**
  * Previsiones ya calculadas por el motor. Los importes llegan como texto y solo se convierten a
@@ -143,6 +143,7 @@ function parse(data: unknown): Forecasts {
 
 /** Lee lo ya calculado. No lanza ningún modelo: la pantalla no espera. */
 export async function getForecasts(tenantId: string): Promise<Forecasts> {
+  await requireModuleData("finanzas");
   // Las previsiones son de toda la empresa: no se pueden limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
   return parse(await engineFetch("/forecasts", { tenantId }));

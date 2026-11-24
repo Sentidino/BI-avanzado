@@ -143,6 +143,44 @@ test("informe nuevo: la IA lo propone, se corrige, se guarda y se abre", async (
   }
 });
 
+test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/ajustes/usuarios");
+  // Sin configurar, un lector ve Finanzas y no el CRM.
+  await expect(page.getByLabel("Lector ve Finanzas")).toBeChecked();
+  await expect(page.getByLabel("Lector ve CRM")).not.toBeChecked();
+
+  const form = page.locator("section[aria-labelledby=nuevo] form");
+  await form.locator("input[name=nombre]").fill("Carla Comercial");
+  await form.locator("input[name=email]").fill("carla@cliente-e2e.es");
+  await form.locator("input[name=password]").fill("contraseña-de-carla-1");
+  await form.getByLabel("Elegir para esta persona").check();
+  await form.getByRole("checkbox", { name: "Finanzas" }).uncheck();
+  await form.getByRole("checkbox", { name: "CRM" }).check();
+  await form.getByRole("button", { name: "Crear usuario" }).click();
+  await expect(form.getByText(/Usuario creado/)).toBeVisible();
+  await expect(page.getByText(/carla@cliente-e2e\.es · Lector · CRM/)).toBeVisible();
+
+  const carla = await browser.newPage();
+  await carla.goto("/login");
+  await carla.fill("#email", "carla@cliente-e2e.es");
+  await carla.fill("#password", "contraseña-de-carla-1");
+  await carla.click("button[type=submit]");
+  await carla.waitForURL("**/resumen**");
+  const nav = carla.getByRole("navigation", { name: "Principal" });
+  await expect(nav.getByRole("link", { name: "Preguntar" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Resultados" })).toHaveCount(0);
+  // Entrando por la dirección tampoco ve cifras de Finanzas: el motor ni se las da.
+  await carla.goto("/resultados?periodo=anio");
+  await carla.locator("main footer").waitFor();
+  await expect(carla.getByText("Tu usuario no tiene acceso a Finanzas").first()).toBeVisible();
+  await expect(carla.locator("section[aria-label=Indicadores]")).toHaveCount(0);
+  // Ni las previsiones, que son de toda la empresa.
+  await carla.goto("/previsiones");
+  await expect(carla.getByText(/no tiene acceso a Finanzas/).first()).toBeVisible();
+  await carla.close();
+});
+
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ajustes/sentidino");
@@ -174,8 +212,9 @@ test("datos del cliente: se exportan sin secretos y se borran por completo", asy
   const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
   const data = JSON.parse(text) as { cliente: string; tablas: Record<string, unknown[]> };
   expect(data.cliente).toBe("Cliente E2E, S.L.");
-  expect(data.tablas.users).toHaveLength(1);
-  for (const secret of [ADMIN.password, ODOO.apiKey, "$2b$", "$2a$"]) expect(text).not.toContain(secret);
+  // La administradora y Carla, la del paso de módulos.
+  expect(data.tablas.users).toHaveLength(2);
+  for (const secret of [ADMIN.password, "contraseña-de-carla-1", ODOO.apiKey, "$2b$", "$2a$"]) expect(text).not.toContain(secret);
 
   // Borrar exige escribir el nombre exacto.
   const confirm = page.getByLabel(/Para confirmar/);

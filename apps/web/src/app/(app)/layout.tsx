@@ -39,6 +39,32 @@ async function TenantBrand() {
   );
 }
 
+function FinanceLinks() {
+  return (
+    <>
+      <NavLink href="/resumen">Resumen</NavLink>
+      <NavLink href="/resultados">Resultados</NavLink>
+      <NavLink href="/tesoreria">Tesorería</NavLink>
+      <NavLink href="/clientes">Clientes</NavLink>
+      <NavLink href="/ventas">Ventas</NavLink>
+      <NavLink href="/compras">Compras</NavLink>
+      <NavLink href="/informes">Informes</NavLink>
+      <NavLink href="/previsiones">Previsiones</NavLink>
+    </>
+  );
+}
+
+/** Menú según los módulos del usuario. Las páginas y el motor vuelven a comprobarlo. */
+async function ModuleLinks() {
+  const user = await getCurrentUser();
+  return (
+    <>
+      {user.modules.includes("finanzas") ? <FinanceLinks /> : null}
+      {user.modules.length ? <NavLink href="/preguntar">Preguntar</NavLink> : null}
+    </>
+  );
+}
+
 /** Ajustes: solo para administradores. Cada página vuelve a comprobar el rol. */
 async function AdminLinks() {
   const user = await getCurrentUser();
@@ -68,15 +94,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               aria-label="Principal"
               className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-0.5 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:py-0"
             >
-              <NavLink href="/resumen">Resumen</NavLink>
-              <NavLink href="/resultados">Resultados</NavLink>
-              <NavLink href="/tesoreria">Tesorería</NavLink>
-              <NavLink href="/clientes">Clientes</NavLink>
-              <NavLink href="/ventas">Ventas</NavLink>
-              <NavLink href="/compras">Compras</NavLink>
-              <NavLink href="/informes">Informes</NavLink>
-              <NavLink href="/previsiones">Previsiones</NavLink>
-              <NavLink href="/preguntar">Preguntar</NavLink>
+              {/* Mientras llega el usuario se pintan los enlaces de Finanzas, que ve casi todo el mundo. */}
+              <Suspense fallback={<FinanceLinks />}>
+                <ModuleLinks />
+              </Suspense>
               <Suspense fallback={null}>
                 <AdminLinks />
               </Suspense>

@@ -4,7 +4,8 @@ import { cache } from "react";
 
 import { auth } from "@/auth";
 import { EngineError } from "@/lib/engine";
-import { findActiveUserById, type DataScope } from "@/lib/users";
+import { moduleDenied, type Module } from "@/lib/modules";
+import { findActiveUserById, type AppUser, type DataScope } from "@/lib/users";
 
 /**
  * Ámbito de datos del usuario de la petición. Se aplica en las funciones que hablan con el motor
@@ -13,14 +14,24 @@ import { findActiveUserById, type DataScope } from "@/lib/users";
  * Sin una sesión válida falla: las tareas internas (la sincronización programada) no piden cifras,
  * así que nada legítimo llega aquí sin usuario.
  */
-export const currentScope = cache(async (): Promise<DataScope> => {
+const currentUser = cache(async (): Promise<AppUser> => {
   const session = await auth();
   const id = session?.user?.id;
   const user = id ? await findActiveUserById(id, session.user.loginAt) : null;
   // Sin usuario válido no hay datos: nunca se cae en «lo ve todo».
   if (!user) throw new EngineError("restricted", "Tu sesión ha caducado. Vuelve a entrar.");
-  return user.scope;
+  return user;
 });
+
+export const currentScope = cache(async (): Promise<DataScope> => (await currentUser()).scope);
+
+/** Módulos que ve el usuario de la petición. */
+export const currentModules = cache(async (): Promise<Module[]> => (await currentUser()).modules);
+
+/** Exige un módulo para devolver datos. Se llama en las funciones que hablan con el motor. */
+export async function requireModuleData(module: Module): Promise<void> {
+  if (!(await currentModules()).includes(module)) throw new EngineError("restricted", moduleDenied(module));
+}
 
 export const RESTRICTED_MESSAGE =
   "Tu usuario solo ve los datos de su cartera comercial, y esta información no se puede limitar a ella.";

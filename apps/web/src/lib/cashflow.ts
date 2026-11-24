@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { assumptionsSchema, type Assumptions } from "@/lib/cashflow-assumptions";
 import { EngineError, engineFetch } from "@/lib/engine";
-import { currentScope, restricted } from "@/lib/scope";
+import { currentScope, requireModuleData, restricted } from "@/lib/scope";
 
 /** Importe o ratio exacto: texto decimal. Solo se convierte a número al dibujar. */
 const amount = z.string();
@@ -146,6 +146,7 @@ export async function getCashflowReport(
   tenantId: string,
   request: CashflowRequest,
 ): Promise<{ meta: CashflowMeta; informe: CashflowReport | null }> {
+  await requireModuleData("finanzas");
   // El flujo de caja es de toda la empresa: no se puede limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
   const body = {

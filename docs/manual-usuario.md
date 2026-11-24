@@ -66,3 +66,14 @@ Escribe la pregunta como se la harías a una persona: «¿Cuánto hemos facturad
   3. Si el pie dice que el cuadre ha fallado, avisa a Sentidiño.
 - **Una cuenta aparece en una partida que no toca:** corrígelo en Ajustes > Plan de cuentas.
 - **No ves una página o una cifra:** puede ser por tu rol o por la cartera que tienes asignada. Pregunta a la persona administradora.
+
+## Módulos
+
+La app tiene dos módulos: **Finanzas** (resumen, resultados, tesorería, clientes, ventas, compras, informes y previsiones) y **CRM** (oportunidades, cartera y previsión de contratación).
+
+En Ajustes > Usuarios, un administrador decide:
+
+- **Qué ve cada rol por defecto.** Sin tocar nada, lectores y administradores del cliente ven Finanzas.
+- **Qué ve una persona concreta.** «Elegir para esta persona» le da otros módulos distintos de los de su rol.
+
+Quien no tiene un módulo no ve su menú ni sus cifras, tampoco a través del asistente: la comprobación se hace al pedir los datos al motor, no solo en el menú. Los administradores de Sentidiño lo ven todo.

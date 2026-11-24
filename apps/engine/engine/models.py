@@ -80,6 +80,8 @@ class User(Base):
     # Qué datos ve: {} es todo; {"comercial": 7} solo la cartera de ese comercial de Odoo.
     data_scope: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Módulos propios del usuario. NULL: los de su rol.
+    modules: Mapped[list[str] | None] = mapped_column(JSONB)
     # Las sesiones abiertas antes de este momento dejan de valer (cambio de contraseña o de rol).
     sessions_valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -118,6 +120,19 @@ class AuditLog(Base):
         Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),
         Index("ix_audit_log_tenant_action", "tenant_id", "action", "created_at"),
     )
+
+
+class RoleModules(Base):
+    """Módulos que ve cada rol de un cliente. Sin fila, los de por defecto del producto."""
+
+    __tablename__ = "role_modules"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(30), primary_key=True)
+    modules: Mapped[list[str]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ErrorLog(Base):

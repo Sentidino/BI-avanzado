@@ -6,9 +6,10 @@ import { attempt, engineFetch } from "@/lib/engine";
 import { formatDateTime } from "@/lib/format";
 import { hasRole, ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
-import { listUsers } from "@/lib/users";
+import { DEFAULT_ROLE_MODULES, MODULE_LABELS, type ConfigurableRole, type Module } from "@/lib/modules";
+import { listUsers, roleModules } from "@/lib/users";
 
-import { NewUserForm, UserRow, type Salesperson } from "./forms";
+import { NewUserForm, RoleModulesForm, UserRow, type Salesperson } from "./forms";
 
 export const metadata: Metadata = { title: "Usuarios" };
 
@@ -23,18 +24,30 @@ async function salespeople(tenantId: string): Promise<Salesperson[]> {
 
 async function Users() {
   const actor = await requireRole("cliente_admin");
-  const [users, people] = await Promise.all([listUsers(actor.tenantId), salespeople(actor.tenantId)]);
+  const [users, people, configured] = await Promise.all([listUsers(actor.tenantId), salespeople(actor.tenantId), roleModules(actor.tenantId)]);
+  const byRole: Record<ConfigurableRole, Module[]> = {
+    lector: configured.lector ?? DEFAULT_ROLE_MODULES.lector,
+    cliente_admin: configured.cliente_admin ?? DEFAULT_ROLE_MODULES.cliente_admin,
+  };
   // Un administrador del cliente no da el rol de Sentidiño.
   const roles = [...ROLES].reverse().filter((role) => role !== "sentidino_admin" || hasRole(actor.role, "sentidino_admin")) as Role[];
   return (
     <>
+      <section aria-labelledby="modulos" className="rounded-xl border bg-card p-5 sm:p-6">
+        <h2 id="modulos" className="text-base font-semibold tracking-tight">Qué ve cada rol</h2>
+        <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted-foreground">
+          Módulos que ve cada rol por defecto. A una persona concreta se le pueden dar otros más abajo. Quien no tiene un módulo no
+          ve su menú ni sus cifras, tampoco a través del asistente. Los administradores de Sentidiño lo ven todo.
+        </p>
+        <RoleModulesForm current={byRole} />
+      </section>
       <section aria-labelledby="nuevo" className="rounded-xl border bg-card p-5 sm:p-6">
         <h2 id="nuevo" className="text-base font-semibold tracking-tight">Nuevo usuario</h2>
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted-foreground">
           Un lector solo consulta. Si le asignas la cartera de un comercial, verá únicamente las ventas, facturas y pedidos de
           ese comercial, y no verá resultados, tesorería ni previsiones, que son de toda la empresa.
         </p>
-        <NewUserForm roles={roles} people={people} />
+        <NewUserForm roles={roles} people={people} roleModules={byRole} />
         {people.length === 0 ? (
           <p className="mt-3 text-[13px] text-muted-foreground">
             Todavía no hay comerciales que elegir: aparecen tras sincronizar pedidos o facturas con comercial asignado en Odoo.
@@ -56,6 +69,7 @@ async function Users() {
                   {user.scope.comercial
                     ? ` · solo la cartera de ${people.find((person) => person.id === user.scope.comercial)?.nombre ?? `comercial n.º ${user.scope.comercial}`}`
                     : ""}
+                  {` · ${user.modules.length ? user.modules.map((m) => MODULE_LABELS[m]).join(" y ") : "ningún módulo"}`}
                 </p>
               </div>
               <p className="text-[13px] text-muted-foreground">
@@ -63,7 +77,14 @@ async function Users() {
               </p>
             </div>
             <UserRow
-              user={{ id: user.id, role: user.role, active: user.active, scope: user.scope.comercial }}
+              user={{
+                id: user.id,
+                role: user.role,
+                active: user.active,
+                scope: user.scope.comercial,
+                ownModules: user.ownModules,
+                roleModules: user.role === "sentidino_admin" ? [] : byRole[user.role],
+              }}
               roles={roles}
               people={people}
               self={user.id === actor.id}

@@ -135,8 +135,8 @@ type Loaded =
   | { tipo: "filas"; filas: BreakdownRow[] }
   | { tipo: "apuntes"; inicial: Entries; filtros: Record<string, (number | string)[]> }
   | { tipo: "facturas"; inicial: Invoices; filtros: Record<string, number[]> }
-  /** El usuario solo ve su cartera comercial y este elemento no se puede limitar a ella. */
-  | { tipo: "restringido" }
+  /** El usuario no puede ver este elemento: por su cartera comercial o por su módulo. */
+  | { tipo: "restringido"; mensaje: string }
   | { tipo: "nada" };
 
 const isRestricted = (error: unknown) => error instanceof EngineError && error.kind === "restricted";
@@ -146,7 +146,7 @@ async function loadSafely(tenantId: string, element: ReportElement, state: Filte
   try {
     return await loadElement(tenantId, element, state, today);
   } catch (error) {
-    if (isRestricted(error)) return { tipo: "restringido" };
+    if (isRestricted(error)) return { tipo: "restringido", mensaje: error instanceof Error ? error.message : RESTRICTED_MESSAGE };
     throw error;
   }
 }
@@ -155,19 +155,21 @@ async function loadElement(tenantId: string, element: ReportElement, state: Filt
   const line = state.cross.linea ? PNL_LINES[state.cross.linea] : undefined;
   switch (element.tipo) {
     case "kpi": {
+      let denied = RESTRICTED_MESSAGE;
       const loaded = await Promise.all(
         element.grupos.map((group) => {
           const scope = scopeOf(state, group.aplica);
           // Un grupo que el usuario no puede ver se omite; los demás se muestran.
           return getKpis(tenantId, group.metricas, state, scope.cross, scope.extra).catch((error: unknown) => {
-            if (isRestricted(error)) return null;
-            throw error;
+            if (!isRestricted(error)) throw error;
+            denied = (error as Error).message;
+            return null;
           });
         }),
       );
       const groups = loaded.filter((group) => group !== null);
       const first = groups[0];
-      if (!first) return { tipo: loaded.length ? "restringido" : "nada" };
+      if (!first) return loaded.length ? { tipo: "restringido", mensaje: denied } : { tipo: "nada" };
       return { tipo: "kpi", kpis: groups.flatMap((group) => group.kpis), meta: first.meta };
     }
     case "grafica": {
@@ -621,7 +623,7 @@ export async function ReportView({
   const data = rawData.map((item, index): Loaded => {
     const element = elements[index];
     const needs = element?.tipo === "grafica" && (element.forma === "cascada" || element.forma === "partidas");
-    return needs && loadedTotals === null ? { tipo: "restringido" } : item;
+    return needs && loadedTotals === null ? { tipo: "restringido", mensaje: RESTRICTED_MESSAGE } : item;
   });
   const hidden = data.filter((item) => item.tipo === "restringido").length;
 
@@ -668,7 +670,9 @@ export async function ReportView({
       {hidden > 0 && !hasData ? (
         <Alert>
           <AlertTitle>Este informe no tiene datos que puedas ver</AlertTitle>
-          <AlertDescription>{RESTRICTED_MESSAGE}</AlertDescription>
+          <AlertDescription>
+            {data.find((item): item is Extract<Loaded, { tipo: "restringido" }> => item.tipo === "restringido")?.mensaje ?? RESTRICTED_MESSAGE}
+          </AlertDescription>
         </Alert>
       ) : !hasData ? (
         <DashboardEmpty />
