@@ -75,8 +75,11 @@ La misma consulta repetida por la misma persona en diez minutos deja una sola l�
 | La respuesta de Odoo se descarga entera antes de comprobar su tamaño | El servidor lo elige el administrador del propio cliente, en un despliegue que es solo suyo |
 | `uuid` anterior a 11.1.1, dependencia de `exceljs` (gravedad moderada) | El fallo afecta a funciones que la exportación a Excel no usa. Se actualizará cuando `exceljs` publique versión |
 
-## Qué queda para las fases 9b y 9c
+## Qué se cerró después
 
-- Pruebas de extremo a extremo en CI. Un error de SQL en el registro de consultas no lo detectaron los tests unitarios y sí la prueba en navegador: es el tipo de fallo que esas pruebas deben cubrir.
-- Retención del registro de auditoría, copias de seguridad y rotación de claves, en la guía de operación.
-- Refresco de las vistas de datos por cliente, si algún día varios clientes comparten base de datos. Hoy cada cliente tiene la suya.
+- **Fase 9b:** pruebas de extremo a extremo en la CI (`docs/pruebas.md`).
+- **Fase 9c:**
+  - borrado automático del registro de auditoría a los 24 meses;
+  - copias de seguridad, rotación de claves y baja de un cliente, en `docs/operacion.md`;
+  - exportación y borrado completo de los datos de un cliente, en `docs/privacidad.md`.
+- **Sigue pendiente:** refrescar las vistas de datos por cliente, por si algún día varios clientes comparten base de datos. Hoy cada cliente tiene la suya.
