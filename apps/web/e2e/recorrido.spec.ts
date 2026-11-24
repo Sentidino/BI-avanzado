@@ -127,7 +127,9 @@ test("informe nuevo: la IA lo propone, se corrige, se guarda y se abre", async (
   await page.getByRole("button", { name: "Proponer informe" }).click();
   await expect(page.locator("[data-block=clientes]")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText(/Guardad/).first()).toBeVisible();
+  // Al guardar pasa a la página de edición del informe, y el aviso tiene que seguir ahí.
+  await page.waitForURL("**/ajustes/informes/ingresos-y-clientes?guardado=1");
+  await expect(page.getByText("Guardado como versión 1.").filter({ visible: true })).toBeVisible();
 
   await page.goto("/informes/ingresos-y-clientes?periodo=anio");
   await page.locator("main footer").waitFor();

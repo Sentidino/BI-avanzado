@@ -428,7 +428,22 @@ function Properties({ element, catalog, change }: { element: ReportElement; cata
 type History = { past: ReportConfig[]; present: ReportConfig; future: ReportConfig[] };
 type Notice = { ok: boolean; message: string; errores?: string[]; href?: string } | null;
 
-export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfig; isNew: boolean; catalog: EditorCatalog }) {
+/** Enlace al informe guardado: las páginas de partida tienen su propia ruta. */
+const reportHref = (slug: string) =>
+  ["resumen", "resultados", "tesoreria", "clientes", "ventas", "compras"].includes(slug) ? `/${slug}` : `/informes/${slug}`;
+
+export function ReportEditor({
+  initial,
+  isNew,
+  catalog,
+  savedVersion,
+}: {
+  initial: ReportConfig;
+  isNew: boolean;
+  catalog: EditorCatalog;
+  /** Versión recién guardada al crear el informe: el aviso sobrevive al cambio de página. */
+  savedVersion?: number;
+}) {
   const router = useRouter();
   const [history, setHistory] = useState<History>({ past: [], present: initial, future: [] });
   const [saved, setSaved] = useState(initial);
@@ -436,7 +451,9 @@ export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfi
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [kind, setKind] = useState<Kind>("barras");
   const [note, setNote] = useState("");
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(
+    savedVersion ? { ok: true, message: `Guardado como versión ${savedVersion}.`, href: reportHref(initial.slug) } : null,
+  );
   const [preview, setPreview] = useState<number | null>(null);
   const [wish, setWish] = useState("");
   const [aiNote, setAiNote] = useState<{ ok: boolean; message: string; errores?: string[] } | null>(null);
@@ -540,9 +557,9 @@ export function ReportEditor({ initial, isNew, catalog }: { initial: ReportConfi
       }
       setSaved(report);
       setNote("");
-      const href = ["resumen", "resultados", "tesoreria", "clientes", "ventas", "compras"].includes(result.slug) ? `/${result.slug}` : `/informes/${result.slug}`;
-      setNotice({ ok: true, message: `Guardado como versión ${result.version}.`, href });
-      if (isNew) router.replace(`/ajustes/informes/${result.slug}`);
+      setNotice({ ok: true, message: `Guardado como versión ${result.version}.`, href: reportHref(result.slug) });
+      // Un informe nuevo pasa a su página de edición; el aviso viaja con ella.
+      if (isNew) router.replace(`/ajustes/informes/${result.slug}?guardado=${result.version}`);
     });
   const showPreview = () =>
     startPreview(async () => {
