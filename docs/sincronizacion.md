@@ -66,6 +66,14 @@ Vistas materializadas que se refrescan tras cada sincronización. Los informes l
 
 Todos los importes son `NUMERIC`. Un test recorre los tres esquemas y falla si aparece una columna de coma flotante.
 
+### Vistas pobladas desde la instalación
+
+Una vista materializada creada `WITH NO DATA` no se puede leer: PostgreSQL responde `materialized view "…" has not been populated`, y el motor devolvería 500 en lugar del estado vacío «Todavía no hay datos que mostrar». Por eso, tras `alembic upgrade head`, **todas las vistas de `mart` deben quedar pobladas**, aunque `raw` esté vacío y la primera sincronización no haya llegado:
+
+- La migración `0017` calcula las vistas que siguen sin poblar (`pg_matviews.ispopulated`). Con datos cargados no toca nada; en una base vacía es instantánea.
+- **Toda migración futura que cree o recree una vista de `mart` la deja poblada**: tras el `CREATE MATERIALIZED VIEW … WITH NO DATA` y sus índices, un `REFRESH MATERIALIZED VIEW mart.<vista>` (como hace la `0004` con `fact_facturas`). Si la vista depende de otras de `mart`, se refresca después de ellas, en el orden de `MART_VIEWS` (`engine/sync/mart.py`). Con muchos datos, el refresco alarga la migración; es preferible a dejar las pantallas en error hasta la siguiente sincronización.
+- Un test de `tests/test_migrations.py` lo vigila: tras migrar una base vacía, ninguna vista de `mart` queda sin poblar y `POST /query` responde 200 con cifras a cero o vacías.
+
 ## Prueba de cuadre
 
 Tras cada sincronización, para **cada empresa y cada mes**, se compara cuenta a cuenta el debe y el haber de los apuntes contabilizados: lo que calcula `mart` frente a lo que responde Odoo. Deben coincidir al céntimo.

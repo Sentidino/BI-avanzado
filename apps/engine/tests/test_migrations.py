@@ -1,7 +1,11 @@
+from decimal import Decimal
+from typing import Any
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
@@ -129,3 +133,45 @@ def test_valores_por_defecto_del_tenant(migrated_db: Engine) -> None:
         ).one()
     assert row.currency == "EUR"
     assert row.fiscal_year_start_month == 1
+
+
+def test_tras_migrar_todas_las_vistas_de_mart_estan_pobladas(migrated_db: Engine) -> None:
+    from engine.sync.mart import MART_VIEWS
+
+    with migrated_db.connect() as conn:
+        rows = conn.execute(
+            text("SELECT matviewname, ispopulated FROM pg_matviews WHERE schemaname = 'mart'")
+        ).all()
+    assert {row.matviewname for row in rows} == set(MART_VIEWS)
+    assert [row.matviewname for row in rows if not row.ispopulated] == []
+
+
+def test_sin_sincronizar_las_consultas_devuelven_vacio_y_no_500(
+    migrated_db: Engine, client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Instalación recién hecha: el Resumen pide cifras antes de la primera sincronización."""
+    from engine.metrics.catalog import get_catalog
+
+    with migrated_db.begin() as conn:
+        tenant_id = _tenant(conn)
+    client.headers.update({**auth_headers, "X-Tenant-Id": tenant_id})
+    period = {"desde": "2026-01-01", "hasta": "2026-03-31"}
+
+    assert client.get("/reports/companies").json() == []
+    metrics = sorted(get_catalog().metricas)
+    bodies: list[dict[str, Any]] = [
+        {"metricas": metrics[start : start + 25]} for start in range(0, len(metrics), 25)
+    ]
+    # Evolución mensual, como la gráfica del Resumen (las fotos del momento no la admiten).
+    bodies.append({"metricas": ["ingresos", "tesoreria"], "granularidad": "mes"})
+    for body in bodies:
+        response = client.post("/query", json={**body, "periodo": period})
+        assert response.status_code == 200, response.text
+        for row in response.json()["filas"]:
+            for metric, value in row["valores"].items():
+                assert value is None or Decimal(value) == 0, (metric, value)
+    by_company = client.post(
+        "/query", json={"metricas": ["ingresos"], "periodo": period, "dimensiones": ["empresa"]}
+    )
+    assert by_company.status_code == 200, by_company.text
+    assert by_company.json()["filas"] == []
