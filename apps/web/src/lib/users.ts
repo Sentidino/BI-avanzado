@@ -42,11 +42,17 @@ function toAppUser(row: UserRow): AppUser | null {
   return { id: row.id, tenantId: row.tenant_id, email: row.email, name: row.name, role: row.role, scope: parseScope(row.data_scope) };
 }
 
-export async function findActiveUserById(id: string): Promise<AppUser | null> {
+/**
+ * Usuario activo de una sesión. `loginAt` es el momento de la entrada (ms): una sesión anterior
+ * al último cambio de contraseña, de rol o de estado ya no vale.
+ */
+export async function findActiveUserById(id: string, loginAt: number): Promise<AppUser | null> {
   const rows = await query<UserRow>(
     `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
-       FROM users WHERE id = $1 AND active`,
-    [id],
+       FROM users
+      WHERE id = $1 AND active
+        AND (sessions_valid_from IS NULL OR sessions_valid_from <= to_timestamp($2::double precision / 1000))`,
+    [id, loginAt],
   );
   return rows[0] ? toAppUser(rows[0]) : null;
 }
@@ -64,7 +70,7 @@ export async function verifyCredentials(
   email: string,
   password: string,
   ip: string | null,
-): Promise<AppUser | null> {
+): Promise<(AppUser & { loginAt: number }) | null> {
   const rows = await query<UserRow>(
     `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
        FROM users WHERE lower(email) = lower($1)`,
@@ -99,7 +105,13 @@ export async function verifyCredentials(
     return null;
   }
 
-  await query("UPDATE users SET last_login_at = now() WHERE id = $1", [row.id]);
+  // La hora de entrada sale del reloj de la base de datos, el mismo que marca cuándo dejan de
+  // valer las sesiones: así no depende de que el servidor web y la base vayan en hora.
+  const stamped = await query<{ login_at: string }>(
+    "UPDATE users SET last_login_at = clock_timestamp() WHERE id = $1 RETURNING (extract(epoch FROM last_login_at) * 1000)::text AS login_at",
+    [row.id],
+  );
+  const loginAt = Math.ceil(Number(stamped[0]?.login_at ?? Date.now()));
   await audit({
     tenantId: row.tenant_id,
     userId: row.id,
@@ -108,7 +120,7 @@ export async function verifyCredentials(
     entityId: row.id,
     ip,
   });
-  return user;
+  return { ...user, loginAt };
 }
 
 export class SetupClosedError extends Error {}
@@ -201,7 +213,11 @@ export async function updateUser(
   change: { role: Role; active: boolean; scope: DataScope },
 ): Promise<boolean> {
   const rows = await query<{ id: string }>(
-    `UPDATE users SET role = $3, active = $4, data_scope = $5::jsonb, updated_at = now()
+    // Si cambia el rol, el estado o el ámbito, las sesiones abiertas de esa persona se cierran.
+    `UPDATE users SET
+        sessions_valid_from = CASE
+          WHEN role <> $3 OR active <> $4 OR data_scope <> $5::jsonb THEN now() ELSE sessions_valid_from END,
+        role = $3, active = $4, data_scope = $5::jsonb, updated_at = now()
       WHERE tenant_id = $1 AND id = $2 RETURNING id`,
     [tenantId, userId, change.role, change.active, JSON.stringify(scopeJson(change.scope))],
   );
@@ -210,7 +226,7 @@ export async function updateUser(
 
 export async function setPassword(tenantId: string, userId: string, password: string): Promise<boolean> {
   const rows = await query<{ id: string }>(
-    "UPDATE users SET password_hash = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING id",
+    "UPDATE users SET password_hash = $3, sessions_valid_from = now(), updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING id",
     [tenantId, userId, await hashPassword(password)],
   );
   return rows.length > 0;

@@ -15,7 +15,7 @@ export const getCurrentUser = cache(async (): Promise<AppUser> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) redirect("/login");
-  const user = await findActiveUserById(id);
+  const user = await findActiveUserById(id, session.user.loginAt);
   if (!user) redirect("/login");
   return user;
 });
@@ -31,5 +31,5 @@ export async function requireRole(minimum: Role): Promise<AppUser> {
 export async function getApiUser(): Promise<AppUser | null> {
   const session = await auth();
   const id = session?.user?.id;
-  return id ? findActiveUserById(id) : null;
+  return id ? findActiveUserById(id, session.user.loginAt) : null;
 }

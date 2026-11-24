@@ -30,6 +30,7 @@ import {
   formatValue,
 } from "@/lib/format";
 import { parsePeriod, PRESETS, todayInMadrid, type PeriodRange } from "@/lib/periods";
+import { noteReportView } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -415,6 +416,7 @@ function Method({ meta }: { meta: CashflowMeta }) {
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   const raw = await searchParams;
+  await noteReportView(user, "flujo-de-caja-libre", raw);
   const search: Search = {
     periodo: first(raw.periodo),
     desde: first(raw.desde),

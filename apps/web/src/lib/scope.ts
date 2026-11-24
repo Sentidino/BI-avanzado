@@ -10,14 +10,16 @@ import { findActiveUserById, type DataScope } from "@/lib/users";
  * Ámbito de datos del usuario de la petición. Se aplica en las funciones que hablan con el motor
  * (no en las páginas), así ninguna pantalla, tabla ni herramienta del asistente puede saltárselo.
  *
- * Sin sesión (tareas internas, como la sincronización programada) no hay ámbito que aplicar: esas
- * tareas no devuelven cifras a nadie. Todo lo que ve un usuario pasa por una sesión.
+ * Sin una sesión válida falla: las tareas internas (la sincronización programada) no piden cifras,
+ * así que nada legítimo llega aquí sin usuario.
  */
 export const currentScope = cache(async (): Promise<DataScope> => {
   const session = await auth();
   const id = session?.user?.id;
-  const user = id ? await findActiveUserById(id) : null;
-  return user?.scope ?? { comercial: null };
+  const user = id ? await findActiveUserById(id, session.user.loginAt) : null;
+  // Sin usuario válido no hay datos: nunca se cae en «lo ve todo».
+  if (!user) throw new EngineError("restricted", "Tu sesión ha caducado. Vuelve a entrar.");
+  return user.scope;
 });
 
 export const RESTRICTED_MESSAGE =

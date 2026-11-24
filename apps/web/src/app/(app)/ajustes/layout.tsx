@@ -27,6 +27,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
         </Suspense>
         <NavLink href="/ajustes/marca">Marca</NavLink>
         <NavLink href="/ajustes/asistente">Asistente</NavLink>
+        <NavLink href="/ajustes/auditoria">Auditoría</NavLink>
         <NavLink href="/estado">Estado del servicio</NavLink>
       </nav>
       {children}

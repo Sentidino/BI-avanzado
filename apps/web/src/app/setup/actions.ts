@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { passwordProblem } from "@/lib/password";
+import { consume, LIMITS } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/request";
 import { createFirstAdmin, SetupClosedError } from "@/lib/users";
 
@@ -37,6 +38,10 @@ export async function setup(_previous: SetupState, formData: FormData): Promise<
 
   const expected = process.env.SETUP_TOKEN;
   if (!expected) return fail("La instalación inicial no está habilitada.");
+
+  if (!(await consume(LIMITS.setupIp, await clientIp())).ok) {
+    return fail("Demasiados intentos. Espera una hora y vuelve a probar.");
+  }
 
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail("Revisa los datos: falta algún campo o el email no es válido.");

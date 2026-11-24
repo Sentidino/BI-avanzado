@@ -23,6 +23,7 @@ import {
 } from "@/lib/format";
 import { presetRange, todayInMadrid } from "@/lib/periods";
 import { hasRole } from "@/lib/roles";
+import { noteReportView } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -433,6 +434,7 @@ function TreasuryPanel({ treasury }: { treasury: TreasuryForecast }) {
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   const raw = await searchParams;
+  await noteReportView(user, "previsiones", raw);
   const wanted = Array.isArray(raw.serie) ? raw.serie[0] : raw.serie;
   const admin = hasRole(user.role, "cliente_admin");
   const today = todayInMadrid();

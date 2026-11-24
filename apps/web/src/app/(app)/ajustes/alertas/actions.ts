@@ -45,7 +45,10 @@ export async function addAlert(_previous: AlertActionState, form: FormData): Pro
 
 export async function toggleAlert(form: FormData): Promise<void> {
   const user = await requireRole("cliente_admin");
-  await setAlertActive(user.tenantId, String(form.get("id") ?? ""), form.get("activa") === "si");
+  const id = String(form.get("id") ?? "");
+  const active = form.get("activa") === "si";
+  await setAlertActive(user.tenantId, id, active);
+  await audit({ tenantId: user.tenantId, userId: user.id, action: "aviso.cambiado", entity: "alert", entityId: id, detail: { activo: active } });
   refresh();
 }
 

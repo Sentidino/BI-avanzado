@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { auditView } from "@/lib/audit";
+import { clientIp } from "@/lib/request";
 import { hasRole } from "@/lib/roles";
 import { REPORT_SCHEMA_VERSION } from "@/lib/reports/schema";
 import { getReport } from "@/lib/reports/store";
@@ -14,6 +16,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/info
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return NextResponse.json({ error: "Informe no válido." }, { status: 400 });
   const report = await getReport(user.tenantId, slug);
   if (!report) return NextResponse.json({ error: "Ese informe no existe." }, { status: 404 });
+  await auditView({ tenantId: user.tenantId, userId: user.id, action: "informe.exportado", entity: "report", entityId: slug, ip: await clientIp() });
   // Solo la configuración: ni datos del cliente ni identificadores internos.
   const body = JSON.stringify({ formato: "sentidino-bi/informe", esquema: REPORT_SCHEMA_VERSION, informe: report }, null, 2);
   return new NextResponse(body, {

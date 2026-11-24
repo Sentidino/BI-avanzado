@@ -7,6 +7,8 @@ import { EngineError } from "@/lib/engine";
 import { EMPTY_USAGE } from "@/lib/assistant/pricing";
 import { conversationTokenLimit, dailyLimit, logQuestion, questionsToday } from "@/lib/assistant/usage";
 import { todayInMadrid } from "@/lib/periods";
+import { auditView } from "@/lib/audit";
+import { clientIp } from "@/lib/request";
 import { getApiUser } from "@/lib/session";
 
 // Una pregunta puede encadenar varias consultas al motor.
@@ -68,14 +70,25 @@ export async function POST(request: Request): Promise<Response> {
     throw error;
   }
 
+  const ip = await clientIp();
   const started = Date.now();
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: AssistantEvent | { tipo: "fin" }) =>
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
-      const log = (outcome: Outcome, summary?: { usage: typeof EMPTY_USAGE; costUsd: number | null; toolCalls: number }) =>
-        logQuestion({
+      const log = async (outcome: Outcome, summary?: { usage: typeof EMPTY_USAGE; costUsd: number | null; toolCalls: number }) => {
+        // La pregunta completa queda en assistant_log; en la auditoría, quién preguntó y un extracto.
+        await auditView({
+          tenantId: user.tenantId,
+          userId: user.id,
+          action: "asistente.pregunta",
+          entity: "assistant",
+          entityId: "pregunta",
+          detail: { pregunta: pregunta.slice(0, 200), resultado: outcome },
+          ip,
+        });
+        await logQuestion({
           tenantId: user.tenantId,
           userId: user.id,
           question: pregunta,
@@ -86,6 +99,7 @@ export async function POST(request: Request): Promise<Response> {
           outcome,
           durationMs: Date.now() - started,
         });
+      };
       try {
         const run = runAssistant({
           // El tenant sale de la sesión: el asistente ve lo mismo que el usuario en el dashboard.

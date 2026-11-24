@@ -21,6 +21,7 @@ import {
 import { attempt } from "@/lib/engine";
 import { formatEuros, formatInteger } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
+import { noteReportView } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -132,6 +133,7 @@ function Priorities({ summary, state, view }: { summary: PendingSummary; state: 
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   const raw = await searchParams;
+  await noteReportView(user, "facturas-pendientes", raw);
   const tramo = first(raw.tramo);
   const state: State = {
     view: first(raw.tipo) === "pagar" ? "pagar" : "cobrar",
