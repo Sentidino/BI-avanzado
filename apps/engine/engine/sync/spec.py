@@ -169,7 +169,9 @@ MODELS: tuple[ModelSpec, ...] = (
             "name:text state:text date_order:datetime commitment_date:datetime "
             "validity_date:date partner_id:m2o user_id:m2o_named team_id:m2o_named "
             "currency_id:m2o currency_rate:number amount_untaxed:money amount_tax:money "
-            "amount_total:money invoice_status:text client_order_ref:text"
+            "amount_total:money invoice_status:text client_order_ref:text "
+            # Con el módulo sale_crm: la oportunidad de la que sale el pedido.
+            "opportunity_id:m2o"
         ),
     ),
     ModelSpec(
@@ -218,6 +220,14 @@ MODELS: tuple[ModelSpec, ...] = (
         domain=(("location_id.usage", "=", "internal"),),
         page_size=2000,
     ),
+    # Campos comprobados en el código de Odoo 17, 19 y 20. won_status no existe en Odoo 17:
+    # ahí el resultado se deduce de active y probability.
+    ModelSpec(
+        "crm.stage",
+        "crm",
+        "Etapas del CRM",
+        _f("name:text sequence:int is_won:bool fold:bool"),
+    ),
     ModelSpec(
         "crm.lead",
         "crm",
@@ -226,8 +236,25 @@ MODELS: tuple[ModelSpec, ...] = (
             "name:text type:text stage_id:m2o_named probability:number expected_revenue:money "
             "prorated_revenue:money partner_id:m2o user_id:m2o_named team_id:m2o_named "
             "active:bool priority:text date_open:datetime date_closed:datetime "
-            "date_deadline:date won_status:text lost_reason_id:m2o_named"
+            "date_deadline:date won_status:text lost_reason_id:m2o_named "
+            "date_conversion:datetime date_last_stage_update:datetime "
+            "source_id:m2o_named medium_id:m2o_named campaign_id:m2o_named referred:text "
+            "partner_name:text contact_name:text email_from:text phone:text "
+            "automated_probability:number recurring_revenue:money"
         ),
+    ),
+    # Actividades de las oportunidades: pendientes y, desde Odoo 19, también las realizadas
+    # (se archivan). Odoo 17 borra las realizadas salvo en los tipos que las conservan.
+    # La nota de la actividad no se copia: es texto libre.
+    ModelSpec(
+        "mail.activity",
+        "mail",
+        "Actividades del CRM",
+        _f(
+            "res_model:text res_id:int activity_type_id:m2o_named summary:text "
+            "date_deadline:date date_done:date user_id:m2o_named active:bool"
+        ),
+        domain=(("res_model", "=", "crm.lead"),),
     ),
 )
 

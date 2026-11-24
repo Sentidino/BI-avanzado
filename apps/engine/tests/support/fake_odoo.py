@@ -54,6 +54,8 @@ def default_models() -> dict[str, list[dict[str, Any]]]:
         "sale.order": [],
         "sale.order.line": [],
         "crm.lead": [],
+        "crm.stage": [],
+        "mail.activity": [],
     }
 
 

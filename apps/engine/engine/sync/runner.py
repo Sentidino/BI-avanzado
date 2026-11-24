@@ -17,6 +17,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from engine.crm.snapshots import take_snapshot
 from engine.db import get_engine
 from engine.forecast import store as forecast_store
 from engine.metrics.catalog import get_catalog
@@ -285,7 +286,19 @@ class SyncRunner:
         except Exception:
             logger.exception("Sincronización %s: no se han podido rehacer las previsiones", run.id)
             run.warnings = [*run.warnings, "No se han podido recalcular las previsiones."]
+        self._snapshot(run)
         self._finish(run)
+
+    def _snapshot(self, run: SyncRun) -> None:
+        """Foto semanal de la cartera. Si falla, la sincronización termina igual, con aviso."""
+        try:
+            with self.db.begin_nested():
+                take_snapshot(self.db, self.tenant_id, datetime.now(UTC))
+        except Exception:
+            logger.exception(
+                "Sincronización %s: no se ha podido guardar la foto de la cartera", run.id
+            )
+            run.warnings = [*run.warnings, "No se ha podido guardar la foto semanal de la cartera."]
 
     def _plan_reconciliation(self) -> dict[str, Any] | None:
         """Lista de (empresa, mes) a comprobar, o None si no hay contabilidad."""
