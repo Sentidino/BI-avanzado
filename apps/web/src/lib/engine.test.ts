@@ -101,6 +101,17 @@ describe("getEngineStatus", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("deja pasar la cancelación de un prerenderizado sin convertirla en un fallo del motor", async () => {
+    const hanging = Object.assign(new Error("During prerendering, fetch() rejects when the prerender is complete."), {
+      digest: "HANGING_PROMISE_REJECTION",
+    });
+    const fetchMock = setup(hanging);
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(getEngineStatus()).rejects.toBe(hanging);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
   it("no llama al motor si falta el secreto", async () => {
     const fetchMock = setup(Response.json(status));
     vi.stubEnv("ENGINE_SHARED_SECRET", "");

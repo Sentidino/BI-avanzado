@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -77,6 +78,7 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
     try {
       response = await send();
     } catch (error) {
+      unstable_rethrow(error);
       // Una lectura que pierde la conexión antes de tener respuesta se repite una vez. Un tiempo
       // agotado no: el motor podría seguir trabajando y repetir solo duplicaría la carga.
       if (method !== "GET" || isTimeout(error)) throw error;
@@ -84,6 +86,9 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
       response = await send();
     }
   } catch (error) {
+    // Next cancela las peticiones de un prerenderizado que ya ha terminado. Ese rechazo es suyo y
+    // React lo descarta; convertirlo en «El motor no responde» lo pintaba como un fallo real.
+    unstable_rethrow(error);
     // Sin cuerpo ni cabeceras: solo la ruta, la causa y cuánto tardó, para poder diagnosticarlo.
     console.error(`Motor: ${method} ${path} sin respuesta tras ${Date.now() - started} ms (${failureCause(error)}).`);
     throw new EngineError("unreachable", "El motor no responde.");
@@ -151,5 +156,5 @@ export function failureCause(error: unknown): string {
   if (isTimeout(error)) return (error as DOMException).name;
   const cause = error instanceof Error ? (error.cause as { code?: unknown } | undefined) : undefined;
   if (cause && typeof cause.code === "string") return cause.code;
-  return error instanceof Error ? error.name : "desconocida";
+  return error instanceof Error ? `${error.name}: ${error.message.slice(0, 120)}` : "desconocida";
 }
