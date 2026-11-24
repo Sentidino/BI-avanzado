@@ -53,6 +53,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 "engine/reports/cashflow.py" = ["E501"]
 # detail.py compone el SQL solo con fragmentos fijos del propio archivo; los valores van como parámetros.
 "engine/reports/detail.py" = ["E501", "S608"]
+# Los nombres de tabla y columna salen de information_schema y van entrecomillados.
+"engine/tenant_data.py" = ["S608"]
 "engine/forecast/*.py" = ["E501"]
 # En los tests, las tablas de valores esperados se leen mejor en una sola línea.
 "tests/**" = ["S101", "S104", "S105", "S106", "E501", "C408"]
