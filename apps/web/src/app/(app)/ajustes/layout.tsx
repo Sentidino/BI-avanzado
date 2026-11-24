@@ -8,7 +8,12 @@ import { getCurrentUser } from "@/lib/session";
 async function SentidinoLinks() {
   const user = await getCurrentUser();
   if (!hasRole(user.role, "sentidino_admin")) return null;
-  return <NavLink href="/ajustes/metricas">Métricas</NavLink>;
+  return (
+    <>
+      <NavLink href="/ajustes/metricas">Métricas</NavLink>
+      <NavLink href="/ajustes/sentidino">Panel de Sentidiño</NavLink>
+    </>
+  );
 }
 
 /** Submenú de ajustes. Cada página comprueba por su cuenta que el usuario es administrador. */
@@ -28,6 +33,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
         <NavLink href="/ajustes/marca">Marca</NavLink>
         <NavLink href="/ajustes/asistente">Asistente</NavLink>
         <NavLink href="/ajustes/auditoria">Auditoría</NavLink>
+        <NavLink href="/ajustes/privacidad">Privacidad</NavLink>
         <NavLink href="/estado">Estado del servicio</NavLink>
       </nav>
       {children}

@@ -142,3 +142,53 @@ test("informe nuevo: la IA lo propone, se corrige, se guarda y se abre", async (
     await expect(log).toContainText(action);
   }
 });
+
+test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/ajustes/sentidino");
+  await expect(page.getByRole("heading", { name: "Panel de Sentidiño" })).toBeVisible();
+  // La sincronización del paso anterior aparece, correcta, con su duración.
+  await expect(page.getByRole("table", { name: "Últimas sincronizaciones" })).toContainText("Correcta");
+  await expect(page.getByText(/peticiones/).first()).toBeVisible();
+
+  await page.goto("/ajustes/privacidad");
+  await page.getByLabel("Correo de privacidad de la empresa").fill("privacidad@cliente-e2e.es");
+  await page.getByLabel("Correo de Sentidiño, encargado del tratamiento").fill("privacidad@sentidino.example");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Contactos guardados.")).toBeVisible();
+
+  // La página de privacidad se lee sin entrar, con los contactos y la lista de datos de Odoo.
+  const anonymous = await browser.newPage();
+  await anonymous.goto("/privacidad");
+  await expect(anonymous.getByRole("heading", { level: 1, name: "Privacidad" })).toBeVisible();
+  await expect(anonymous.getByText("Cliente E2E, S.L.").first()).toBeVisible();
+  await expect(anonymous.getByRole("link", { name: "privacidad@cliente-e2e.es" })).toBeVisible();
+  await expect(anonymous.getByText("account.move.line")).toBeVisible();
+  await anonymous.close();
+});
+
+test("datos del cliente: se exportan sin secretos y se borran por completo", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ajustes/privacidad");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Descargar los datos" }).click()]);
+  const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
+  const data = JSON.parse(text) as { cliente: string; tablas: Record<string, unknown[]> };
+  expect(data.cliente).toBe("Cliente E2E, S.L.");
+  expect(data.tablas.users).toHaveLength(1);
+  for (const secret of [ADMIN.password, ODOO.apiKey, "$2b$", "$2a$"]) expect(text).not.toContain(secret);
+
+  // Borrar exige escribir el nombre exacto.
+  const confirm = page.getByLabel(/Para confirmar/);
+  const button = page.getByRole("button", { name: "Borrar todos los datos" });
+  await confirm.fill("Cliente E2E");
+  await expect(button).toBeDisabled();
+  await confirm.fill("Cliente E2E, S.L.");
+  await button.click();
+  await page.waitForURL("**/login**", { timeout: 90_000 });
+
+  // Ya no queda nadie que pueda entrar.
+  await page.fill("#email", ADMIN.email);
+  await page.fill("#password", ADMIN.password);
+  await page.click("button[type=submit]");
+  await expect(page.getByText("Email o contraseña incorrectos.")).toBeVisible();
+});

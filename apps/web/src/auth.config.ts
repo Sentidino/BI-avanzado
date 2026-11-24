@@ -4,7 +4,8 @@ import { isRole } from "@/lib/roles";
 
 /** Rutas accesibles sin sesión. Todo lo demás exige haber entrado. */
 // /api/cron no usa sesión: se protege con CRON_SECRET en la propia ruta.
-const PUBLIC_PATHS = ["/login", "/setup", "/api/cron"];
+// /privacidad la tiene que poder leer cualquiera antes de entrar.
+const PUBLIC_PATHS = ["/login", "/setup", "/privacidad", "/api/cron"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
