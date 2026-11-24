@@ -11,6 +11,8 @@ Business intelligence sobre Odoo, de Sentidiño Soluciones: dashboards financier
 | `docs/asistente.md` | Asistente de IA: herramientas, verificación de cifras, coste y evaluación |
 | `docs/previsiones.md` | Previsiones: modelos, error histórico, tesorería a 13 semanas y reglas de honestidad |
 | `docs/informes.md` | Informes como configuración: formato, validación, historial, exportar e importar |
+| `docs/volumen.md` | Prueba de volumen con 5 millones de apuntes: tiempos de pantallas y sincronización |
+| `docs/pruebas.md` | Pruebas de extremo a extremo: qué recorren y cómo se ejecutan |
 | `docs/seguridad.md` | Informe de seguridad: qué se revisó, hallazgos, límites de peticiones y auditoría |
 | `docs/dashboard.md` | Páginas del dashboard, filtros, exportación y marca |
 | `docs/flujo-de-caja-libre.md` | Informe de flujo de caja libre: cálculo, proyección y recomendaciones |

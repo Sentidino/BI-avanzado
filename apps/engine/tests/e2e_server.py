@@ -38,7 +38,9 @@ def main() -> None:
     reset_database()
     fake = FakeOdoo(models=accounting_models())
     app.dependency_overrides[get_client_factory] = lambda: fake.factory
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8012")), log_level="warning")
+    uvicorn.run(
+        app, host="127.0.0.1", port=int(os.environ.get("PORT", "8012")), log_level="warning"
+    )
 
 
 if __name__ == "__main__":
