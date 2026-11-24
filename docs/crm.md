@@ -13,7 +13,8 @@ Se construye por partes:
 | 1a | Módulos visibles por rol y por usuario | Hecho |
 | 1b | Datos de CRM de Odoo, objetivos de contratación e instantáneas semanales | Hecho |
 | 1c | Tableros: dirección y forecast, captación, conversión, contratación | Hecho |
-| 2 | Acción de hoy y preparación de llamadas con Claude | Pendiente |
+| 2a | «Acción de hoy»: motor de reglas y avisos con estado | Hecho |
+| 2b | Preparar la llamada con Claude | Pendiente |
 | 3 en adelante | Informes redactados por Claude, seguimiento, fiabilidad del forecast, LinkedIn | Pendiente |
 
 ## Decisiones de negocio
@@ -26,6 +27,8 @@ Se construye por partes:
 | Preventa | No hay partes de horas: el coste de preventa no se calcula |
 | Origen de los pedidos | Desde la oportunidad o desde Ventas directamente. Los pedidos sin oportunidad cuentan como contratado y se muestran aparte |
 | Tablero de dirección | Solo para administradores |
+| Cuándo interviene Claude en los avisos | Solo al pedirlo («Preparar la llamada»). Las tarjetas de «Acción de hoy» salen de reglas fijas, sin coste |
+| Umbrales de los avisos | Estándar: parada más de 30 días, propuesta sin respuesta más de 10 días, cierre próximo en 14 días, probabilidad alta desde el 70 % en las dos primeras etapas |
 
 ## Qué se copia de Odoo
 
@@ -93,4 +96,34 @@ En el menú **CRM**, que solo aparece a quien tiene el módulo. Tres páginas:
 - **Estancadas:** abiertas sin cambiar de etapa en más de 30 días, de mayor a menor importe, con sus actividades vencidas y la última realizada.
 - **Margen:** «No evaluable» si alguna línea no tiene coste en Odoo.
 - **Nombre del comercial:** el del registro más reciente, para que un cambio de nombre en Odoo no muestre dos nombres.
+
+## Acción de hoy
+
+En **CRM > Acción de hoy**. Un comercial vinculado a su usuario ve sus avisos; los administradores ven los de todos, con el nombre de cada comercial. El resto de usuarios ve una explicación de cómo vincularse.
+
+Las reglas se evalúan cada vez que se abre la página, con los datos ya copiados de Odoo:
+
+| Regla | Cuándo avisa | Prioridad |
+| :--- | :--- | :--- |
+| Compromiso vencido | Una tarea de la oportunidad venció y sigue pendiente | Alta |
+| Cierre próximo sin camino claro | Cierre en 14 días o menos, sin próximo paso o con tareas vencidas | Alta |
+| Oportunidad parada | Más de 30 días sin cambiar de etapa | Media |
+| Propuesta sin respuesta | Presupuesto enviado hace más de 10 días, sin respuesta ni cita futura | Media |
+| Probabilidad alta sin evidencia | 70 % o más en una de las dos primeras etapas | Media |
+| Fecha de cierre pasada | La fecha prevista ya ha pasado | Media |
+| Previsión del mes por debajo del objetivo | Cobertura del mes inferior al 100 %, por comercial y para la empresa | Media |
+| Sin próximo paso | Ninguna tarea pendiente | Baja |
+| Importe sin fecha | Importe sin fecha prevista de cierre | Baja |
+
+**Una tarjeta por oportunidad.** Las señales de una misma oportunidad se agrupan y se ordenan por prioridad, después por lo más antiguo que vence y después por importe. Refrescar no cambia el orden.
+
+**Estados.** Cada señal se guarda en `crm_alerts` con una clave de regla, entidad y episodio:
+
+- **Hecho** y **Descartar** (con motivo) la cierran. Solo vuelve con un episodio nuevo, como otra tarea vencida o otro cambio de etapa.
+- **Posponer** la oculta hasta mañana, el próximo lunes o una semana después.
+- Si los datos de Odoo dejan de cumplir la regla, se marca como **resuelta** sola.
+
+Atender un aviso no escribe nada en Odoo: el resultado se registra allí.
+
+**Qué no se evalúa todavía.** Actividad inferior al plan semanal, porque aún no hay plan de captación. Margen y preventa, porque no hay mínimo de margen ni partes de horas. La pantalla lo dice.
 
