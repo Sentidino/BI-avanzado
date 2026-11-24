@@ -1,13 +1,15 @@
 """Informes del módulo de CRM. La interfaz decide qué comercial ve cada usuario."""
 
+import uuid
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from engine.crm.activity import contracting, conversion, funnel
+from engine.crm.alerts import change_state, list_cards
 from engine.crm.forecast import forecast
 from engine.routers.odoo import Db, TenantId
 
@@ -56,3 +58,39 @@ def crm_conversion(payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any
 @router.post("/contracting")
 def crm_contracting(payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     return contracting(db, tenant, payload.desde, payload.hasta, payload.comercial)
+
+
+@router.post("/alerts")
+def crm_alerts(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """«Acción de hoy»: evalúa las reglas y devuelve las tarjetas abiertas."""
+    return list_cards(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+class AlertStateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = Field(min_length=1, max_length=50)
+    estado: str = Field(pattern="^(realizado|pospuesto|descartado|pendiente)$")
+    usuario: uuid.UUID
+    hasta: date | None = None
+    motivo: str | None = Field(default=None, max_length=500)
+    # Usuario con cartera asignada: solo puede tocar sus avisos.
+    comercial: int | None = Field(default=None, gt=0)
+
+
+@router.post("/alerts/state")
+def crm_alert_state(payload: AlertStateIn, tenant: TenantId, db: Db) -> dict[str, int]:
+    try:
+        changed = change_state(
+            db,
+            tenant,
+            payload.ids,
+            payload.estado,
+            payload.usuario,
+            datetime.now(MADRID).date(),
+            hasta=payload.hasta,
+            motivo=payload.motivo,
+            comercial=payload.comercial,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"cambiados": changed}

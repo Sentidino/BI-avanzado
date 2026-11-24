@@ -176,6 +176,51 @@ class PipelineSnapshot(Base):
     estado: Mapped[str] = mapped_column(String(10))
 
 
+ALERT_STATES = ("pendiente", "pospuesto", "realizado", "descartado", "resuelto")
+ALERT_PRIORITIES = ("alta", "media", "baja")
+
+
+class CrmAlert(Base):
+    """Una señal del motor de avisos del CRM («Acción de hoy»).
+
+    La clave identifica regla, entidad y episodio: volver a evaluar actualiza la misma fila, y un
+    aviso realizado o descartado solo vuelve con un episodio nuevo (otra tarea vencida, otro cambio
+    de etapa…). Las señales de una misma oportunidad se agrupan en una tarjeta al leerlas.
+    """
+
+    __tablename__ = "crm_alerts"
+    __table_args__ = (
+        Index("uq_crm_alerts_clave", "tenant_id", "clave", unique=True),
+        CheckConstraint(
+            "estado IN ('pendiente', 'pospuesto', 'realizado', 'descartado', 'resuelto')",
+            name="ck_crm_alerts_estado",
+        ),
+        CheckConstraint("prioridad IN ('alta', 'media', 'baja')", name="ck_crm_alerts_prioridad"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    clave: Mapped[str] = mapped_column(Text)
+    regla: Mapped[str] = mapped_column(String(30))
+    oportunidad_id: Mapped[int | None] = mapped_column(BigInteger)
+    comercial_id: Mapped[int | None] = mapped_column(BigInteger)
+    prioridad: Mapped[str] = mapped_column(String(5))
+    evidencia: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    estado: Mapped[str] = mapped_column(String(10), server_default="pendiente")
+    pospuesto_hasta: Mapped[date | None] = mapped_column(Date)
+    motivo: Mapped[str | None] = mapped_column(Text)
+    cambiado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    cerrado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
