@@ -23,6 +23,8 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 async function Contacts() {
+  // Se leen en cada visita: un cambio de contacto tiene que verse sin volver a desplegar.
+  await connection();
   const contacts = await privacyContacts();
   const client = contacts?.cliente ?? "La empresa que te ha dado acceso";
   return (
@@ -63,6 +65,7 @@ function Models({ models }: { models: CopiedModel[] }) {
 }
 
 async function Copied() {
+  await connection();
   let models: CopiedModel[] | null = null;
   try {
     models = await copiedModels();
