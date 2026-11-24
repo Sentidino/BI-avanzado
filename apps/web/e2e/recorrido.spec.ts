@@ -224,6 +224,22 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   }
 });
 
+test("acción de hoy: avisos del motor de reglas, que se atienden sin tocar Odoo", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/crm/hoy");
+  await expect(page.getByRole("heading", { name: "Acción de hoy", level: 1 })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText(/no cambia nada en\s+Odoo/)).toBeVisible();
+  const cards = page.locator("main ol > li").filter({ visible: true });
+  const before = await cards.count();
+  if (before > 0) {
+    await cards.first().getByRole("button", { name: /^Marcar como hecho/ }).click();
+    await expect(cards).toHaveCount(before - 1);
+  } else {
+    await expect(page.getByText("No hay avisos abiertos.")).toBeVisible();
+  }
+});
+
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ajustes/sentidino");
