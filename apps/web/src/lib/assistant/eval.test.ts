@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/scope", () => ({
   currentScope: async () => ({ comercial: null }),
+  currentModules: async () => ["finanzas", "crm"],
+  requireModuleData: async () => undefined,
   scopedFilters: (_scope: unknown, _metrics: unknown, filters: unknown) => filters,
   restricted: () => new Error("restringido"),
   RESTRICTED_MESSAGE: "restringido",

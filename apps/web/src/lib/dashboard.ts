@@ -6,7 +6,7 @@ import { EngineError, engineFetch } from "@/lib/engine";
 import { engineFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import type { Unit } from "@/lib/format";
 import { catalogInfo, queryMetrics, type QueryResult } from "@/lib/metrics";
-import { currentScope, restricted } from "@/lib/scope";
+import { currentScope, requireModuleData, restricted } from "@/lib/scope";
 import { todayInMadrid } from "@/lib/periods";
 
 export type Kpi = {
@@ -225,6 +225,7 @@ export type EntriesRequest = {
 };
 
 export async function getEntries(tenantId: string, request: EntriesRequest): Promise<Entries> {
+  await requireModuleData("finanzas");
   // Los apuntes contables no se pueden limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
   const parsed = entriesSchema.safeParse(
@@ -280,6 +281,7 @@ export type InvoicesRequest = {
 
 /** Filtros de facturas con el comercial del usuario, si solo ve su cartera. */
 async function invoiceScope(filtros: Record<string, number[]>): Promise<Record<string, number[]>> {
+  await requireModuleData("finanzas");
   const scope = await currentScope();
   return scope.comercial ? { ...filtros, comercial: [scope.comercial] } : filtros;
 }

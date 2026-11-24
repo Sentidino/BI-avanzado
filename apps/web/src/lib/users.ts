@@ -3,6 +3,7 @@ import "server-only";
 import { audit } from "@/lib/audit";
 import { query, transaction } from "@/lib/db";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/password";
+import { effectiveModules, parseModules, type ConfigurableRole, type Module } from "@/lib/modules";
 import { isRole, type Role } from "@/lib/roles";
 
 export type AppUser = {
@@ -13,6 +14,10 @@ export type AppUser = {
   role: Role;
   /** Qué datos ve. Sin comercial asignado, todos. */
   scope: DataScope;
+  /** Módulos que ve: los suyos si los tiene, si no los de su rol. */
+  modules: Module[];
+  /** Módulos propios. null: hereda los de su rol. */
+  ownModules: Module[] | null;
 };
 
 /** Ámbito de datos de un usuario: con un comercial, solo ve la cartera de ese comercial de Odoo. */
@@ -32,14 +37,30 @@ type UserRow = {
   active: boolean;
   password_hash: string;
   data_scope: unknown;
+  own_modules: unknown;
+  role_modules: unknown;
 };
+
+/** Columnas de un usuario, con los módulos de su rol. Se usa con «FROM users u ${ROLE_JOIN}». */
+const USER_COLUMNS =
+  "u.id, u.tenant_id, u.email, u.name, u.role, u.active, u.password_hash, u.data_scope, u.modules AS own_modules, rm.modules AS role_modules";
+const ROLE_JOIN = "LEFT JOIN role_modules rm ON rm.tenant_id = u.tenant_id AND rm.role = u.role";
 
 const MAX_FAILED_LOGINS = 10;
 const LOCK_WINDOW_MINUTES = 15;
 
 function toAppUser(row: UserRow): AppUser | null {
   if (!isRole(row.role)) return null;
-  return { id: row.id, tenantId: row.tenant_id, email: row.email, name: row.name, role: row.role, scope: parseScope(row.data_scope) };
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    scope: parseScope(row.data_scope),
+    modules: effectiveModules(row.role, row.own_modules, row.role_modules),
+    ownModules: parseModules(row.own_modules),
+  };
 }
 
 /**
@@ -48,10 +69,10 @@ function toAppUser(row: UserRow): AppUser | null {
  */
 export async function findActiveUserById(id: string, loginAt: number): Promise<AppUser | null> {
   const rows = await query<UserRow>(
-    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
-       FROM users
-      WHERE id = $1 AND active
-        AND (sessions_valid_from IS NULL OR sessions_valid_from <= to_timestamp($2::double precision / 1000))`,
+    `SELECT ${USER_COLUMNS}
+       FROM users u ${ROLE_JOIN}
+      WHERE u.id = $1 AND u.active
+        AND (u.sessions_valid_from IS NULL OR u.sessions_valid_from <= to_timestamp($2::double precision / 1000))`,
     [id, loginAt],
   );
   return rows[0] ? toAppUser(rows[0]) : null;
@@ -72,8 +93,8 @@ export async function verifyCredentials(
   ip: string | null,
 ): Promise<(AppUser & { loginAt: number }) | null> {
   const rows = await query<UserRow>(
-    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope
-       FROM users WHERE lower(email) = lower($1)`,
+    `SELECT ${USER_COLUMNS}
+       FROM users u ${ROLE_JOIN} WHERE lower(u.email) = lower($1)`,
     [email],
   );
   const row = rows[0];
@@ -172,8 +193,8 @@ export type ManagedUser = AppUser & { active: boolean; lastLogin: string | null 
 
 export async function listUsers(tenantId: string): Promise<ManagedUser[]> {
   const rows = await query<UserRow & { last_login_at: Date | null }>(
-    `SELECT id, tenant_id, email, name, role, active, password_hash, data_scope, last_login_at
-       FROM users WHERE tenant_id = $1 ORDER BY active DESC, name`,
+    `SELECT ${USER_COLUMNS}, u.last_login_at
+       FROM users u ${ROLE_JOIN} WHERE u.tenant_id = $1 ORDER BY u.active DESC, u.name`,
     [tenantId],
   );
   return rows.flatMap((row) => {
@@ -191,15 +212,24 @@ export async function createUser(input: {
   password: string;
   role: Role;
   scope: DataScope;
+  modules?: Module[] | null;
 }): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   // El correo identifica al usuario al entrar: no puede repetirse en toda la instalación.
   const taken = await query("SELECT 1 FROM users WHERE lower(email) = lower($1)", [input.email]);
   if (taken.length) throw new EmailTakenError();
   const rows = await query<{ id: string }>(
-    `INSERT INTO users (tenant_id, email, name, password_hash, role, data_scope)
-     VALUES ($1, lower($2), $3, $4, $5, $6::jsonb) RETURNING id`,
-    [input.tenantId, input.email, input.name, passwordHash, input.role, JSON.stringify(scopeJson(input.scope))],
+    `INSERT INTO users (tenant_id, email, name, password_hash, role, data_scope, modules)
+     VALUES ($1, lower($2), $3, $4, $5, $6::jsonb, $7::jsonb) RETURNING id`,
+    [
+      input.tenantId,
+      input.email,
+      input.name,
+      passwordHash,
+      input.role,
+      JSON.stringify(scopeJson(input.scope)),
+      input.modules ? JSON.stringify(input.modules) : null,
+    ],
   );
   return rows[0]!.id;
 }
@@ -210,16 +240,23 @@ const scopeJson = (scope: DataScope) => (scope.comercial ? { comercial: scope.co
 export async function updateUser(
   tenantId: string,
   userId: string,
-  change: { role: Role; active: boolean; scope: DataScope },
+  change: { role: Role; active: boolean; scope: DataScope; modules: Module[] | null },
 ): Promise<boolean> {
   const rows = await query<{ id: string }>(
     // Si cambia el rol, el estado o el ámbito, las sesiones abiertas de esa persona se cierran.
     `UPDATE users SET
         sessions_valid_from = CASE
           WHEN role <> $3 OR active <> $4 OR data_scope <> $5::jsonb THEN now() ELSE sessions_valid_from END,
-        role = $3, active = $4, data_scope = $5::jsonb, updated_at = now()
+        role = $3, active = $4, data_scope = $5::jsonb, modules = $6::jsonb, updated_at = now()
       WHERE tenant_id = $1 AND id = $2 RETURNING id`,
-    [tenantId, userId, change.role, change.active, JSON.stringify(scopeJson(change.scope))],
+    [
+      tenantId,
+      userId,
+      change.role,
+      change.active,
+      JSON.stringify(scopeJson(change.scope)),
+      change.modules ? JSON.stringify(change.modules) : null,
+    ],
   );
   return rows.length > 0;
 }
@@ -230,4 +267,25 @@ export async function setPassword(tenantId: string, userId: string, password: st
     [tenantId, userId, await hashPassword(password)],
   );
   return rows.length > 0;
+}
+
+// --- Módulos por rol ---------------------------------------------------------------------------
+
+/** Módulos configurados para cada rol del cliente. Los no configurados no aparecen. */
+export async function roleModules(tenantId: string): Promise<Partial<Record<ConfigurableRole, Module[]>>> {
+  const rows = await query<{ role: string; modules: unknown }>("SELECT role, modules FROM role_modules WHERE tenant_id = $1", [tenantId]);
+  const result: Partial<Record<ConfigurableRole, Module[]>> = {};
+  for (const row of rows) {
+    const modules = parseModules(row.modules);
+    if (modules && (row.role === "lector" || row.role === "cliente_admin")) result[row.role] = modules;
+  }
+  return result;
+}
+
+export async function saveRoleModules(tenantId: string, role: ConfigurableRole, modules: Module[]): Promise<void> {
+  await query(
+    `INSERT INTO role_modules (tenant_id, role, modules) VALUES ($1, $2, $3::jsonb)
+     ON CONFLICT (tenant_id, role) DO UPDATE SET modules = EXCLUDED.modules, updated_at = now()`,
+    [tenantId, role, JSON.stringify(modules)],
+  );
 }
