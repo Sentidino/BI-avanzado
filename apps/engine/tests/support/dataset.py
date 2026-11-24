@@ -139,6 +139,8 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
             currency_rate=1.0,
             amount_untaxed=100.1,
             amount_total=121.12,
+            # Sale de la oportunidad 1 (módulo sale_crm).
+            opportunity_id=[1, "Proyecto ERP"],
         ),
     ]
     order_lines = [
@@ -175,8 +177,45 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
             partner_id=[10, "Cliente Uno"],
             company_id=[1, "Empresa Demo"],
             active=True,
+            user_id=[7, "Usuario BI"],
+            won_status="pending",
+            date_deadline="2026-06-30",
+            source_id=[3, "Feria del sector"],
+            email_from="compras@cliente-uno.example",
+            phone=False,
+            date_last_stage_update="2026-03-01 10:00:00",
         ),
         rec(id=2, name="Contacto web", type="lead", active=True, company_id=[1, "Empresa Demo"]),
+    ]
+    stages = [
+        rec(id=1, name="Nuevo", sequence=1, is_won=False, fold=False),
+        rec(id=2, name="Propuesta", sequence=3, is_won=False, fold=False),
+        rec(id=4, name="Ganado", sequence=70, is_won=True, fold=False),
+    ]
+    activities = [
+        # Pendiente y vencida.
+        rec(
+            id=1,
+            res_model="crm.lead",
+            res_id=1,
+            activity_type_id=[2, "Llamada"],
+            summary="Solicitar planos al cliente",
+            date_deadline="2026-03-08",
+            user_id=[7, "Usuario BI"],
+            active=True,
+        ),
+        # Realizada: Odoo 19 y 20 la archivan con su fecha.
+        rec(
+            id=2,
+            res_model="crm.lead",
+            res_id=1,
+            activity_type_id=[1, "Correo"],
+            summary="Enviar presentación",
+            date_deadline="2026-02-20",
+            date_done="2026-02-19",
+            user_id=[7, "Usuario BI"],
+            active=False,
+        ),
     ]
 
     return {
@@ -214,5 +253,7 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
         "sale.order": orders,
         "sale.order.line": order_lines,
         "crm.lead": leads,
+        "crm.stage": stages,
+        "mail.activity": activities,
         # Compras e inventario no están instalados: sus modelos no existen.
     }

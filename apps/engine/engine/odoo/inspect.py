@@ -15,7 +15,7 @@ MODELS_BY_MODULE: dict[str, tuple[str, ...]] = {
     "sale": ("sale.order", "sale.order.line"),
     "purchase": ("purchase.order", "purchase.order.line"),
     "stock": ("stock.quant",),
-    "crm": ("crm.lead",),
+    "crm": ("crm.lead", "crm.stage"),
 }
 # Los que se enseñan al usuario como «módulos relevantes».
 REPORTED_MODULES = ("account", "sale", "purchase", "stock", "crm", "analytic")

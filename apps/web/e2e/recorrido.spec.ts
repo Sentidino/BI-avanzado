@@ -183,6 +183,25 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await carla.close();
 });
 
+test("objetivos de contratación: se guardan por comercial y mes", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ajustes/objetivos?anio=2026");
+  const company = page.getByLabel("Toda la empresa, ene 2026");
+  const seller = page.getByLabel("Usuario BI, feb 2026");
+  await company.fill("30.000");
+  await seller.fill("12.00");
+  await page.getByRole("button", { name: "Guardar objetivos de 2026" }).click();
+  // Un importe ambiguo se rechaza y lo escrito no se pierde.
+  await expect(page.getByText("«12.00» no es un importe válido")).toBeVisible();
+  await expect(company).toHaveValue("30.000");
+  await seller.fill("12.500,50");
+  await page.getByRole("button", { name: "Guardar objetivos de 2026" }).click();
+  await expect(page.getByText("Objetivos de 2026 guardados.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Toda la empresa, ene 2026")).toHaveValue("30.000");
+  await expect(page.getByLabel("Usuario BI, feb 2026")).toHaveValue("12.500,50");
+});
+
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ajustes/sentidino");

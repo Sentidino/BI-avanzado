@@ -99,6 +99,38 @@ def test_carga_completa(api: TestClient, migrated_db: Engine) -> None:
     assert scalar(migrated_db, "SELECT count(*) FROM mart.fact_oportunidades") == 1
 
 
+def test_datos_de_crm_hasta_el_modelo(api: TestClient, migrated_db: Engine) -> None:
+    """Origen, canales, etapas, actividades, pedido de la oportunidad y foto semanal."""
+    sync(api)
+    with migrated_db.connect() as conn:
+        opp = conn.execute(
+            text(
+                "SELECT estado, origen, tiene_correo, tiene_telefono, etapa_orden, fecha_cambio_etapa "
+                "FROM mart.fact_oportunidades WHERE oportunidad_id = 1"
+            )
+        ).one()
+        activities = conn.execute(
+            text(
+                "SELECT actividad_id, tipo, realizada, fecha_limite::text FROM mart.fact_actividades "
+                "ORDER BY actividad_id"
+            )
+        ).all()
+        order_opportunity = conn.execute(
+            text("SELECT DISTINCT oportunidad_id FROM mart.fact_ventas")
+        ).scalar_one()
+        photo = conn.execute(
+            text("SELECT oportunidad_id, estado, importe FROM pipeline_snapshots")
+        ).all()
+    assert tuple(opp[:5]) == ("abierta", "Feria del sector", True, False, 3)
+    assert str(opp[5]) == "2026-03-01"
+    assert [tuple(a) for a in activities] == [
+        (1, "Llamada", False, "2026-03-08"),
+        (2, "Correo", True, "2026-02-20"),
+    ]
+    assert order_opportunity == 1
+    assert [(r[0], r[1], str(r[2])) for r in photo] == [(1, "abierta", "12000.00")]
+
+
 def test_los_importes_se_guardan_exactos(api: TestClient, migrated_db: Engine) -> None:
     sync(api)
     # 100,10 + 0,20 no es exactamente 100,30 en coma flotante; en NUMERIC sí.

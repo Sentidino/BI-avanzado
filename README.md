@@ -11,6 +11,7 @@ Business intelligence sobre Odoo, de Sentidiño Soluciones: dashboards financier
 | `docs/asistente.md` | Asistente de IA: herramientas, verificación de cifras, coste y evaluación |
 | `docs/previsiones.md` | Previsiones: modelos, error histórico, tesorería a 13 semanas y reglas de honestidad |
 | `docs/informes.md` | Informes como configuración: formato, validación, historial, exportar e importar |
+| `docs/crm.md` | Módulo de CRM y Ventas: decisiones, datos de Odoo por versión, objetivos e instantáneas |
 | `docs/manual-usuario.md` | Manual de usuario: páginas, filtros, asistente y ajustes |
 | `docs/alta-cliente.md` | Alta de un cliente nuevo, con la lista de entrega firmada |
 | `docs/operacion.md` | Operación: panel de Sentidiño, copias de seguridad, rotación de claves, cuadre fallido y baja de un cliente |

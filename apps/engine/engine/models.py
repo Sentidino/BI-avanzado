@@ -135,6 +135,47 @@ class RoleModules(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SalesTarget(Base):
+    """Objetivo de contratación de un comercial en un mes, sin IVA. Comercial 0: la empresa."""
+
+    __tablename__ = "sales_targets"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    comercial_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    mes: Mapped[date] = mapped_column(Date, primary_key=True)
+    importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PipelineSnapshot(Base):
+    """Foto semanal de una oportunidad. Una por semana: la última sincronización la sustituye."""
+
+    __tablename__ = "pipeline_snapshots"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    semana: Mapped[date] = mapped_column(Date, primary_key=True)
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    nombre: Mapped[str | None] = mapped_column(Text)
+    empresa_id: Mapped[int | None] = mapped_column(BigInteger)
+    comercial_id: Mapped[int | None] = mapped_column(BigInteger)
+    comercial: Mapped[str | None] = mapped_column(Text)
+    equipo: Mapped[str | None] = mapped_column(Text)
+    etapa_id: Mapped[int | None] = mapped_column(BigInteger)
+    etapa: Mapped[str | None] = mapped_column(Text)
+    importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    probabilidad: Mapped[Decimal] = mapped_column(Numeric(7, 4))
+    fecha_prevista: Mapped[date | None] = mapped_column(Date)
+    estado: Mapped[str] = mapped_column(String(10))
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
