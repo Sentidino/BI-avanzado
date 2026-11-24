@@ -47,6 +47,9 @@ class Tenant(Base):
     brand_name: Mapped[str | None] = mapped_column(String(60))
     brand_color: Mapped[str | None] = mapped_column(String(7))
     brand_logo: Mapped[str | None] = mapped_column(Text)
+    # Protección de datos: el cliente es responsable del tratamiento y Sentidiño, encargado.
+    privacy_email: Mapped[str | None] = mapped_column(String(320))
+    processor_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
@@ -115,6 +118,24 @@ class AuditLog(Base):
         Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),
         Index("ix_audit_log_tenant_action", "tenant_id", "action", "created_at"),
     )
+
+
+class ErrorLog(Base):
+    """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
+
+    __tablename__ = "error_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    source: Mapped[str] = mapped_column(String(10))
+    kind: Mapped[str] = mapped_column(String(120))
+    place: Mapped[str] = mapped_column(String(200))
+    digest: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_error_log_created", "created_at"),)
 
 
 class RateLimit(Base):

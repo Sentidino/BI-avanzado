@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Brand } from "@/components/brand";
@@ -42,6 +43,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             </Suspense>
           </CardContent>
         </Card>
+        <Link href="/privacidad" className="justify-self-center text-sm text-muted-foreground underline-offset-4 hover:underline">
+          Privacidad
+        </Link>
       </div>
     </main>
   );

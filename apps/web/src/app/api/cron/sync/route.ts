@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { EngineError } from "@/lib/engine";
 import { purgeRateLimits } from "@/lib/rate-limit";
+import { purgeExpired } from "@/lib/retention";
 import { runSyncStep } from "@/lib/sync";
 
 /** La tarea programada puede encadenar varios tramos de trabajo del motor. */
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
   }
   const started = Date.now();
   await purgeRateLimits();
+  // Lo que ha superado su plazo de conservación se borra solo.
+  const purged = await purgeExpired();
   const tenants = await query<{ id: string }>(
     "SELECT id FROM tenants ORDER BY created_at",
   );
@@ -62,5 +65,6 @@ export async function GET(request: Request) {
     ok: true,
     seconds: Math.round((Date.now() - started) / 1000),
     results,
+    purged,
   });
 }
