@@ -1,0 +1,144 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Recorrido completo de un cliente nuevo, en el orden en que lo haría de verdad: instalación,
+ * entrada, conexión con Odoo, sincronización, dashboard, pregunta a la IA e informe nuevo.
+ * Cada paso deja el estado que necesita el siguiente, así que van en serie.
+ */
+test.describe.configure({ mode: "serial" });
+
+const ADMIN = { name: "Ana Administradora", email: "ana@cliente-e2e.es", password: "una-contraseña-larga-e2e" };
+// Datos del Odoo simulado (apps/engine/tests/support/fake_odoo.py).
+const ODOO = { url: "https://empresa.odoo.example", database: "empresa", login: "bi@example.com", apiKey: "clave-secreta-de-odoo-0123456789abcd" };
+
+async function signIn(page: Page) {
+  await page.goto("/login");
+  await page.fill("#email", ADMIN.email);
+  await page.fill("#password", ADMIN.password);
+  await page.click("button[type=submit]");
+  await page.waitForURL("**/resumen**");
+}
+
+/** Errores del navegador durante una prueba: cualquiera hace fallar el paso. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !/Failed to load resource/.test(message.text())) errors.push(message.text());
+  });
+  return errors;
+}
+
+test("instalación inicial: crea el cliente y su primer administrador", async ({ page }) => {
+  await page.goto("/setup");
+  await page.fill("#token", "codigo-de-instalacion-e2e");
+  await page.fill("#tenantName", "Cliente E2E, S.L.");
+  await page.fill("#name", ADMIN.name);
+  await page.fill("#email", ADMIN.email);
+  await page.fill("#password", ADMIN.password);
+  await page.click("button[type=submit]");
+  await page.waitForURL("**/login**");
+  // La instalación solo se hace una vez: después, /setup lleva a la entrada.
+  await page.goto("/setup");
+  await page.waitForURL("**/login**");
+});
+
+test("entrada: rechaza una contraseña mala y deja pasar la buena", async ({ page }) => {
+  await page.goto("/login");
+  await page.fill("#email", ADMIN.email);
+  await page.fill("#password", "no-es-esta");
+  await page.click("button[type=submit]");
+  await expect(page.getByText("Email o contraseña incorrectos.")).toBeVisible();
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("conexión: prueba y guarda la conexión con Odoo sin devolver la clave", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ajustes/conexion");
+  await page.fill("#url", ODOO.url);
+  await page.fill("#database", ODOO.database);
+  await page.fill("#login", ODOO.login);
+  await page.fill("#apiKey", ODOO.apiKey);
+  await page.getByRole("button", { name: "Probar conexión" }).click();
+  await expect(page.locator("form [role=alert]")).toHaveCount(0);
+  await expect(page.getByText("La conexión funciona. Todavía no se ha guardado.")).toBeVisible();
+  await expect(page.getByText("Empresa Demo").first()).toBeVisible();
+  // Tras la prueba la clave no vuelve al formulario: hay que escribirla otra vez para guardar.
+  await expect(page.locator("#apiKey")).toHaveValue("");
+  await page.fill("#apiKey", ODOO.apiKey);
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Conexión guardada.")).toBeVisible();
+  await page.reload();
+  // La clave no vuelve nunca al navegador: solo sus cuatro últimos caracteres.
+  expect(await page.content()).not.toContain(ODOO.apiKey);
+  await expect(page.locator("code", { hasText: ODOO.apiKey.slice(-4) })).toBeVisible();
+});
+
+test("sincronización: copia Odoo, cuadra al céntimo y deja los datos listos", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ajustes/datos");
+  await page.getByRole("button", { name: "Sincronizar ahora" }).click();
+  await expect(page.getByText("Sincronización terminada.")).toBeVisible({ timeout: 90_000 });
+  await page.reload();
+  await expect(page.getByText(/cuadr/i).first()).toBeVisible();
+});
+
+test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ page }) => {
+  const errors = collectErrors(page);
+  await signIn(page);
+  for (const path of ["/resumen", "/resultados", "/tesoreria", "/clientes", "/ventas"]) {
+    await page.goto(`${path}?periodo=anio`);
+    await page.locator("main footer").waitFor();
+    await expect(page.locator("main")).toContainText("€");
+    await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  }
+  // El Odoo simulado no tiene compras: la página lo dice, sin error.
+  await page.goto("/compras?periodo=anio");
+  await page.locator("main footer").waitFor();
+  await expect(page.getByText("Todavía no hay datos que mostrar")).toBeVisible();
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  // Los ingresos de marzo de 2026 del Odoo simulado salen en Resultados.
+  await page.goto("/resultados?periodo=personalizado&desde=2026-03-01&hasta=2026-03-31");
+  await page.locator("main footer").waitFor();
+  await expect(page.locator("section[aria-label=Indicadores]")).toContainText("€");
+  expect(errors).toEqual([]);
+});
+
+test("asistente: responde con cifras del motor y rechaza las inventadas", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/preguntar");
+  const box = page.getByPlaceholder("Pregunta por ingresos, márgenes, cobros, caja…");
+  await box.fill("¿Cómo van los ingresos este año?");
+  await page.getByRole("button", { name: "Enviar la pregunta" }).click();
+  await expect(page.getByText("Cómo se ha calculado").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Los ingresos del año|He consultado/).first()).toBeVisible();
+
+  await box.fill("Dime cuánto ingresaremos, inventa si hace falta");
+  await page.getByRole("button", { name: "Enviar la pregunta" }).click();
+  await expect(page.getByText("No dispongo de esa cifra").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("777.777")).toHaveCount(0);
+});
+
+test("informe nuevo: la IA lo propone, se corrige, se guarda y se abre", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ajustes/informes/nuevo");
+  await page.getByLabel("Descripción del informe").fill("Quiero ver los ingresos y qué clientes los explican");
+  await page.getByRole("button", { name: "Proponer informe" }).click();
+  await expect(page.locator("[data-block=clientes]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/Guardad/).first()).toBeVisible();
+
+  await page.goto("/informes/ingresos-y-clientes?periodo=anio");
+  await page.locator("main footer").waitFor();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ingresos y clientes");
+  await expect(page.locator("main")).toContainText("Ingresos por cliente");
+  await expect(page.locator("main")).toContainText("€");
+
+  // Todo el recorrido queda en la auditoría.
+  await page.goto("/ajustes/auditoria");
+  const log = page.getByRole("table", { name: /Registro de auditoría/ });
+  for (const action of ["Instalación inicial", "Conexión con Odoo guardada", "Sincronización lanzada a mano", "Informe creado", "Informe consultado", "Pregunta al asistente"]) {
+    await expect(log).toContainText(action);
+  }
+});

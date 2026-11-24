@@ -84,6 +84,12 @@ Index(
 )
 _moves = RAW_TABLES["account.move"]
 Index("ix_raw_am_fecha", _moves.c.tenant_id, _moves.c.company_id, _moves.c.date)
+# Las vistas de clientes y proveedores buscan por contacto si tiene facturas o pedidos.
+Index("ix_raw_am_contacto", _moves.c.tenant_id, _moves.c.partner_id, _moves.c.move_type)
+_so = RAW_TABLES["sale.order"]
+Index("ix_raw_so_contacto", _so.c.tenant_id, _so.c.partner_id)
+_po = RAW_TABLES["purchase.order"]
+Index("ix_raw_po_contacto", _po.c.tenant_id, _po.c.partner_id)
 _sol = RAW_TABLES["sale.order.line"]
 Index("ix_raw_sol_pedido", _sol.c.tenant_id, _sol.c.order_id)
 _pol = RAW_TABLES["purchase.order.line"]
