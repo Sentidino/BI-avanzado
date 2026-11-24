@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EngineError, getEngineStatus, resolveEngineUrl } from "./engine";
+import { engineFetch, EngineError, failureCause, getEngineStatus, resolveEngineUrl } from "./engine";
 
 describe("resolveEngineUrl", () => {
   it("usa la URL tal cual y quita la barra final", () => {
@@ -43,6 +43,7 @@ describe("getEngineStatus", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   function setup(response: Response | Error) {
@@ -74,6 +75,30 @@ describe("getEngineStatus", () => {
   ] as const)("clasifica el fallo como %s", async (kind, response) => {
     setup(response);
     await expect(getEngineStatus()).rejects.toMatchObject({ name: "EngineError", kind });
+  });
+
+  it("repite una vez una lectura que pierde la conexión", async () => {
+    const reset = new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    vi.stubEnv("ENGINE_URL", "https://motor.example.com");
+    vi.stubEnv("ENGINE_SHARED_SECRET", "secreto");
+    const fetchMock = vi.fn().mockRejectedValueOnce(reset).mockResolvedValueOnce(Response.json(status));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(getEngineStatus()).resolves.toEqual(status);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(failureCause(reset)).toBe("ECONNRESET");
+  });
+
+  it("no repite una lectura cuyo tiempo se agota ni una escritura", async () => {
+    const timeout = new DOMException("tiempo agotado", "TimeoutError");
+    const fetchMock = setup(timeout);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(getEngineStatus()).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockClear();
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(engineFetch("/sync/run", { method: "POST" })).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("no llama al motor si falta el secreto", async () => {
