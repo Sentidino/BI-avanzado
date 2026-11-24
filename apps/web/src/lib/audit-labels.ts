@@ -68,6 +68,7 @@ const LABELS: Record<string, string> = {
   "privacidad.contactos": "Contactos de privacidad cambiados",
   "modulos.rol": "Módulos por rol cambiados",
   "objetivos.guardados": "Objetivos de contratación guardados",
+  "crm.aviso": "Aviso del CRM atendido, pospuesto o descartado",
 };
 
 export function actionLabel(action: string): string {
