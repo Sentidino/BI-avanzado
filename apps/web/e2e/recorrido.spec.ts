@@ -180,6 +180,11 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // Ni las previsiones, que son de toda la empresa.
   await carla.goto("/previsiones");
   await expect(carla.getByText(/no tiene acceso a Finanzas/).first()).toBeVisible();
+  // El CRM sí, con los totales; el desglose por comercial es solo para administradores.
+  await nav.getByRole("link", { name: "CRM" }).click();
+  await expect(carla.getByRole("heading", { name: "Este mes" })).toBeVisible();
+  await expect(carla.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await expect(carla.locator("caption", { hasText: "Previsión por comercial" })).toHaveCount(0);
   await carla.close();
 });
 
@@ -200,6 +205,23 @@ test("objetivos de contratación: se guardan por comercial y mes", async ({ page
   await page.reload();
   await expect(page.getByLabel("Toda la empresa, ene 2026")).toHaveValue("30.000");
   await expect(page.getByLabel("Usuario BI, feb 2026")).toHaveValue("12.500,50");
+});
+
+test("CRM: previsión, actividad y contratación con las cifras del motor", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/crm");
+  await expect(page.getByRole("heading", { name: "Este trimestre" })).toBeVisible();
+  // Una ventana que parte meses no se compara con un objetivo mensual.
+  const days90 = page.locator("section[aria-labelledby=ventana-90d]");
+  await expect(days90.getByText("Ventana que parte meses")).toBeVisible();
+  for (const [path, heading] of [
+    ["/crm/actividad?periodo=anio", "Embudo del periodo"],
+    ["/crm/contratacion?periodo=anio", "Contratado en el periodo"],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  }
 });
 
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {

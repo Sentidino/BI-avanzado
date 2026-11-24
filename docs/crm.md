@@ -12,7 +12,7 @@ Se construye por partes:
 | :--- | :--- | :--- |
 | 1a | Módulos visibles por rol y por usuario | Hecho |
 | 1b | Datos de CRM de Odoo, objetivos de contratación e instantáneas semanales | Hecho |
-| 1c | Tableros: dirección y forecast, captación, conversión, contratación | Pendiente |
+| 1c | Tableros: dirección y forecast, captación, conversión, contratación | Hecho |
 | 2 | Acción de hoy y preparación de llamadas con Claude | Pendiente |
 | 3 en adelante | Informes redactados por Claude, seguimiento, fiabilidad del forecast, LinkedIn | Pendiente |
 
@@ -67,3 +67,30 @@ Cada sincronización guarda una foto de la cartera en `pipeline_snapshots` para 
 - **Para qué sirve:** para explicar qué ha cambiado en la previsión de una semana a otra (prompt 9) y para medir la fiabilidad del forecast cuando venzan los horizontes (prompt 15).
 
 **La historia empieza al activarse.** Odoo no guarda cómo estaba la cartera cada semana, así que no se puede reconstruir hacia atrás.
+
+## Tableros
+
+En el menú **CRM**, que solo aparece a quien tiene el módulo. Tres páginas:
+
+| Página | Qué responde |
+| :--- | :--- |
+| Previsión (`/crm`) | ¿Llegaremos al objetivo? Por ventana: objetivo, contratado, cartera ponderada, previsión, cobertura y déficit o excedente |
+| Actividad (`/crm/actividad`) | Embudo del periodo, conversión por origen, tasa de éxito, ciclo de venta, motivos de pérdida y operaciones estancadas con enlace a Odoo |
+| Contratación (`/crm/contratacion`) | Contratado por comercial: pedidos, ticket medio, margen y parte sin oportunidad |
+
+**Quién ve qué.** El desglose por comercial solo lo ven los administradores. Un usuario vinculado a un comercial ve solo lo suyo. El resto de usuarios con el módulo ve los totales de la empresa.
+
+### Reglas de cálculo
+
+- **Contratado:** pedidos confirmados (`sale` o `done`) por fecha de confirmación, sin IVA. No es lo facturado ni lo cobrado.
+- **Cartera ponderada:** para cada oportunidad abierta con cierre previsto en la ventana, (ingreso esperado − pedidos confirmados ya ligados a ella) × probabilidad de Odoo. Así un pedido parcial no se cuenta dos veces.
+- **Previsión:** contratado más cartera ponderada. **Cobertura:** previsión entre objetivo.
+- **Ventanas:** mes y trimestre en curso, próximos 90 y 180 días. Las de 90 y 180 días parten meses y no hay reparto aprobado del objetivo mensual, así que su objetivo, cobertura y déficit salen «No evaluable».
+- **Objetivo de la empresa:** la fila «Toda la empresa» de Ajustes > Objetivos, no la suma de los comerciales. Si no está fijada, sale «No evaluable».
+- **Fuera de la previsión:** las oportunidades abiertas sin fecha, con la fecha vencida o sin importe se muestran aparte. No se trasladan solas al mes actual.
+- **Concentración:** peso de las tres mayores oportunidades en la cartera ponderada de la ventana.
+- **Embudo:** cada hito se cuenta por su propia fecha (leads por creación, cualificadas por conversión, propuestas por el primer presupuesto no cancelado, ganadas y perdidas por cierre). Varias revisiones de un presupuesto cuentan como una propuesta. Odoo no registra reuniones realizadas: no se cuentan.
+- **Estancadas:** abiertas sin cambiar de etapa en más de 30 días, de mayor a menor importe, con sus actividades vencidas y la última realizada.
+- **Margen:** «No evaluable» si alguna línea no tiene coste en Odoo.
+- **Nombre del comercial:** el del registro más reciente, para que un cambio de nombre en Odoo no muestre dos nombres.
+
