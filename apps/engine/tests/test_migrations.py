@@ -41,7 +41,8 @@ def test_todas_las_tablas_de_datos_llevan_tenant_id(migrated_db: Engine) -> None
     checked = 0
     for schema in ("public", "raw"):
         for table in inspector.get_table_names(schema=schema):
-            if table in {"tenants", "alembic_version"}:
+            # rate_limits no guarda datos de cliente: contadores con la clave en hash.
+            if table in {"tenants", "alembic_version", "rate_limits"}:
                 continue
             columns = {column["name"] for column in inspector.get_columns(table, schema=schema)}
             assert "tenant_id" in columns, f"{schema}.{table} no tiene tenant_id"

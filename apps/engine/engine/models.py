@@ -77,6 +77,8 @@ class User(Base):
     # Qué datos ve: {} es todo; {"comercial": 7} solo la cartera de ese comercial de Odoo.
     data_scope: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Las sesiones abiertas antes de este momento dejan de valer (cambio de contraseña o de rol).
+    sessions_valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -109,7 +111,22 @@ class AuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(45))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    __table_args__ = (Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),
+        Index("ix_audit_log_tenant_action", "tenant_id", "action", "created_at"),
+    )
+
+
+class RateLimit(Base):
+    """Contador de peticiones por ventana fija. No es dato de cliente: la clave es un hash."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+
+    __table_args__ = (Index("ix_rate_limits_window", "window_start"),)
 
 
 class AssistantLog(Base):

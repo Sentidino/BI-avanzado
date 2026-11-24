@@ -189,3 +189,27 @@ def test_la_clave_no_aparece_en_los_logs(api: TestClient, caplog: pytest.LogCapt
         api.post("/odoo/connection/check")
     assert caplog.records, "se esperaba algún registro para que la comprobación tenga sentido"
     assert API_KEY not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"url": "https://otro-servidor.example"},
+        {"database": "otra-base"},
+        {"login": "otro@example.com"},
+    ],
+)
+def test_la_clave_guardada_no_viaja_a_otro_destino(
+    api: TestClient, fake: FakeOdoo, migrated_db: Engine, change: dict[str, str]
+) -> None:
+    """Sin reescribir la clave no se puede probar ni guardar contra otro servidor, base o usuario."""
+    api.put("/odoo/connection", json=FORM)
+    before = len(fake.requests)
+    for call, path in ((api.post, "/odoo/connection/test"), (api.put, "/odoo/connection")):
+        body = call(path, json={**FORM, "api_key": "", **change}).json()
+        assert body["ok"] is False
+        assert body["error"]["code"] == "falta_clave"
+    assert len(fake.requests) == before
+    with migrated_db.connect() as conn:
+        saved = conn.execute(text("SELECT url, database, login FROM odoo_connections")).one()
+    assert saved == ("https://empresa.odoo.example", FORM["database"], FORM["login"])

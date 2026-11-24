@@ -298,6 +298,27 @@ def test_un_fallo_temporal_se_reintenta_y_uno_definitivo_no(
     assert sync(api)["status"]["runs"][0]["status"] == "correcta"
 
 
+def test_un_dato_inesperado_cierra_la_sincronizacion_con_error(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un fallo que no es de Odoo no deja la ejecución «en curso» para siempre."""
+    from engine.sync.runner import SyncRunner
+
+    original = SyncRunner._step
+
+    def broken(self: SyncRunner, run: Any) -> None:
+        raise ValueError("fecha imposible: 0202-13-45")
+
+    monkeypatch.setattr(SyncRunner, "_step", broken)
+    result = api.post("/sync/run", json={}).json()
+    assert result["ok"] is False and result["done"] is True
+    assert result["status"]["runs"][0]["status"] == "error"
+    # El mensaje es genérico: el dato que rompió no viaja a la interfaz.
+    assert "0202" not in str(result)
+    monkeypatch.setattr(SyncRunner, "_step", original)
+    assert sync(api)["status"]["runs"][0]["status"] == "correcta"
+
+
 def test_dos_sincronizaciones_a_la_vez_no_se_pisan(
     api: TestClient, migrated_db: Engine, tenant: str
 ) -> None:

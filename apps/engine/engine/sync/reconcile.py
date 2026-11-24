@@ -32,6 +32,16 @@ def month_range(first: date, last: date) -> list[date]:
     return months
 
 
+# Un apunte con el año mal tecleado (0202, 2203) no puede generar miles de meses que cuadrar.
+EARLIEST_PERIOD = date(1990, 1, 1)
+YEARS_AHEAD = 5
+
+
+def sane_bounds(first: date, last: date) -> tuple[date, date]:
+    latest = date(date.today().year + YEARS_AHEAD, 12, 31)
+    return max(first, EARLIEST_PERIOD), min(last, latest)
+
+
 def _cents(value: Any) -> Decimal:
     return Decimal(str(value or 0)).quantize(CENT)
 

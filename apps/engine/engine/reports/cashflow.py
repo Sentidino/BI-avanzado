@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from engine.db import limit_statement_time
 from engine.metrics.catalog import Catalog
 from engine.metrics.evaluator import Evaluator, Scope
 from engine.metrics.periods import Period, add_months, buckets, comparison_period, month_end
@@ -497,6 +498,7 @@ class CashflowReport:
     # --- Informe ----------------------------------------------------------------------------
 
     def build(self) -> dict[str, Any]:
+        limit_statement_time(self.db)
         last_sync, reliable = _data_status(self.db, self.tenant_id)
         fiscal = int(
             self.db.execute(

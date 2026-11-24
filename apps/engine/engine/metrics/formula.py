@@ -5,8 +5,13 @@ Se evalúan con Decimal. Una división entre cero, o un operando sin valor, da �
 """
 
 import ast
+import math
 from collections.abc import Callable
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException
+from functools import lru_cache
+
+# Una constante de una fórmula es un factor o un importe: nada legítimo pasa de aquí.
+MAX_CONSTANT = 1e15
 
 Value = Decimal | None
 
@@ -23,7 +28,9 @@ _BINARY: dict[type[ast.operator], Callable[[Decimal, Decimal], Decimal]] = {
 }
 
 
+@lru_cache(maxsize=4096)
 def parse(expression: str) -> ast.expr:
+    """Analiza y valida la expresión. El árbol se guarda: se evalúa miles de veces por consulta."""
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError as exc:
@@ -39,6 +46,12 @@ def parse(expression: str) -> ast.expr:
             isinstance(node.value, bool) or not isinstance(node.value, int | float)
         ):
             raise FormulaError(f"Constante no permitida en la fórmula: {expression}")
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, int | float)
+            and (not math.isfinite(node.value) or abs(node.value) > MAX_CONSTANT)
+        ):
+            raise FormulaError(f"Constante demasiado grande en la fórmula: {expression}")
     return tree.body
 
 
@@ -70,7 +83,8 @@ def evaluate(expression: str, values: Callable[[str], Value]) -> Value:
                 return None
             try:
                 return _BINARY[type(node.op)](left, right)
-            except InvalidOperation:
+            except DecimalException:
+                # Desbordamiento u operación sin sentido: sin resultado, no un error.
                 return None
         raise FormulaError("Fórmula no válida.")
 
