@@ -157,6 +157,10 @@ def catalog_dir() -> Path:
     raise FileNotFoundError("No se encuentra el catálogo de métricas (metricas.yaml).")
 
 
+# Niveles de métricas que se apoyan en otras. El catálogo común no pasa de cinco.
+MAX_DEPENDENCY_DEPTH = 8
+
+
 def _validate(catalog: Catalog) -> None:
     for prefix, line in {**catalog.pgc, **catalog.tipos_odoo}.items():
         if line not in catalog.lineas:
@@ -171,15 +175,30 @@ def _validate(catalog: Catalog) -> None:
             if component not in catalog.metricas:
                 raise ValueError(f"{metric.id}: la métrica «{component}» no existe.")
 
-    # Sin ciclos: una métrica no puede depender de sí misma.
-    def visit(metric_id: str, path: tuple[str, ...]) -> None:
-        if metric_id in path:
-            raise ValueError("Dependencia circular: " + " -> ".join((*path, metric_id)))
-        for component in catalog.components(metric_id):
-            visit(component, (*path, metric_id))
+    # Sin ciclos y sin cadenas interminables. Cada métrica se visita una sola vez: recorrer cada
+    # camino de dependencias sería exponencial con métricas que se apoyan unas en otras.
+    depth: dict[str, int] = {}
+    visiting: list[str] = []
+
+    def visit(metric_id: str) -> int:
+        if metric_id in depth:
+            return depth[metric_id]
+        if metric_id in visiting:
+            cycle = visiting[visiting.index(metric_id) :]
+            raise ValueError("Dependencia circular: " + " -> ".join((*cycle, metric_id)))
+        visiting.append(metric_id)
+        level = 1 + max((visit(c) for c in catalog.components(metric_id)), default=0)
+        visiting.pop()
+        if level > MAX_DEPENDENCY_DEPTH:
+            raise ValueError(
+                f"{metric_id}: demasiados niveles de métricas que dependen de otras "
+                f"(máximo {MAX_DEPENDENCY_DEPTH})."
+            )
+        depth[metric_id] = level
+        return level
 
     for metric_id in catalog.metricas:
-        visit(metric_id, ())
+        visit(metric_id)
 
 
 def extend_catalog(base: Catalog, custom: list[Metric]) -> Catalog:

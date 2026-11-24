@@ -4,6 +4,7 @@ Los importes salen como texto decimal. El redondeo es cosa de la presentación.
 """
 
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -12,9 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from engine.db import limit_statement_time
 from engine.metrics.catalog import Catalog
 from engine.metrics.evaluator import Evaluator, Key, QueryError, Scope, Values
 from engine.metrics.periods import (
+    MONTHS_PER_BUCKET,
     Comparison,
     Granularity,
     Period,
@@ -23,7 +26,7 @@ from engine.metrics.periods import (
     comparison_period,
     comparison_shift_months,
 )
-from engine.metrics.sources import DIMENSION_LABELS
+from engine.metrics.sources import DIMENSION_LABELS, SOURCES
 
 MAX_METRICS = 25
 MAX_DIMENSIONS = 3
@@ -32,10 +35,24 @@ MAX_ROWS = 5000
 OUTPUT_QUANTUM = Decimal("0.0000000001")
 
 
+MIN_YEAR = 1990
+MAX_YEARS_AHEAD = 10
+# Tramos de una serie temporal: veinte años mes a mes.
+MAX_BUCKETS = 240
+
+
 class PeriodIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     desde: date
     hasta: date
+
+    @model_validator(mode="after")
+    def _within_bounds(self) -> "PeriodIn":
+        """Fechas con sentido contable: evita rangos de milenios y desbordamientos de fecha."""
+        latest = date.today().year + MAX_YEARS_AHEAD
+        if not (MIN_YEAR <= self.desde.year <= latest and MIN_YEAR <= self.hasta.year <= latest):
+            raise ValueError(f"El periodo debe estar entre {MIN_YEAR} y {latest}.")
+        return self
 
 
 class OrderIn(BaseModel):
@@ -110,6 +127,26 @@ def _data_status(db: Session, tenant_id: uuid.UUID) -> tuple[str | None, bool]:
     return (last.isoformat() if last else None, failed == 0)
 
 
+def check_filter_values(filters: Mapping[str, Sequence[Any]]) -> None:
+    """Cada valor de un filtro debe ser del tipo de su dimensión: número o texto corto."""
+    for dimension, values in filters.items():
+        kinds = {
+            source.dimensions[dimension].kind
+            for source in SOURCES.values()
+            if dimension in source.dimensions
+        }
+        for value in values:
+            ok = (
+                isinstance(value, int) and not isinstance(value, bool)
+                if kinds == {"int"}
+                else isinstance(value, str) and len(value) <= 120
+                if kinds == {"text"}
+                else True
+            )
+            if not ok:
+                raise QueryError(f"El filtro «{dimension}» tiene un valor de tipo incorrecto.")
+
+
 def run_query(
     db: Session, tenant_id: uuid.UUID, catalog: Catalog, request: QueryIn
 ) -> dict[str, Any]:
@@ -126,6 +163,14 @@ def run_query(
         period = Period(request.periodo.desde, request.periodo.hasta)
     except PeriodError as exc:
         raise QueryError(str(exc)) from exc
+    if request.granularidad:
+        months = (period.end.year - period.start.year) * 12 + period.end.month - period.start.month
+        if months // MONTHS_PER_BUCKET[request.granularidad] + 1 > MAX_BUCKETS:
+            raise QueryError(
+                f"El periodo es demasiado largo para ese detalle: máximo {MAX_BUCKETS} tramos."
+            )
+    check_filter_values(request.filtros)
+    limit_statement_time(db)
     filters = tuple(sorted((d, tuple(v)) for d, v in request.filtros.items()))
     scope = Scope(period, tuple(request.dimensiones), filters, request.granularidad)
     evaluator = Evaluator(db, tenant_id, catalog)

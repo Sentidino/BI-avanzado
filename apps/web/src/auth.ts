@@ -33,6 +33,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           role: user.role,
           tenantId: user.tenantId,
+          loginAt: user.loginAt,
         };
       },
     }),

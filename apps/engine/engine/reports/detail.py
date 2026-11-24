@@ -5,7 +5,6 @@ entre ellos o viaja como parámetro; nunca se inserta en la consulta.
 """
 
 import uuid
-from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -13,8 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from engine.db import limit_statement_time
 from engine.metrics.catalog import Catalog
 from engine.metrics.periods import Period
+from engine.metrics.query import PeriodIn
 from engine.metrics.sources import AGING_LABELS, AGING_SQL
 
 MAX_ROWS = 1000
@@ -39,10 +40,10 @@ class DetailError(ValueError):
     pass
 
 
-class PeriodIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    desde: date
-    hasta: date
+def like_pattern(search: str) -> str:
+    """Patrón «contiene» con los comodines del usuario desactivados."""
+    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 class EntriesIn(BaseModel):
@@ -62,6 +63,7 @@ def _text(value: Decimal | None) -> str:
 
 
 def entries(db: Session, tenant: uuid.UUID, catalog: Catalog, request: EntriesIn) -> dict[str, Any]:
+    limit_statement_time(db)
     period = Period(request.periodo.desde, request.periodo.hasta)
     where = ["f.tenant_id = :t", "f.fecha BETWEEN :desde AND :hasta"]
     params: dict[str, Any] = {"t": tenant, "desde": period.start, "hasta": period.end}
@@ -82,7 +84,7 @@ def entries(db: Session, tenant: uuid.UUID, catalog: Catalog, request: EntriesIn
             names.append(f":{key}")
         where.append(f"{column} IN ({', '.join(names)})")
     if request.busqueda and request.busqueda.strip():
-        params["q"] = f"%{request.busqueda.strip()}%"
+        params["q"] = like_pattern(request.busqueda.strip())
         where.append(
             "(f.asiento ILIKE :q OR f.concepto ILIKE :q OR f.referencia ILIKE :q "
             "OR p.name ILIKE :q OR dc.codigo ILIKE :q OR dc.nombre ILIKE :q)"
@@ -222,6 +224,7 @@ class InvoicesIn(BaseModel):
 
 
 def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, Any]:
+    limit_statement_time(db)
     period = Period(request.periodo.desde, request.periodo.hasta)
     where = ["f.tenant_id = :t", "f.tipo = :tipo"]
     params: dict[str, Any] = {"t": tenant, "tipo": request.tipo}
@@ -232,7 +235,7 @@ def invoices(db: Session, tenant: uuid.UUID, request: InvoicesIn) -> dict[str, A
         params.update(desde=period.start, hasta=period.end)
     _invoice_filters(request.filtros, list(request.tramos), where, params)
     if request.busqueda and request.busqueda.strip():
-        params["q"] = f"%{request.busqueda.strip()}%"
+        params["q"] = like_pattern(request.busqueda.strip())
         where.append("(f.numero ILIKE :q OR p.name ILIKE :q OR f.comercial ILIKE :q)")
 
     joins = (
@@ -314,6 +317,7 @@ class PendingIn(BaseModel):
 
 
 def pending_summary(db: Session, tenant: uuid.UUID, request: PendingIn) -> dict[str, Any]:
+    limit_statement_time(db)
     """Foto de hoy de lo pendiente de cobro o de pago: totales, antigüedad y contactos."""
     params: dict[str, Any] = {"t": tenant, "tipo": request.tipo}
     base = ["f.tenant_id = :t", "f.tipo = :tipo", "f.pendiente <> 0"]
@@ -427,6 +431,7 @@ def dimension_values(
     db: Session, tenant: uuid.UUID, catalog: Catalog, request: DimensionValuesIn
 ) -> dict[str, Any]:
     """Resuelve un nombre («el cliente Acme») al identificador con el que se filtra."""
+    limit_statement_time(db)
     search = request.busqueda.strip()
     if request.dimension == "linea":
         lines = [
@@ -444,7 +449,7 @@ def dimension_values(
             f"WHERE tenant_id = :t AND {id_column} IS NOT NULL AND {label} IS NOT NULL "
             f"AND ({label}) ILIKE :q ORDER BY nombre LIMIT :limite"
         ),
-        {"t": tenant, "q": f"%{search}%", "limite": request.limite},
+        {"t": tenant, "q": like_pattern(search), "limite": request.limite},
     ).all()
     return {
         "dimension": request.dimension,

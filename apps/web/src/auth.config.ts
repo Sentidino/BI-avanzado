@@ -43,6 +43,8 @@ export const authConfig = {
         token.sub = user.id;
         token.role = user.role;
         token.tenantId = user.tenantId;
+        // Momento de la entrada: permite cerrar las sesiones anteriores a un cambio de contraseña.
+        token.loginAt = user.loginAt;
       }
       return token;
     },
@@ -51,6 +53,7 @@ export const authConfig = {
         session.user.id = token.sub;
         session.user.role = token.role;
         session.user.tenantId = token.tenantId;
+        session.user.loginAt = typeof token.loginAt === "number" ? token.loginAt : 0;
       }
       return session;
     },

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { query } from "@/lib/db";
 import { EngineError } from "@/lib/engine";
+import { purgeRateLimits } from "@/lib/rate-limit";
 import { runSyncStep } from "@/lib/sync";
 
 /** La tarea programada puede encadenar varios tramos de trabajo del motor. */
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
   const started = Date.now();
+  await purgeRateLimits();
   const tenants = await query<{ id: string }>(
     "SELECT id FROM tenants ORDER BY created_at",
   );

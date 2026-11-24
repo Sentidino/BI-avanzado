@@ -172,7 +172,7 @@ def _accounts(db: Db, tenant: TenantId) -> dict[str, Any]:
             "FROM raw.account_account a "
             "LEFT JOIN account_lines l ON l.tenant_id = a.tenant_id AND l.cuenta_id = a.odoo_id "
             "LEFT JOIN (SELECT tenant_id, cuenta_id, sum(apuntes) AS apuntes "
-            "           FROM mart.agg_asientos_mes GROUP BY 1, 2) m "
+            "           FROM mart.agg_asientos_mes WHERE tenant_id = :t GROUP BY 1, 2) m "
             "       ON m.tenant_id = a.tenant_id AND m.cuenta_id = a.odoo_id "
             "WHERE a.tenant_id = :t ORDER BY a.code NULLS LAST, a.odoo_id"
         ),

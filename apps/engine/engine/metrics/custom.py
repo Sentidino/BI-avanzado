@@ -27,7 +27,8 @@ from engine.metrics.catalog import (
     extend_catalog,
     get_catalog,
 )
-from engine.metrics.evaluator import Evaluator
+from engine.metrics.evaluator import Evaluator, QueryError
+from engine.metrics.query import check_filter_values
 from engine.models import CustomMetric
 
 logger = logging.getLogger(__name__)
@@ -157,6 +158,11 @@ def save_custom(
     except KeyError as exc:
         raise CustomMetricError(str(exc.args[0])) from exc
 
+    if payload.filtros:
+        try:
+            check_filter_values(payload.filtros)
+        except QueryError as exc:
+            raise CustomMetricError(str(exc)) from exc
     evaluator = Evaluator(db, tenant_id, candidate)
     calc = metric.calculo
     if isinstance(calc, FilteredCalc):

@@ -95,6 +95,19 @@ class SyncRunner:
             except errors.OdooError as exc:
                 self.db.rollback()
                 self._on_failure(run, exc)
+            except Exception as exc:
+                # Un dato inesperado de Odoo no puede dejar la sincronización «en curso» para
+                # siempre: se cierra con error y la siguiente empieza de cero ese paso.
+                self.db.rollback()
+                logger.error("Sincronización %s: fallo inesperado (%s)", run.id, type(exc).__name__)
+                self._on_failure(
+                    run,
+                    errors.OdooError(
+                        "error_interno",
+                        "La sincronización ha encontrado un dato que no esperaba.",
+                        "Avisa a Sentidiño: hay que revisar el registro del motor.",
+                    ),
+                )
             finally:
                 run.work_seconds = float(run.work_seconds) + (self._clock() - started)
                 self.db.commit()
@@ -289,7 +302,7 @@ class SyncRunner:
         ]
         if bounds is None or not companies:
             return None
-        months = reconcile.month_range(*bounds)
+        months = reconcile.month_range(*reconcile.sane_bounds(*bounds))
         return {
             "periodos": [[company, month.isoformat()] for company in companies for month in months],
             "i": 0,

@@ -62,6 +62,13 @@ def parse_odoo_url(raw: str) -> OdooUrl:
     return OdooUrl(base=f"https://{netloc}{path}", host=host, port=port, path=path)
 
 
+# Rangos IPv6 que pueden llevar a una dirección interna y que is_global no descarta: NAT64
+# (envuelve una IPv4, también la de metadatos de nube), compatibles con IPv4 y locales de sitio.
+_BLOCKED_V6 = tuple(
+    ipaddress.ip_network(net) for net in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "fec0::/10")
+)
+
+
 def is_public_ip(address: str) -> bool:
     try:
         ip = ipaddress.ip_address(address)
@@ -69,6 +76,8 @@ def is_public_ip(address: str) -> bool:
         return False
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv6Address) and any(ip in net for net in _BLOCKED_V6):
+        return False
     # is_global excluye redes privadas, loopback, enlace local (169.254.0.0/16, metadatos de
     # nube), CGNAT, multidifusión y rangos reservados.
     return ip.is_global and not ip.is_multicast

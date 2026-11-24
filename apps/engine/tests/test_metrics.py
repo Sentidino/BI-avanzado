@@ -582,12 +582,19 @@ def test_validaciones_del_plan_de_cuentas(api: TestClient) -> None:
 
 def test_los_plazos_medios_no_cuentan_dias_futuros(api: TestClient) -> None:
     """«Este año» llega hasta diciembre, pero solo han pasado los días hasta hoy."""
-    future = {"desde": "2026-01-01", "hasta": "2099-12-31"}
+    # El motor acepta periodos hasta diez años por delante.
+    later = date.today().year + 5
+    future = {"desde": "2026-01-01", "hasta": f"{later}-12-31"}
     elapsed = (date.today() - date(2026, 1, 1)).days + 1
     expected = (D(3025) / D(3400) * elapsed).quantize(D("1e-10"))
     assert one(api, "periodo_medio_cobro", future, filtros=C1) == expected
     # Un periodo que aún no ha empezado no tiene plazo que medir.
     assert (
-        one(api, "periodo_medio_cobro", {"desde": "2099-01-01", "hasta": "2099-12-31"}, filtros=C1)
+        one(
+            api,
+            "periodo_medio_cobro",
+            {"desde": f"{later}-01-01", "hasta": f"{later}-12-31"},
+            filtros=C1,
+        )
         is None
     )

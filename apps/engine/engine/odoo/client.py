@@ -10,7 +10,7 @@ Contrastado con la documentación de la API externa de Odoo 19 y con su código 
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import httpx
@@ -60,7 +60,8 @@ class OdooVersion:
 class OdooCredentials:
     database: str
     login: str
-    api_key: str
+    # Fuera del repr: una traza o un registro nunca enseñan la clave.
+    api_key: str = field(repr=False)
 
 
 class OdooClient(ABC):

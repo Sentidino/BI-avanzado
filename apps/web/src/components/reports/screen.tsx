@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
+import { noteReportView } from "@/lib/audit";
 import { getReport } from "@/lib/reports/store";
 import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
@@ -16,6 +17,8 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
   const report = await getReport(user.tenantId, slug);
   // Un informe restringido no existe para quien no llega a ese rol.
   if (!report || !hasRole(user.role, report.acceso)) notFound();
+  const params = await searchParams;
+  await noteReportView(user, slug, params);
   return (
     <>
       <PageHeader title={report.titulo} lead={report.descripcion} />
@@ -24,7 +27,7 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
           <AlertsBanner tenantId={user.tenantId} role={user.role} />
         </Suspense>
       ) : null}
-      <ReportView report={report} path={path} tenantId={user.tenantId} searchParams={await searchParams} />
+      <ReportView report={report} path={path} tenantId={user.tenantId} searchParams={params} />
     </>
   );
 }

@@ -3,7 +3,10 @@
 import { z } from "zod";
 
 import { AGING_BUCKETS, getEntries, getInvoices, type Entries, type Invoices } from "@/lib/dashboard";
+import { auditView } from "@/lib/audit";
 import { EngineError } from "@/lib/engine";
+import { clientIp } from "@/lib/request";
+import { consume, LIMITS, TOO_MANY } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/lib/session";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -20,6 +23,30 @@ const inputSchema = z.object({
   desplazamiento: z.number().int().min(0).max(1_000_000).optional(),
 });
 
+type DetailQuery = {
+  periodo: { desde: string; hasta: string };
+  filtros: Record<string, unknown>;
+  busqueda?: string;
+  limite?: number;
+  desplazamiento?: number;
+};
+
+/** Anota qué detalle se ha abierto. Las páginas siguientes de la misma tabla no se repiten. */
+async function noteDetail(user: { id: string; tenantId: string }, table: string, input: DetailQuery): Promise<void> {
+  if (input.desplazamiento) return;
+  // La exportación pide de una vez el máximo de filas.
+  const exported = input.limite === 1000;
+  await auditView({
+    tenantId: user.tenantId,
+    userId: user.id,
+    action: exported ? "detalle.exportado" : "detalle.consultado",
+    entity: "detail",
+    entityId: table,
+    detail: { desde: input.periodo.desde, hasta: input.periodo.hasta, filtros: input.filtros, ...(input.busqueda ? { busqueda: input.busqueda } : {}) },
+    ip: await clientIp(),
+  });
+}
+
 export type EntriesResult = { ok: true; data: Entries } | { ok: false; error: string };
 
 /** Apuntes para la tabla de detalle. El tenant sale de la sesión, nunca de la petición. */
@@ -27,8 +54,11 @@ export async function loadEntries(input: unknown): Promise<EntriesResult> {
   const user = await getCurrentUser();
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "La consulta del detalle no es válida." };
+  if (!(await consume(LIMITS.detail, user.id)).ok) return { ok: false, error: TOO_MANY };
   try {
-    return { ok: true, data: await getEntries(user.tenantId, parsed.data) };
+    const data = await getEntries(user.tenantId, parsed.data);
+    await noteDetail(user, "apuntes", parsed.data);
+    return { ok: true, data };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, error: error.message };
     throw error;
@@ -55,8 +85,11 @@ export async function loadInvoices(input: unknown): Promise<InvoicesResult> {
   const user = await getCurrentUser();
   const parsed = invoicesInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "La consulta de facturas no es válida." };
+  if (!(await consume(LIMITS.detail, user.id)).ok) return { ok: false, error: TOO_MANY };
   try {
-    return { ok: true, data: await getInvoices(user.tenantId, parsed.data) };
+    const data = await getInvoices(user.tenantId, parsed.data);
+    await noteDetail(user, `facturas-${parsed.data.tipo}`, parsed.data);
+    return { ok: true, data };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, error: error.message };
     throw error;

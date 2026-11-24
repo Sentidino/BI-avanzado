@@ -99,5 +99,5 @@ export async function changePassword(_previous: UserActionState, form: FormData)
     entityId: id,
     ip: await clientIp(),
   });
-  return { ok: true, message: "Contraseña cambiada." };
+  return { ok: true, message: "Contraseña cambiada. Las sesiones que esa persona tuviera abiertas se han cerrado." };
 }

@@ -78,10 +78,19 @@ class Evaluator:
     # Nombre de cada valor de dimensión visto: labels[dimension][id] = nombre.
     labels: dict[str, dict[Any, str]] = field(default_factory=lambda: defaultdict(dict))
     _cache: dict[tuple[str, Scope], Values] = field(default_factory=dict)
+    # Respuestas ya calculadas sobre qué admite cada métrica: sin esto, las métricas que dependen
+    # unas de otras se recorren una vez por camino.
+    _memo: dict[tuple[str, str], Any] = field(default_factory=dict)
 
     # --- Qué admite cada métrica --------------------------------------------------------
 
     def supported_dimensions(self, metric_id: str) -> set[str]:
+        key = ("supported_dimensions", metric_id)
+        if key not in self._memo:
+            self._memo[key] = frozenset(self._supported_dimensions(metric_id))
+        return set(self._memo[key])
+
+    def _supported_dimensions(self, metric_id: str) -> set[str]:
         calc = self.catalog.metric(metric_id).calculo
         if isinstance(calc, LinesCalc):
             return set(SOURCES["asientos"].dimensions)
@@ -96,6 +105,12 @@ class Evaluator:
         return supported or set()
 
     def breakdown_dimensions(self, metric_id: str) -> set[str]:
+        key = ("breakdown_dimensions", metric_id)
+        if key not in self._memo:
+            self._memo[key] = frozenset(self._breakdown_dimensions(metric_id))
+        return set(self._memo[key])
+
+    def _breakdown_dimensions(self, metric_id: str) -> set[str]:
         """Dimensiones por las que se puede desglosar (no solo filtrar)."""
         calc = self.catalog.metric(metric_id).calculo
         if isinstance(calc, ConcentrationCalc):
@@ -108,6 +123,12 @@ class Evaluator:
         return self.supported_dimensions(metric_id)
 
     def is_snapshot(self, metric_id: str) -> bool:
+        key = ("is_snapshot", metric_id)
+        if key not in self._memo:
+            self._memo[key] = self._is_snapshot(metric_id)
+        return bool(self._memo[key])
+
+    def _is_snapshot(self, metric_id: str) -> bool:
         """True si alguna parte de la métrica es una foto actual, ajena al periodo."""
         calc = self.catalog.metric(metric_id).calculo
         if isinstance(calc, FactCalc):
@@ -115,6 +136,12 @@ class Evaluator:
         return any(self.is_snapshot(c) for c in self.catalog.components(metric_id))
 
     def origins(self, metric_id: str) -> set[str]:
+        key = ("origins", metric_id)
+        if key not in self._memo:
+            self._memo[key] = frozenset(self._origins(metric_id))
+        return set(self._memo[key])
+
+    def _origins(self, metric_id: str) -> set[str]:
         """Tablas de las que sale la métrica."""
         calc = self.catalog.metric(metric_id).calculo
         if isinstance(calc, LinesCalc):

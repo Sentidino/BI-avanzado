@@ -127,12 +127,34 @@ def _view(row: OdooConnection | None) -> ConnectionOut:
 
 
 def _resolve_api_key(
-    payload: ConnectionInput, row: OdooConnection | None, tenant: uuid.UUID
+    payload: ConnectionInput, row: OdooConnection | None, tenant: uuid.UUID, url: OdooUrl
 ) -> str:
     key = payload.api_key.strip()
     if key:
         return key
     if row is None or row.api_key_encrypted is None:
+        raise errors.OdooError(
+            "falta_clave", "Falta la API key.", "Escribe la API key del usuario de Odoo."
+        )
+    # La clave guardada solo viaja al servidor, la base de datos y el usuario con los que se
+    # guardó. Si cambia cualquiera de los tres hay que volver a escribirla: de otro modo, quien
+    # pueda abrir el formulario podría hacer que se enviara a un servidor suyo.
+    same_target = (
+        row.url == url.base
+        and row.database == payload.database.strip()
+        and row.login == payload.login.strip()
+    )
+    if not same_target:
+        raise errors.OdooError(
+            "falta_clave",
+            "Has cambiado el servidor, la base de datos o el usuario.",
+            "Vuelve a escribir la API key: la guardada solo vale para la conexión anterior.",
+        )
+    return _saved_api_key(row, tenant)
+
+
+def _saved_api_key(row: OdooConnection, tenant: uuid.UUID) -> str:
+    if row.api_key_encrypted is None:
         raise errors.OdooError(
             "falta_clave", "Falta la API key.", "Escribe la API key del usuario de Odoo."
         )
@@ -151,7 +173,7 @@ def _run_test(
 ) -> tuple[OdooUrl, str, dict[str, Any]]:
     """Valida, conecta e inspecciona. Devuelve la URL normalizada, la clave y el resumen."""
     url = parse_odoo_url(payload.url)
-    api_key = _resolve_api_key(payload, row, tenant)
+    api_key = _resolve_api_key(payload, row, tenant, url)
     credentials = OdooCredentials(
         database=payload.database.strip(), login=payload.login.strip(), api_key=api_key
     )
@@ -273,8 +295,7 @@ def open_saved_client(db: Session, tenant: uuid.UUID, factory: ClientFactory) ->
             "No hay una conexión a Odoo guardada.",
             "Configura la conexión en Ajustes > Conexión.",
         )
-    payload = ConnectionInput(url=row.url, database=row.database, login=row.login)
     credentials = OdooCredentials(
-        database=row.database, login=row.login, api_key=_resolve_api_key(payload, row, tenant)
+        database=row.database, login=row.login, api_key=_saved_api_key(row, tenant)
     )
     return factory(parse_odoo_url(row.url), credentials)
