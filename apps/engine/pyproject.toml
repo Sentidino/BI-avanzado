@@ -55,6 +55,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 "engine/reports/detail.py" = ["E501", "S608"]
 # Los nombres de tabla y columna salen de information_schema y van entrecomillados.
 "engine/tenant_data.py" = ["S608"]
+# Informes de CRM: el SQL solo interpola constantes del módulo; los valores van como parámetros.
+"engine/crm/*.py" = ["S608"]
 "engine/forecast/*.py" = ["E501"]
 # En los tests, las tablas de valores esperados se leen mejor en una sola línea.
 "tests/**" = ["S101", "S104", "S105", "S106", "E501", "C408"]

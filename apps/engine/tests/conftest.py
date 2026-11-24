@@ -86,3 +86,15 @@ def ledger_db() -> Iterator[tuple[Engine, str]]:
     load_ledger(engine, tenant)
     yield engine, tenant
     reset()
+
+
+@pytest.fixture
+def db(migrated_db: Engine) -> Iterator[tuple[Engine, str]]:
+    """Base migrada con un cliente vacío, para los tests del CRM."""
+    with migrated_db.begin() as conn:
+        tenant = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('crm', 'CRM') RETURNING id")
+            ).scalar_one()
+        )
+    yield migrated_db, tenant

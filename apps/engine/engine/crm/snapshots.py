@@ -66,7 +66,7 @@ def take_snapshot(db: Session, tenant: uuid.UUID, now: datetime) -> int:
                     (s.estado = 'abierta' AND COALESCE(l.active, true))
                  OR (s.estado <> 'abierta' AND l.date_closed >= :since)
                )
-            """  # noqa: S608 - _STATE es una constante del módulo
+            """
         ),
         {"t": tenant, "w": week, "now": now, "since": week - timedelta(days=7)},
     )

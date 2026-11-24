@@ -1,0 +1,58 @@
+"""Informes del módulo de CRM. La interfaz decide qué comercial ve cada usuario."""
+
+from datetime import date, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from engine.crm.activity import contracting, conversion, funnel
+from engine.crm.forecast import forecast
+from engine.routers.odoo import Db, TenantId
+
+router = APIRouter(prefix="/crm", tags=["crm"])
+MADRID = ZoneInfo("Europe/Madrid")
+
+
+class ForecastIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Solo ese comercial (usuario con cartera asignada). Sin él, toda la empresa por comercial.
+    comercial: int | None = Field(default=None, gt=0)
+
+
+@router.post("/forecast")
+def crm_forecast(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    today = datetime.now(MADRID).date()
+    return forecast(db, tenant, today, payload.comercial)
+
+
+class PeriodIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    desde: date
+    hasta: date
+    comercial: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _order(self) -> "PeriodIn":
+        if self.hasta < self.desde or (self.hasta - self.desde).days > 3 * 366:
+            raise ValueError(
+                "El periodo debe ir de una fecha a otra posterior, en tres años como mucho."
+            )
+        return self
+
+
+@router.post("/funnel")
+def crm_funnel(payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    return funnel(db, tenant, payload.desde, payload.hasta, payload.comercial)
+
+
+@router.post("/conversion")
+def crm_conversion(payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    today = datetime.now(MADRID).date()
+    return conversion(db, tenant, payload.desde, payload.hasta, today, payload.comercial)
+
+
+@router.post("/contracting")
+def crm_contracting(payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    return contracting(db, tenant, payload.desde, payload.hasta, payload.comercial)
