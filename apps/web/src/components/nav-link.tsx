@@ -11,6 +11,8 @@ type Props = {
   href: string;
   /** Destino, si no es la propia ruta. */
   to?: string;
+  /** Solo activo en esa ruta exacta, no en las que cuelgan de ella. */
+  exact?: boolean;
   children: React.ReactNode;
 };
 
@@ -31,7 +33,7 @@ function Item({ href, to, children, active }: Props & { active: boolean }) {
 
 function Current(props: Props) {
   const pathname = usePathname();
-  return <Item {...props} active={pathname === props.href || pathname.startsWith(`${props.href}/`)} />;
+  return <Item {...props} active={pathname === props.href || (!props.exact && pathname.startsWith(`${props.href}/`))} />;
 }
 
 /**
