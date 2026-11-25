@@ -258,6 +258,18 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "10 feb 2026" }).first()).toBeVisible();
 
+  // Seguimientos de hoy; una petición de no contacto suprime el recordatorio.
+  await page.goto("/crm/informes/seguimiento");
+  await expect(page.getByRole("heading", { name: "Para hoy" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  const prefs = page.locator("form", { hasText: "Canal permitido" });
+  const firstPref = prefs.locator("select").first().locator("option:not([disabled])").first();
+  await prefs.locator("select").first().selectOption((await firstPref.getAttribute("value"))!);
+  await prefs.getByRole("checkbox").check();
+  await prefs.getByRole("button", { name: "Guardar preferencia" }).click();
+  await expect(page.getByText(/no se recordará el seguimiento/)).toBeVisible();
+  await expect(page.getByRole("cell", { name: "El cliente ha pedido que no se le contacte" })).toBeVisible();
+
   // Mapa de decisión: confirmar un papel exige persona y fuente; lo guardado llega al informe.
   await page.goto("/crm/informes/decision");
   const deals = page.locator("select[name=op] option:not([disabled])");

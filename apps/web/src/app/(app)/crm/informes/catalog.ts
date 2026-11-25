@@ -9,5 +9,6 @@ export const REPORTS: Record<ReportId, { title: string; lead: string; href: stri
   contratacion: { href: "/crm/informes/contratacion", title: "Contratación y margen", lead: "¿Qué se ha contratado y con qué margen? Por comercial y línea de servicio, con las conciliaciones pendientes." },
   salud: { href: "/crm/informes/salud", title: "Salud de las propuestas", lead: "¿Qué operaciones abiertas necesitan ayuda? Última señal del comprador y del comercial, compromiso vigente y causa del aviso." },
   decision: { href: "/crm/informes/decision", title: "A quién falta incorporar para cerrar", lead: "Por oportunidad: quién pide, usa, evalúa y aprueba la compra, qué falta por confirmar y cuál es el bloqueo prioritario." },
+  seguimiento: { href: "/crm/informes/seguimiento", title: "Qué seguimiento corresponde hoy", lead: "A quién escribir o llamar hoy, por qué y por qué canal. Respeta fechas acordadas, respuestas y peticiones de no contacto." },
   referidos: { href: "/crm/informes/referidos", title: "Referidos y clientes actuales", lead: "¿Cuánto llega por recomendación y qué clientes actuales muestran una señal para ampliar?" },
 };

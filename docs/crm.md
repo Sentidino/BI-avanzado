@@ -295,9 +295,36 @@ Por oportunidad abierta. Lo ven la administración (todas) y cada comercial con 
 
 **Auditoría.** Cada guardado queda registrado (`crm.decision`) con la oportunidad y cuántos papeles están confirmados, sin nombres.
 
+### 11 · Qué seguimiento corresponde hoy
+
+Una fila por seguimiento pendiente de las oportunidades abiertas. Lo ven la administración (todos) y cada comercial con cartera (los suyos).
+
+**Qué toca y cuándo lo decide el motor**, por este orden:
+
+1. **No contactar.** Si el cliente lo ha pedido (se registra en la app), se suprime el recordatorio.
+2. **Cita confirmada.** Con una actividad pendiente de tipo reunión, cita, visita o demo con fecha futura, toca preparar la reunión, no insistir.
+3. **Respuesta humana.** Si el comprador respondió después del último intento, la cadencia se pausa y toca atender la respuesta. Una respuesta automática no pausa nada.
+4. **Fecha acordada.** La próxima actividad con fecha manda sobre la cadencia estándar.
+5. **Tres intentos sin respuesta.** Toca revisar canal o interlocutor, no un cuarto mensaje.
+6. **Cadencia estándar.** Tres días laborables tras el último intento; sin intentos, primer contacto hoy.
+
+**Otros detalles.**
+
+- **Motivo del contacto.** Propuesta enviada, referido (pedir presentación al prescriptor) u oportunidad abierta.
+- **Una cuenta, un seguimiento.** Las oportunidades de la misma cuenta con el mismo motivo se agrupan en una fila.
+- **Canal disponible.** Los canales con dato en Odoo (correo, teléfono), limitados al canal permitido que se registre en la app.
+- **Sin datos del canal.** Si una oportunidad no tiene mensajes sincronizados, se avisa de que conviene revisar antes de insistir.
+
+**Tablas.** Para hoy, próximos 7 días, sin recordatorios y medición por motivo (oportunidades, con respuesta humana y con reunión).
+
+**Preferencias de contacto.** En la misma pantalla se registra, por oportunidad, la petición de no contacto y el canal permitido (`crm_followup_prefs`, migración 0027). Queda en la auditoría (`crm.seguimiento.preferencia`).
+
+**Lectura de Claude.** Al pedirla, redacta el texto sugerido de dos frases para los seguimientos de hoy más importantes. No cambia lo que toca ni la fecha, y no sabe qué dijo el cliente: de sus mensajes solo se conoce la fecha.
+
 ### Lo que falta
 
-- **Informes 10, 11 y 13.** Necesitan más datos propios: encaje e interés de las cuentas, secuencias de seguimiento y asignación de consultas. El siguiente es el 11, «Qué seguimiento corresponde hoy».
+- **Informes 10 y 13.** Necesitan más datos propios: encaje e interés de las cuentas (configurable por cliente en Ajustes) y asignación de consultas.
+- **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
 
 ## Publicaciones de LinkedIn
