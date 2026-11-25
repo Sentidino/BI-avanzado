@@ -3,6 +3,7 @@
 import {
   Activity,
   BarChart3,
+  FileSearch,
   FileText,
   Handshake,
   Landmark,
@@ -13,6 +14,7 @@ import {
   Package,
   PhoneCall,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Sparkles,
   Target,
@@ -43,6 +45,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   linkedin: Megaphone,
   preguntar: Sparkles,
   ajustes: Settings,
+  auditoria: ShieldCheck,
+  hallazgos: FileSearch,
 };
 
 function Item({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {

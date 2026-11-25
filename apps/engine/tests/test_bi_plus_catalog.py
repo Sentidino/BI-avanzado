@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
 
 from engine.metrics.catalog import get_catalog
 
@@ -54,3 +56,43 @@ def test_los_108_kpis_tienen_equivalencia_y_las_metricas_existen() -> None:
             assert kpi["metrica"] in catalog, kpi
         if kpi["relacion"] == "variante":
             assert kpi.get("nota"), f"{kpi['id']}: una variante tiene que explicar la diferencia"
+
+
+def test_el_motor_sirve_el_catalogo_sin_ningun_control_conforme(
+    migrated_db: Engine, client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    with migrated_db.begin() as conn:
+        tenant = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('bi', 'BI') RETURNING id")
+            ).scalar_one()
+        )
+    assert client.get("/bi-plus/controles", headers=auth_headers).status_code in {400, 422}
+    response = client.get("/bi-plus/controles", headers={**auth_headers, "X-Tenant-Id": tenant})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["resumen"] == {
+        "total": 116,
+        "implementados": 0,
+        "datos": {"disponibles": 51, "parciales": 38, "sincronizar": 11, "externos": 16},
+    }
+    assert {c["estado"] for c in body["controles"]} == {"no_implementado"}
+    # Sin sincronizar: no hay corte de datos.
+    assert body["corte"] == {"sincronizacion_id": None, "fin": None, "cuadre_correcto": True}
+    assert sum(sum(f["datos"].values()) for f in body["familias"]) == 116
+    assert [f["nombre"] for f in body["familias"]][:2] == [
+        "Integridad contable",
+        "Pérdidas y ganancias",
+    ]
+
+
+def test_sin_secreto_no_hay_catalogo(client: TestClient) -> None:
+    assert client.get("/bi-plus/controles").status_code == 401
+
+
+def test_el_build_empaqueta_los_controles(tmp_path: Path) -> None:
+    from engine.build import SOURCE, bundle_catalog
+
+    bundle_catalog(SOURCE, tmp_path)
+    copied = yaml.safe_load((tmp_path / "bi-plus" / "controles.yaml").read_text(encoding="utf-8"))
+    assert len(copied["controles"]) == 116

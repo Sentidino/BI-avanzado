@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from engine import migrate
+from engine.bi_plus.controls import load_controls
 from engine.metrics.catalog import ENGINE_ROOT, load_catalog
 from engine.templates import get_templates
 
@@ -25,6 +26,9 @@ def bundle_catalog(source: Path = SOURCE, target: Path = TARGET) -> int:
     # Plantillas por sector: se copian enteras.
     if (source / "plantillas").is_dir():
         shutil.copytree(source / "plantillas", target / "plantillas", dirs_exist_ok=True)
+    # Sentidiño BI+: catálogo de controles y equivalencias de KPIs.
+    if (source / "bi-plus").is_dir():
+        shutil.copytree(source / "bi-plus", target / "bi-plus", dirs_exist_ok=True)
     # Si el catálogo no es válido, el despliegue falla aquí y no en producción.
     return len(load_catalog(target).metricas)
 
@@ -33,6 +37,7 @@ def main() -> int:
     print(f"Catálogo empaquetado: {bundle_catalog()} métricas.")
     # Una plantilla mal escrita detiene el despliegue, no falla después al aplicarla.
     print(f"Plantillas por sector: {len(get_templates())}.")
+    print(f"Controles de Sentidiño BI+: {len(load_controls().controles)}.")
     return migrate.main()
 
 

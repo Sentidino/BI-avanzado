@@ -1,0 +1,151 @@
+import type { Finding } from "@/components/bi-plus/finding-detail";
+
+/**
+ * Datos de ejemplo del laboratorio de diseño. Salen de los casos ficticios del documento 03 de la
+ * especificación: no son de ningún cliente y nunca se muestran en producción.
+ */
+const base = {
+  empresa: "Empresa de ejemplo",
+  hipotesis: [] as string[],
+  faltaEvidencia: [] as string[],
+};
+
+export const LAB_FINDINGS: Finding[] = [
+  {
+    ...base,
+    id: "h1",
+    regla: "B14",
+    reglaNombre: "Pago registrado como pago y como gasto",
+    titulo: "Un pago de 1.210 € se contabilizó además como gasto",
+    naturaleza: "anomalia",
+    severidad: "alta",
+    confianza: "media",
+    estado: "en_revision",
+    importeObservado: "1210.00",
+    impactoConfirmado: null,
+    responsable: "Responsable de contabilidad",
+    vence: "2026-12-10",
+    hechos: ["Factura de servicio de 1.000 € más 210 € de IVA registrada una vez.", "El pago de 1.210 € aparece en el banco y también en una cuenta de gasto.", "El proveedor sigue con saldo abierto."],
+    hipotesis: ["Dos servicios distintos facturados por el mismo importe.", "Un anticipo pendiente de aplicar."],
+    faltaEvidencia: ["segunda factura del proveedor, si existe"],
+    evidencia: [
+      { modelo: "Factura de proveedor", referencia: "FACT/2026/0412", fecha: "2026-10-03", importe: "1210.00" },
+      { modelo: "Apunte de banco", referencia: "BNK1/2026/0890", fecha: "2026-10-20", importe: "1210.00" },
+      { modelo: "Apunte de gasto", referencia: "MISC/2026/0133", fecha: "2026-10-20", importe: "1210.00" },
+    ],
+    impacto: [
+      { dimension: "Resultado", importe: "1210.00", nota: "Gasto de más si se confirma." },
+      { dimension: "Balance", importe: "1210.00", nota: "Deuda con el proveedor de más." },
+      { dimension: "Caja", importe: null, nota: "El banco no cambia." },
+      { dimension: "Impuestos", importe: null, nota: "Comprobar que el IVA no está duplicado." },
+    ],
+    propuesta: "Si el mayor y el extracto lo confirman: reclasificar el gasto contra el proveedor (debe proveedor 1.210 / haber gasto 1.210) y conciliar con autorización. Antes, descartar una segunda factura.",
+    pruebaCierre: "Al volver a ejecutar B14 el pago solo figura una vez y el proveedor queda sin saldo abierto por esta factura.",
+    cronologia: [
+      { fecha: "2026-11-20", quien: "Motor", que: "Detectado en la ejecución del corte de noviembre." },
+      { fecha: "2026-11-21", quien: "Responsable de contabilidad", que: "Pasa a revisión." },
+    ],
+  },
+  {
+    ...base,
+    id: "h2",
+    regla: "A01",
+    reglaNombre: "Factura de proveedor duplicada",
+    titulo: "Tres facturas de proveedor con la misma referencia y NIF",
+    naturaleza: "anomalia",
+    severidad: "critica",
+    confianza: "alta",
+    estado: "abierto",
+    importeObservado: "12480.00",
+    impactoConfirmado: null,
+    responsable: null,
+    vence: null,
+    hechos: ["Misma referencia normalizada, mismo NIF y misma moneda."],
+    hipotesis: ["Una de ellas es rectificativa legítima."],
+    evidencia: [{ modelo: "Factura de proveedor", referencia: "Tres documentos", fecha: "2026-09-15", importe: "12480.00" }],
+    impacto: [{ dimension: "Balance", importe: "8320.00", nota: "Exposición máxima: dos facturas de más." }],
+    propuesta: "Comparar base, impuestos y documento original; si se confirma, detener el pago mediante el proceso habitual.",
+    pruebaCierre: "A01 no devuelve el grupo, o queda descartado con el motivo documentado.",
+    cronologia: [{ fecha: "2026-11-20", quien: "Motor", que: "Detectado." }],
+  },
+  {
+    ...base,
+    id: "h3",
+    regla: "R04",
+    reglaNombre: "Clientes con saldo acreedor",
+    titulo: "Cinco clientes con saldo a su favor sin explicar",
+    naturaleza: "anomalia",
+    severidad: "alta",
+    confianza: "media",
+    estado: "accion_pendiente",
+    importeObservado: "8250.00",
+    impactoConfirmado: "3100.00",
+    responsable: "Administración",
+    vence: "2026-12-05",
+    hechos: ["Saldo acreedor en la cuenta de clientes al corte."],
+    evidencia: [{ modelo: "Apuntes de clientes", referencia: "5 clientes", fecha: "2026-10-31", importe: "8250.00" }],
+    impacto: [{ dimension: "Balance", importe: "8250.00", nota: "Reclasificar a anticipos si procede." }],
+    propuesta: "Revisar anticipos, abonos y cobros duplicados; reclasificar según su naturaleza.",
+    pruebaCierre: "R04 sin saldos acreedores no explicados en el siguiente corte.",
+    cronologia: [{ fecha: "2026-11-18", quien: "Motor", que: "Detectado." }],
+  },
+  {
+    ...base,
+    id: "h4",
+    regla: "P09",
+    reglaNombre: "Gastos anuales íntegros en un mes",
+    titulo: "Seguro anual de 16.800 € cargado entero en octubre",
+    naturaleza: "mejora",
+    severidad: "media",
+    confianza: "alta",
+    estado: "confirmado",
+    importeObservado: "16800.00",
+    impactoConfirmado: "14000.00",
+    responsable: "Dirección financiera",
+    vence: "2026-12-31",
+    hechos: ["Póliza con cobertura de 12 meses desde octubre."],
+    evidencia: [{ modelo: "Factura de proveedor", referencia: "SEG/2026/10", fecha: "2026-10-01", importe: "16800.00" }],
+    impacto: [{ dimension: "Resultado", importe: "14000.00", nota: "Diez meses corresponden a periodos posteriores (consumo uniforme supuesto)." }],
+    propuesta: "Periodificar: 1.400 € al mes durante la cobertura, bajo la hipótesis documentada de consumo uniforme.",
+    pruebaCierre: "El gasto mensual del seguro aparece repartido en el mayor.",
+    cronologia: [{ fecha: "2026-11-15", quien: "Dirección financiera", que: "Confirmado." }],
+  },
+  {
+    ...base,
+    id: "h5",
+    regla: "B07",
+    reglaNombre: "Cobros y pagos pendientes envejecidos",
+    titulo: "18 movimientos bancarios pendientes desde hace más de 60 días",
+    naturaleza: "anomalia",
+    severidad: "alta",
+    confianza: "baja",
+    estado: "abierto",
+    importeObservado: "28340.00",
+    impactoConfirmado: null,
+    responsable: "Tesorería",
+    vence: null,
+    hechos: ["Partidas abiertas en las cuentas de cobros y pagos pendientes."],
+    faltaEvidencia: ["extracto bancario original: sin él solo cabe consistencia interna de Odoo"],
+    evidencia: [{ modelo: "Apuntes de banco", referencia: "18 movimientos", fecha: "2026-09-12", importe: "28340.00" }],
+    impacto: [{ dimension: "Caja", importe: null, nota: "Saldo en tránsito: no es dinero disponible hasta conciliarlo." }],
+    propuesta: "Contrastar con el extracto posterior, la remesa y el estado del pago.",
+    pruebaCierre: "B07 sin partidas de más de 60 días en el siguiente corte.",
+    cronologia: [{ fecha: "2026-11-20", quien: "Motor", que: "Detectado." }],
+  },
+];
+
+export const LAB_COVERAGE = { total: 116, ejecutados: 64, conformes: 47, incidencias: 9, revision: 8, sin_resultado: 52 };
+
+/** Plan de mejora de ejemplo: el contrato de acción del documento 04. */
+export const LAB_ACTIONS = [
+  { accion: "Revisar el pago duplicado de B14", responsable: "Responsable de contabilidad", plazo: "2026-12-10", beneficio: "1210.00", estado: "En curso", verificacion: "Reejecutar B14" },
+  { accion: "Periodificar el seguro anual", responsable: "Dirección financiera", plazo: "2026-12-31", beneficio: null, estado: "Pendiente", verificacion: "Mayor mensual del seguro" },
+  { accion: "Depurar saldos acreedores de clientes", responsable: "Administración", plazo: "2026-12-05", beneficio: "3100.00", estado: "Pendiente", verificacion: "Reejecutar R04" },
+];
+
+/** Fiscalidad de ejemplo: matriz por obligación del documento 05. Sin fechas ni tipos reales. */
+export const LAB_TAX = [
+  { obligacion: "IVA trimestral", periodo: "3T 2026", aplicable: "Pendiente de verificar", conciliacion: "No evaluable", fuente: "Sin fuente oficial recuperada" },
+  { obligacion: "Retenciones de profesionales", periodo: "3T 2026", aplicable: "Pendiente de verificar", conciliacion: "No evaluable", fuente: "Sin fuente oficial recuperada" },
+  { obligacion: "Impuesto sobre sociedades", periodo: "2025", aplicable: "Pendiente de verificar", conciliacion: "No evaluable", fuente: "Sin fuente oficial recuperada" },
+];
