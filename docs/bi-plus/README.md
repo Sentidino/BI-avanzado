@@ -19,5 +19,5 @@ Una rama y un pull request por fase, con vista previa y aprobación antes de pas
 | 04 | Auditoría de negocio ([04](04-diagnostico.md): diagnóstico de negocio, 04a hecha; plan de mejora, 04b hecha; rentabilidad y cobertura de costes, 04c) | En curso |
 | 05 | Fiscalidad ([05](05-fiscalidad.md): marco fiscal y control F01, 05a) | En curso |
 | 06 | Escenarios (sin empresas ficticias) | Pendiente |
-| 07 | Informes y Claude | Pendiente |
+| 07 | Informes y Claude ([07](07-asistente.md): el asistente lee BI+, 07a) | En curso |
 | 08 | Calidad, seguridad y entrega | Pendiente |

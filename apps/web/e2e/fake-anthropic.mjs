@@ -153,6 +153,22 @@ function answer(body, res) {
   if (typeof last.content === "string" && last.content.startsWith("El servidor ha rechazado")) {
     return reply(res, [{ type: "text", text: "No dispongo de esa cifra con las métricas actuales." }], "end_turn");
   }
+  // Pregunta de auditoría: lee la última revisión con la herramienta `auditoria`.
+  if (question.includes("auditoría")) {
+    if (results.length === 0) {
+      return reply(res, [{ type: "tool_use", name: "auditoria", input: { tipo: "resumen" } }], "tool_use");
+    }
+    let summary = null;
+    try {
+      summary = JSON.parse(String(results[0].content));
+    } catch {
+      summary = null;
+    }
+    const text = summary?.ejecutada
+      ? `Se han ejecutado ${summary.cobertura.ejecutados} de ${summary.cobertura.total} controles y ${summary.cobertura.sin_resultado} siguen sin resultado.`
+      : "Todavía no se ha ejecutado ninguna revisión: ningún control está conforme.";
+    return reply(res, [{ type: "text", text: `${text}\n\nPreguntas de seguimiento:\n- ¿Qué hallazgos hay pendientes?\n- ¿Qué dice el plan de mejora?` }], "end_turn");
+  }
   if (results.length === 0) {
     return reply(res, [{ type: "tool_use", name: "consultar", input: { metricas: ["ingresos", "ebitda"], periodo, granularidad: "mes" } }], "tool_use");
   }
