@@ -65,13 +65,13 @@ export function KpiCard({ kpi, href, hero }: { kpi: Kpi; href?: string; hero?: b
         <KpiDelta kpi={kpi} />
       </div>
       {kpi.serie.length > 1 ? (
-        <Sparkline values={kpi.serie.map((p) => p.valor)} className={cn("w-full", hero ? "mt-6 h-28" : "mt-3 h-9")} />
+        <Sparkline values={kpi.serie.map((p) => p.valor)} className={cn("w-full", hero ? "mt-6 min-h-28 flex-1" : "mt-3 h-9")} />
       ) : (
         <div className="mt-3 h-9" />
       )}
     </>
   );
-  const frame = "block rounded-xl border bg-card p-5";
+  const frame = cn("flex flex-col rounded-xl border bg-card p-5 shadow-xs", hero && "h-full");
   return href ? (
     <Link
       href={href}

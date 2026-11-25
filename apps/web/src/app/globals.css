@@ -39,6 +39,10 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -84,6 +88,11 @@
   --border: oklch(0.91 0.006 250);
   --input: oklch(0.87 0.008 250);
   --ring: oklch(0.6 0.15 258);
+  /* Menú lateral: un plano apenas distinto del contenido, sin competir con él. */
+  --sidebar: oklch(0.985 0.003 250);
+  --sidebar-foreground: oklch(0.21 0.02 255);
+  --sidebar-muted: oklch(0.45 0.02 255);
+  --sidebar-accent: oklch(0.94 0.01 252);
 }
 
 /* Cielo: azul gris claro, muy suave, con tarjetas blancas. Las gráficas usan los tonos del claro. */
@@ -96,6 +105,9 @@
   --accent: oklch(0.94 0.018 245);
   --border: oklch(0.885 0.014 242);
   --input: oklch(0.83 0.018 244);
+  --sidebar: oklch(0.975 0.008 242);
+  --sidebar-muted: oklch(0.43 0.025 252);
+  --sidebar-accent: oklch(0.925 0.02 245);
 }
 
 :root[data-theme="oscuro"] {
@@ -131,6 +143,10 @@
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 18%);
   --ring: oklch(0.6 0.15 258);
+  --sidebar: oklch(0.19 0.013 255);
+  --sidebar-foreground: oklch(0.95 0.005 250);
+  --sidebar-muted: oklch(0.72 0.015 250);
+  --sidebar-accent: oklch(0.26 0.016 255);
 }
 
 @layer base {
@@ -220,6 +236,17 @@
     transform: scale(0.96);
   }
 }
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* El cajón del menú entra desde el borde en el que vive. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
 .pop {
   transform-origin: top right;
   animation: pop-in 150ms var(--ease-out);
@@ -232,6 +259,11 @@
     transform: none;
   }
   @keyframes pop-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes drawer-in {
     from {
       opacity: 0;
     }
@@ -262,6 +294,8 @@
     print-color-adjust: exact;
   }
   header.material,
+  [data-sidebar],
+  [data-topbar],
   [data-filter-bar] nav,
   [data-filter-bar] form,
   [data-filter-bar] button,

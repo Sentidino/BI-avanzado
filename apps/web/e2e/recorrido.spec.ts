@@ -181,7 +181,7 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await carla.goto("/previsiones");
   await expect(carla.getByText(/no tiene acceso a Finanzas/).first()).toBeVisible();
   // El CRM sí, con los totales; el desglose por comercial es solo para administradores.
-  await nav.getByRole("link", { name: "CRM" }).click();
+  await nav.getByRole("link", { name: "Previsión", exact: true }).click();
   await expect(carla.getByRole("heading", { name: "Este mes" })).toBeVisible();
   await expect(carla.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(carla.locator("caption", { hasText: "Previsión por comercial" })).toHaveCount(0);
