@@ -5,10 +5,13 @@ export function Brand({
   className,
   name = "Sentidiño BI",
   logo = null,
+  compact = false,
 }: {
   className?: string;
   name?: string;
   logo?: string | null;
+  /** Solo el logotipo, con el nombre para lectores de pantalla (menú plegado). */
+  compact?: boolean;
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight whitespace-nowrap", className)}>
@@ -24,7 +27,7 @@ export function Brand({
           {name.trim().charAt(0).toUpperCase() || "S"}
         </span>
       )}
-      <span className="max-w-44 truncate">{name}</span>
+      <span className={compact ? "sr-only" : "max-w-44 truncate"}>{name}</span>
     </span>
   );
 }

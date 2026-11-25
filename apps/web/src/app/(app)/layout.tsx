@@ -1,118 +1,89 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Breadcrumb } from "@/components/app-shell/breadcrumb";
+import { MobileNav } from "@/components/app-shell/mobile-nav";
+import { SidebarFrame } from "@/components/app-shell/sidebar-frame";
+import { UserMenu } from "@/components/app-shell/user-menu";
 import { AssistantPanel } from "@/components/assistant/panel";
 import { AssistantProvider } from "@/components/assistant/provider";
 import { Brand } from "@/components/brand";
-import { NavLink } from "@/components/nav-link";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { Button } from "@/components/ui/button";
 import { accentCss, getBrand } from "@/lib/brand";
-import { hasRole, ROLE_LABELS } from "@/lib/roles";
+import { navFor, SIDEBAR_COOKIE } from "@/lib/nav";
+import { ROLE_LABELS } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 import { logout } from "./actions";
 
-async function UserMenu() {
-  const user = await getCurrentUser();
-  return (
-    <div className="flex items-center gap-3">
-      {/* El menú ocupa todo el ancho: quién ha entrado se dice en el botón de salir. */}
-      <form action={logout}>
-        <Button type="submit" variant="outline" size="sm" title={`${user.name} · ${ROLE_LABELS[user.role]} · ${user.email}`}>
-          Salir
-        </Button>
-      </form>
-    </div>
-  );
-}
-
-/** Marca del cliente: nombre, logotipo y color de acento. */
-async function TenantBrand() {
+/** Marca del cliente: nombre, logotipo y color de acento. Plegado el menú, solo el logotipo. */
+async function TenantBrand({ compact = false }: { compact?: boolean }) {
   const user = await getCurrentUser();
   const brand = await getBrand(user.tenantId);
   return (
-    <>
+    <Link href="/" title="Ir al inicio" className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
       {brand.color ? <style>{accentCss(brand.color)}</style> : null}
-      <Brand name={brand.name} logo={brand.logo} />
-    </>
+      <Brand name={brand.name} logo={brand.logo} compact={compact} />
+    </Link>
   );
 }
 
-function FinanceLinks() {
-  return (
-    <>
-      <NavLink href="/resumen">Resumen</NavLink>
-      <NavLink href="/resultados">Resultados</NavLink>
-      <NavLink href="/tesoreria">Tesorería</NavLink>
-      <NavLink href="/clientes">Clientes</NavLink>
-      <NavLink href="/ventas">Ventas</NavLink>
-      <NavLink href="/compras">Compras</NavLink>
-      <NavLink href="/informes">Informes</NavLink>
-      <NavLink href="/previsiones">Previsiones</NavLink>
-    </>
-  );
+/** Menú lateral de escritorio, con los módulos del usuario. Las páginas y el motor lo comprueban de nuevo. */
+async function Sidebar() {
+  const [user, jar] = await Promise.all([getCurrentUser(), cookies()]);
+  const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "plegado";
+  return <SidebarFrame groups={navFor(user)} initiallyCollapsed={collapsed} brand={<TenantBrand compact={collapsed} />} />;
 }
 
-/** Menú según los módulos del usuario. Las páginas y el motor vuelven a comprobarlo. */
-async function ModuleLinks() {
+async function TopbarStart() {
   const user = await getCurrentUser();
+  const groups = navFor(user);
   return (
     <>
-      {user.modules.includes("finanzas") ? <FinanceLinks /> : null}
-      {user.modules.includes("crm") ? <NavLink href="/crm">CRM</NavLink> : null}
-      {user.modules.length ? <NavLink href="/preguntar">Preguntar</NavLink> : null}
+      <div className="flex items-center gap-2 lg:hidden">
+        <MobileNav groups={groups} brand={<TenantBrand />} />
+        <TenantBrand />
+      </div>
+      <Breadcrumb groups={groups} />
     </>
   );
 }
 
-/** Ajustes: solo para administradores. Cada página vuelve a comprobar el rol. */
-async function AdminLinks() {
+async function TopbarUser() {
   const user = await getCurrentUser();
-  if (!hasRole(user.role, "cliente_admin")) return null;
-  return (
-    <>
-      <NavLink href="/ajustes" to="/ajustes/datos">
-        Ajustes
-      </NavLink>
-    </>
-  );
+  return <UserMenu name={user.name} email={user.email} role={ROLE_LABELS[user.role]} logout={logout} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <AssistantProvider>
-      <header className="material z-30 border-b xl:sticky xl:top-0">
-        <div className="mx-auto flex min-h-14 w-full max-w-7xl flex-wrap items-center sm:flex-nowrap justify-between gap-x-4 px-4 pt-2 sm:py-0">
-          {/* En móvil la navegación baja a su propia fila, con desplazamiento lateral. */}
-          <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
-            <Link href="/" title="Ir al inicio">
-              <Suspense fallback={<Brand />}>
-                <TenantBrand />
+      {/* Con teclado, lo primero es poder saltarse el menú. */}
+      <a
+        href="#contenido"
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Saltar al contenido
+      </a>
+      <div className="flex min-h-dvh">
+        <Suspense fallback={<aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r bg-sidebar lg:block" />}>
+          <Sidebar />
+        </Suspense>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header data-topbar className="material sticky top-0 z-30 border-b">
+            <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-4 lg:px-8">
+              <Suspense fallback={<Brand className="lg:hidden" />}>
+                <TopbarStart />
               </Suspense>
-            </Link>
-            <nav
-              aria-label="Principal"
-              className="order-last -mx-2 flex w-[calc(100%+1rem)] items-center gap-0.5 overflow-x-auto py-1 text-sm sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:py-0"
-            >
-              {/* Mientras llega el usuario se pintan los enlaces de Finanzas, que ve casi todo el mundo. */}
-              <Suspense fallback={<FinanceLinks />}>
-                <ModuleLinks />
-              </Suspense>
-              <Suspense fallback={null}>
-                <AdminLinks />
-              </Suspense>
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
-            <ThemeSwitcher />
-            <Suspense fallback={<div className="h-8 w-14 animate-pulse rounded-md bg-muted" />}>
-              <UserMenu />
-            </Suspense>
-          </div>
+              <div className="ml-auto flex items-center gap-2">
+                <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-md bg-muted" />}>
+                  <TopbarUser />
+                </Suspense>
+              </div>
+            </div>
+          </header>
+          <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none lg:px-8 lg:py-8">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main>
+      </div>
       <Suspense fallback={null}>
         <AssistantPanel />
       </Suspense>

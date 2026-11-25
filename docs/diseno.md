@@ -1,0 +1,47 @@
+# Diseño de la interfaz
+
+Evolución del diseño a partir de las instrucciones de diseño de dashboards (shadcn/ui, ECharts y TanStack Table). Se mejora la app existente por fases; no se sustituye por una plantilla.
+
+## Diagnóstico de partida
+
+Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 px) y en móvil (390 px).
+
+| Aspecto | Estado | Problema |
+| :--- | :--- | :--- |
+| Navegación | Barra superior con 11 enlaces; en móvil, tira con desplazamiento lateral | No escala con los módulos (Finanzas, CRM), no agrupa y en móvil esconde la mitad del menú |
+| Barra de filtros | Periodo, fechas, comparación, empresa y PDF en una fila que se parte | El botón PDF quedaba suelto en su propia línea; en móvil los filtros ocupaban media pantalla |
+| Tarjetas KPI | Valor, variación y minigráfica | La tarjeta destacada dejaba un hueco grande y el punto final de la minigráfica salía deformado |
+| Gráficas | ECharts 6 con componente propio (`components/charts`), tema corporativo, es-ES y EUR | Se dibujan al hacerse visibles: buena carga, pero las tarjetas se ven vacías hasta entonces |
+| Tablas | Hechas a mano, con orden y búsqueda en algunas | Sin visibilidad de columnas, paginación ni exportación de lo filtrado común |
+| Tokens | OKLCH, tres fondos (claro, cielo y oscuro), acento por cliente | Base sólida: se conserva |
+| Calidad | 0 errores de consola, 0 desbordes horizontales, 0,6–1,6 s por pantalla | — |
+
+**Dependencias.** Next 16, React 19, Tailwind 4, `radix-ui` 1.8 (incluye Dialog, DropdownMenu, Tooltip y Collapsible), ECharts 6 y Lucide. No hay TanStack Table ni TanStack Query.
+
+## Fases
+
+| Fase | Contenido | Estado |
+| :--- | :--- | :--- |
+| 1 | Menú lateral plegable, cabecera, tokens y pantalla piloto (Resumen) | En curso |
+| 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Pendiente |
+| 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Pendiente |
+| 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Pendiente |
+| 5 | Dashboards personalizables. Necesita guardar preferencias por usuario en el servidor: se plantea antes de tocar la arquitectura | Pendiente |
+
+## Fase 1: menú y pantalla piloto
+
+- **Menú lateral** agrupado por módulo (Finanzas, CRM y ventas, Herramientas), con iconos Lucide y la página actual marcada con una barra de acento.
+  - Se pliega a solo iconos, con su nombre al pasar el ratón.
+  - El estado plegado se guarda en una cookie de interfaz (`menu`), sin datos personales, para que el servidor lo pinte ya como estaba.
+  - Respeta los módulos y el rol de cada usuario. El modelo está en `lib/nav.ts`, con tests.
+- **Móvil y tableta:** cajón lateral (Radix Dialog) que se cierra al elegir una página.
+- **Cabecera:** ruta de navegación («Finanzas › Resumen») y menú de usuario con nombre, rol, correo, fondo de la aplicación y «Salir».
+- **Accesibilidad:** enlace «Saltar al contenido» como primer foco con teclado.
+- **Barra de filtros:** periodo y formulario en una fila. Debajo, las fechas en texto, los filtros activos con «Quitar todos» y el PDF a la derecha. En móvil, las fechas y la comparación se pliegan tras un botón. Sigue funcionando sin JavaScript.
+- **Tarjetas KPI:** la destacada usa todo su alto, la minigráfica tiene un área suave y el punto final ya no se deforma.
+- **CRM:** sus cuatro páginas pasan al menú lateral; desaparecen las pestañas internas.
+- **Impresión y PDF:** el menú lateral y la cabecera no se imprimen.
+
+**Sin dependencias nuevas.** Todo sale de `radix-ui` y `lucide-react`, que ya estaban instalados.
+
+**Vuelta atrás:** revertir el PR. No hay cambios en el motor ni en la base de datos.

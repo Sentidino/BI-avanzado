@@ -1,0 +1,72 @@
+/**
+ * Menú principal: grupos y enlaces según los módulos y el rol del usuario. Las páginas y el motor
+ * vuelven a comprobar el acceso; esto solo decide qué se enseña. Sin acceso a datos, para probarlo.
+ */
+import type { Module } from "@/lib/modules";
+import { hasRole, type Role } from "@/lib/roles";
+
+/** Nombre del icono (Lucide). El componente cliente lo traduce: las funciones no viajan al cliente. */
+export type NavIcon =
+  | "resumen"
+  | "resultados"
+  | "tesoreria"
+  | "clientes"
+  | "ventas"
+  | "compras"
+  | "informes"
+  | "previsiones"
+  | "hoy"
+  | "prevision"
+  | "actividad"
+  | "contratacion"
+  | "preguntar"
+  | "ajustes";
+
+export type NavItem = {
+  /** Ruta que marca el enlace como activo (y sus subrutas, salvo `exact`). */
+  href: string;
+  /** Destino, si no es la propia ruta. */
+  to?: string;
+  exact?: boolean;
+  label: string;
+  icon: NavIcon;
+};
+
+export type NavGroup = { id: string; label: string; items: NavItem[] };
+
+const FINANCE: NavItem[] = [
+  { href: "/resumen", label: "Resumen", icon: "resumen" },
+  { href: "/resultados", label: "Resultados", icon: "resultados" },
+  { href: "/tesoreria", label: "Tesorería", icon: "tesoreria" },
+  { href: "/clientes", label: "Clientes", icon: "clientes" },
+  { href: "/ventas", label: "Ventas", icon: "ventas" },
+  { href: "/compras", label: "Compras", icon: "compras" },
+  { href: "/previsiones", label: "Previsiones", icon: "previsiones" },
+  { href: "/informes", label: "Informes", icon: "informes" },
+];
+
+const CRM: NavItem[] = [
+  { href: "/crm/hoy", label: "Acción de hoy", icon: "hoy" },
+  { href: "/crm", label: "Previsión", icon: "prevision", exact: true },
+  { href: "/crm/actividad", label: "Actividad", icon: "actividad" },
+  { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },
+];
+
+export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
+  const groups: NavGroup[] = [];
+  if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
+  if (user.modules.includes("crm")) groups.push({ id: "crm", label: "CRM y ventas", items: CRM });
+  const tools: NavItem[] = [];
+  if (user.modules.length) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });
+  if (hasRole(user.role, "cliente_admin")) tools.push({ href: "/ajustes", to: "/ajustes/datos", label: "Ajustes", icon: "ajustes" });
+  if (tools.length) groups.push({ id: "herramientas", label: "Herramientas", items: tools });
+  return groups;
+}
+
+/** Si un enlace corresponde a la página actual. */
+export function isActive(item: Pick<NavItem, "href" | "exact">, pathname: string): boolean {
+  return pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
+}
+
+/** Cookie del menú plegado. Es una preferencia de interfaz, sin datos personales. */
+export const SIDEBAR_COOKIE = "menu";

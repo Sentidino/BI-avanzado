@@ -593,7 +593,7 @@ export function ReportEditor({
   const rows = Math.max(4, ...report.elementos.map((item) => item.pos.y + item.pos.h)) + 2;
   return (
     <div className="grid gap-5 [&>*]:min-w-0">
-      <div className="material sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b px-4 py-3 xl:top-14">
+      <div className="material sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b px-4 py-3 lg:-mx-8 lg:px-8">
         <Button type="button" size="sm" variant="outline" onClick={undo} disabled={!history.past.length}>
           <Undo2 aria-hidden className="size-3.5" />
           Deshacer
