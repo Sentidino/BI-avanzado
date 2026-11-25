@@ -76,3 +76,11 @@ Medido con Lighthouse 12 en local, con datos de demostración:
 
 En móvil la medida varía unos puntos entre pasadas: en tres repeticiones de las dos páginas más
 pesadas salió una vez 86.
+
+## Categoría o producto en la misma tarjeta
+
+Las tarjetas «Qué se vende» (Ventas) y «Qué se compra» (Compras y stock) llevan un selector «Por categoría / Por producto». Las dos vistas se cargan con la página, sin pasar por el asistente. En el informe es configuración: el campo `alternativa` de una gráfica de barras (dimensión, etiquetas y límite de filas). La vista por categoría sigue filtrando el resto de la página al pulsar una barra; la vista por producto es solo de consulta.
+
+«Qué se compra» usa la métrica `importe_pedidos_compra`: base sin impuestos de las líneas de pedidos de compra confirmados (estados `purchase` y `done`), por fecha del pedido. No son facturas de proveedor.
+
+Un cliente que ya haya personalizado su informe de Ventas o de Compras conserva su versión guardada; el selector se añade desde el editor o restableciendo el informe.

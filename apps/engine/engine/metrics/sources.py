@@ -180,6 +180,28 @@ SOURCES: dict[str, Source] = {
             "comercial": Dimension("f.comercial_id", "COALESCE(f.comercial, 'Sin comercial')"),
         },
     ),
+    # Pedidos de compra, línea a línea: lo único de compras que lleva producto.
+    "pedidos_compra": Source(
+        table="mart.fact_compras f",
+        joins={
+            "empresa": _JOIN_COMPANY,
+            "contacto": _JOIN_PARTNER.format(column="proveedor_id"),
+            "producto": _JOIN_PRODUCT,
+        },
+        measures={
+            "base_empresa": "f.base_empresa",
+            "cantidad": "f.cantidad",
+            "pedido_id": "f.pedido_id",
+        },
+        filters={"confirmado": ("(f.estado IN ('purchase', 'done'))", "bool")},
+        dates={"fecha": "f.fecha"},
+        dimensions={
+            "empresa": _COMPANY,
+            "proveedor": Dimension("f.proveedor_id", _PARTNER_LABEL, ("contacto",)),
+            "producto": _PRODUCT,
+            "categoria": _CATEGORY,
+        },
+    ),
     "stock": Source(
         table="mart.fact_stock f",
         joins={"empresa": _JOIN_COMPANY, "producto": _JOIN_PRODUCT},

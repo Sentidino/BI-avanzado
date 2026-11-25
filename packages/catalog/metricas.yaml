@@ -492,6 +492,20 @@ metricas:
       fecha: fecha
       filtros: [{campo: tipo, valor: compra}]
 
+  - id: importe_pedidos_compra
+    nombre: Importe de pedidos de compra
+    descripcion: Base imponible de los pedidos de compra confirmados en el periodo, en la moneda de la empresa. Se puede desglosar por producto, categoría y proveedor. Requiere el módulo de Compras de Odoo. No coincide con «Compras», que suma las facturas de proveedor recibidas.
+    categoria: compras
+    unidad: moneda
+    sentido: neutro
+    calculo:
+      tipo: hecho
+      fuente: pedidos_compra
+      agregacion: suma
+      campo: base_empresa
+      fecha: fecha
+      filtros: [{campo: confirmado, valor: true}]
+
   - id: valor_inventario
     nombre: Valor del inventario
     descripcion: Valor de las existencias en almacén según Odoo, hoy. Se puede desglosar por producto, categoría y ubicación.

@@ -93,6 +93,13 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
     await expect(page.locator("main")).toContainText("€");
     await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   }
+  // Ventas por categoría o por producto, con un selector en la tarjeta y sin pasar por la IA.
+  const whatSells = page.locator("section", { has: page.getByRole("heading", { name: "Qué se vende", exact: true }) }).first();
+  await whatSells.getByRole("button", { name: "Por producto" }).click();
+  await expect(whatSells.getByRole("button", { name: "Por producto" })).toHaveAttribute("aria-pressed", "true");
+  await expect(whatSells.getByText("Los productos con más importe de pedidos")).toBeVisible();
+  await whatSells.getByRole("button", { name: "Tabla" }).click();
+  await expect(whatSells.getByRole("columnheader", { name: "Producto" })).toBeVisible();
   // El Odoo simulado no tiene compras: la página lo dice, sin error.
   await page.goto("/compras?periodo=anio");
   await page.locator("main footer").waitFor();

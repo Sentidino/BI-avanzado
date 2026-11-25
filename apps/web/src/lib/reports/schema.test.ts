@@ -88,3 +88,18 @@ describe("esquema de informe", () => {
     expect(clientes && referencedMetrics(clientes).some((use) => use.dimension === "antiguedad")).toBe(true);
   });
 });
+
+describe("vista alternativa de una gráfica de barras", () => {
+  it("los informes de partida de Ventas y Compras traen el selector por producto", () => {
+    for (const [slug, id] of [["ventas", "categorias"], ["compras", "que-se-compra"]] as const) {
+      const report = reportSchema.parse(DEFAULT_REPORTS.find((item) => item.slug === slug));
+      const element = report.elementos.find((item) => item.id === id);
+      expect(element?.tipo === "grafica" && element.forma === "barras" && element.alternativa?.dimension).toBe("producto");
+    }
+  });
+  it("la dimensión alternativa cuenta como métrica usada, para validarla contra el catálogo", () => {
+    const report = reportSchema.parse(DEFAULT_REPORTS.find((item) => item.slug === "compras"));
+    const used = referencedMetrics(report).filter((item) => item.metric === "importe_pedidos_compra").map((item) => item.dimension);
+    expect(used).toEqual(["categoria", "producto"]);
+  });
+});
