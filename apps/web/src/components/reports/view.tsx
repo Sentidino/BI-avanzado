@@ -374,7 +374,7 @@ function Bars({ element, rows, context }: { element: BarsElement; rows: Breakdow
     <ChartCard
       title={texts.title}
       description={texts.description}
-      table={{ columns: [element.columna, element.columna_valor], rows: rows.map((row) => [row.nombre, formatEurosExact(row.valor)]) }}
+      table={{ columns: [element.columna, element.columna_valor], rows: rows.map((row) => [row.nombre, formatEurosExact(row.valor)]), links: bars.map((bar) => bar.href) }}
     >
       {bars.length ? (
         <HBarChart rows={bars} label={texts.title} totalLabel={element.total} />
@@ -406,7 +406,7 @@ function Lines({ element, context }: { element: LinesElement; context: Context }
     <ChartCard
       title={element.titulo ?? "Gastos por partida"}
       description={element.descripcion}
-      table={{ columns: ["Partida", "Importe"], rows: rows.map((row) => [row.nombre, formatEurosExact(row.valor)]) }}
+      table={{ columns: ["Partida", "Importe"], rows: rows.map((row) => [row.nombre, formatEurosExact(row.valor)]), links: rows.map((row) => row.href) }}
     >
       {rows.length ? (
         <HBarChart rows={rows} label="Gastos del periodo por partida" totalLabel={element.total} />
@@ -441,6 +441,7 @@ function Bridge({ element, context }: { element: BridgeElement; context: Context
       table={{
         columns: ["Concepto", "Importe"],
         rows: steps.map((step) => [step.tipo === "paso" ? `   ${step.nombre}` : step.nombre.toUpperCase(), formatEurosExact(step.valor)]),
+        links: steps.map((step) => (step.linea ? href(step.linea) : null)),
       }}
     >
       <BridgeChart

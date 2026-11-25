@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { engineFilters, filterHref, parseFilters } from "./filters";
+import { engineFilters, filterHref, isCustomized, parentPeriod, parseFilters } from "./filters";
 
 const today = "2026-11-21";
 
@@ -51,5 +51,38 @@ describe("engineFilters", () => {
     const state = parseFilters({ empresa: "3", linea: "personal", cuenta: "640000" }, today);
     expect(engineFilters(state)).toEqual({ empresa: [3] });
     expect(engineFilters(state, ["linea", "cuenta"])).toEqual({ empresa: [3], linea: ["personal"], cuenta: [640000] });
+  });
+});
+
+describe("parentPeriod", () => {
+  const base = { preset: "personalizado" as const, comparison: "periodo_anterior" as const, grain: "mes" as const, company: null, cross: {} };
+  it("de un mes sube a su trimestre, por meses", () => {
+    expect(parentPeriod({ ...base, range: { desde: "2026-08-01", hasta: "2026-08-31" } })).toEqual({
+      range: { desde: "2026-07-01", hasta: "2026-09-30" },
+      grain: "mes",
+      label: "tercer trimestre de 2026",
+    });
+  });
+  it("de un trimestre sube a su año, por trimestres", () => {
+    expect(parentPeriod({ ...base, range: { desde: "2026-04-01", hasta: "2026-06-30" } })).toEqual({
+      range: { desde: "2026-01-01", hasta: "2026-12-31" },
+      grain: "trimestre",
+      label: "2026",
+    });
+  });
+  it("un año, un rango libre o tres meses que no son trimestre no tienen nivel superior", () => {
+    expect(parentPeriod({ ...base, range: { desde: "2026-01-01", hasta: "2026-12-31" } })).toBeNull();
+    expect(parentPeriod({ ...base, range: { desde: "2026-02-10", hasta: "2026-03-31" } })).toBeNull();
+    expect(parentPeriod({ ...base, range: { desde: "2026-02-01", hasta: "2026-04-30" } })).toBeNull();
+    expect(parentPeriod({ ...base, range: { desde: "2024-02-01", hasta: "2024-02-29" } })?.label).toBe("primer trimestre de 2024");
+  });
+});
+
+describe("isCustomized", () => {
+  it("solo la vista inicial no se considera personalizada", () => {
+    const initial = parseFilters({}, "2026-11-25");
+    expect(isCustomized(initial)).toBe(false);
+    expect(isCustomized({ ...initial, cross: { cliente: "7" } })).toBe(true);
+    expect(isCustomized(parseFilters({ periodo: "mes" }, "2026-11-25"))).toBe(true);
   });
 });

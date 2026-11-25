@@ -1,12 +1,18 @@
 "use client";
 
 import { ChartColumn, Sparkles, Table2 } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import { useAssistant } from "@/components/assistant/provider";
 import { cn } from "@/lib/utils";
 
-export type TableData = { columns: string[]; rows: (string | null)[][] };
+export type TableData = {
+  columns: string[];
+  rows: (string | null)[][];
+  /** Enlace de cada fila: la misma profundización que un clic en la gráfica, también con teclado. */
+  links?: (string | null | undefined)[];
+};
 
 export function LegendItem({ color, label, line }: { color: string; label: string; line?: boolean }) {
   return (
@@ -110,7 +116,13 @@ export function ChartCard({
                     {row.map((cell, c) =>
                       c === 0 ? (
                         <th key={c} scope="row" className="py-2 pr-4 text-left font-normal">
-                          {cell}
+                          {table.links?.[r] ? (
+                            <Link href={table.links[r]!} scroll={false} className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                              {cell}
+                            </Link>
+                          ) : (
+                            cell
+                          )}
                         </th>
                       ) : (
                         <td key={c} className="py-2 pr-4 text-right">
