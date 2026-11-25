@@ -119,6 +119,15 @@ La tabla «hoy» trae una fila por seguimiento pendiente, con lo que toca según
 - Usa solo el canal disponible de cada fila. Si no hay canal, dilo.
 - No inventes lo que dijo el cliente: de sus mensajes solo se conoce la fecha.
 - En limitaciones, di si faltan mensajes sincronizados y conviene revisar antes de insistir.`,
+  prioridad: `# Informe: a qué leads dedicar tiempo esta semana
+La tabla «cola» ya viene ordenada por la app, con encaje e interés valorados por separado. No cambies el orden ni los niveles.
+- En acciones, para las primeras cuentas de la cola (cinco como mucho): la próxima acción de su fila, concretada con su evidencia fechada.
+- Las solicitudes sin respuesta y los compromisos con fecha van primero.
+- «Desconocido» significa que faltan datos, no que el encaje o el interés sean bajos. Si falta evidencia en los dos ejes, propone enriquecer un único dato: el que indica la fila.
+- Nunca conviertas la prioridad en una probabilidad de cierre ni en una previsión de ventas.
+- Un contacto nuestro mide esfuerzo comercial, no interés del comprador.
+- Con la tabla «cohortes», di si hay muestra para evaluar la regla; con pocas cuentas, dilo.
+- Si no hay criterios de encaje configurados, dilo en limitaciones.`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.

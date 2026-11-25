@@ -22,6 +22,7 @@ from engine.crm.period_reports import (
     conversion_report,
     referrals_report,
 )
+from engine.crm.priority import priority
 from engine.crm.reports import changes, direction
 from engine.routers.odoo import Db, TenantId
 
@@ -210,3 +211,9 @@ def crm_report_decision(payload: CallIn, tenant: TenantId, db: Db) -> dict[str, 
 def crm_report_followups(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     """Informe 11: qué seguimiento corresponde hoy. Con `comercial`, solo su cartera."""
     return followups(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+@router.post("/reports/prioridad")
+def crm_report_priority(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 10: a qué leads dedicar tiempo. Con `comercial`, solo su cartera."""
+    return priority(db, tenant, datetime.now(MADRID).date(), payload.comercial)

@@ -321,9 +321,42 @@ Una fila por seguimiento pendiente de las oportunidades abiertas. Lo ven la admi
 
 **Lectura de Claude.** Al pedirla, redacta el texto sugerido de dos frases para los seguimientos de hoy más importantes. No cambia lo que toca ni la fecha, y no sabe qué dijo el cliente: de sus mensajes solo se conoce la fecha.
 
+### 10 · A qué leads dedicar tiempo esta semana
+
+Cola de leads y oportunidades abiertos, con dos ejes valorados por separado. Lo ven la administración (todas las cuentas) y cada comercial con cartera (las suyas).
+
+**Encaje.** Lo define cada cliente en **Ajustes > Encaje** (decisión de Sentidiño): sectores prioritarios, zonas prioritarias y banda de plantilla (`crm_fit_config`, migración 0028).
+
+- **Alto** si la cuenta cumple todos los criterios configurados; **bajo** si incumple alguno; **desconocido** si falta algún dato o no hay criterios.
+- El sector y la zona salen del contacto de Odoo. Si faltan, se usan los registrados en la app.
+- La plantilla no está en Odoo: se registra en la app, en la misma pantalla del informe (`crm_account_facts`).
+- Los sectores y las zonas se comparan sin tildes ni mayúsculas.
+
+**Interés.** Señales del comprador con fecha.
+
+- **Alto** si hay una respuesta suya dentro de la vigencia configurada (30 días por defecto) o una reunión futura. Sin señal vigente, **desconocido**.
+- Un correo o una llamada nuestros miden esfuerzo comercial, no interés.
+- De los mensajes solo se usa la fecha, nunca el contenido.
+
+**Orden de la cola y próxima acción:**
+
+| Grupo | Próxima acción |
+| :--- | :--- |
+| Solicitud sin respuesta | Responder hoy y aclarar la necesidad |
+| Encaje alto e interés alto | Preparar la conversación de cualificación |
+| Interés alto, encaje por confirmar | Responder y aclarar la necesidad y el tamaño |
+| Encaje alto, interés desconocido | Identificar interlocutor y vía de entrada |
+| Sin evidencia en los dos ejes | Enriquecer un único dato: el primero que falta |
+| Encaje bajo | No dedicar tiempo esta semana salvo señal nueva |
+
+Dentro de cada grupo van primero los compromisos con fecha. **La prioridad ordena el trabajo; no es una probabilidad de cierre**, y la lectura de Claude tiene prohibido convertirla en una.
+
+**Para evaluar la regla.** Una tabla da, por grupo, cuántas cuentas hay, cuántas han respondido alguna vez y cuántas tienen alguna reunión.
+
 ### Lo que falta
 
-- **Informes 10 y 13.** Necesitan más datos propios: encaje e interés de las cuentas (configurable por cliente en Ajustes) y asignación de consultas.
+- **Informe 13.** Reparto de consultas y tiempo de primera atención: necesita registrar la entrada, la asignación y la primera gestión de cada consulta.
+- **Interés por otros canales.** Las peticiones de demo o de propuesta que no pasan por el correo de Odoo no se ven como señal de interés.
 - **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
 

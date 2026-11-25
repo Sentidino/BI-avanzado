@@ -258,6 +258,26 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "10 feb 2026" }).first()).toBeVisible();
 
+  // Encaje: la administración define el criterio y un dato de la cuenta lo hace evaluable.
+  await page.goto("/ajustes/encaje");
+  await page.getByLabel("Plantilla mínima").fill("200");
+  await page.getByLabel("Plantilla máxima").fill("100");
+  await page.getByRole("button", { name: "Guardar criterios" }).click();
+  await expect(page.getByText(/mínima no puede ser mayor/)).toBeVisible();
+  await page.getByLabel("Plantilla mínima").fill("20");
+  await page.getByRole("button", { name: "Guardar criterios" }).click();
+  await expect(page.getByText("Criterios de encaje guardados.")).toBeVisible();
+  await page.goto("/crm/informes/prioridad");
+  await expect(page.getByRole("heading", { name: "Cola de la semana" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Alto", exact: true })).toHaveCount(0);
+  const facts = page.locator("form", { hasText: "Plantilla" }).filter({ hasText: "Cuenta" });
+  const firstAccount = facts.locator("select option:not([disabled])").first();
+  await facts.locator("select").selectOption((await firstAccount.getAttribute("value"))!);
+  await facts.getByLabel("Plantilla").fill("50");
+  await facts.getByRole("button", { name: "Guardar datos" }).click();
+  await expect(page.getByText("Datos de la cuenta guardados.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Alto", exact: true }).first()).toBeVisible();
+
   // Seguimientos de hoy; una petición de no contacto suprime el recordatorio.
   await page.goto("/crm/informes/seguimiento");
   await expect(page.getByRole("heading", { name: "Para hoy" })).toBeVisible();

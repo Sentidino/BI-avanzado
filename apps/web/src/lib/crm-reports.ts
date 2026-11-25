@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -90,6 +90,7 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
   if (!access.ok) throw new EngineError("restricted", access.message);
   if (informe === "direccion") return parse(await engineFetch("/crm/reports/direccion", { method: "POST", tenantId }));
   if (informe === "cambios") return parse(await engineFetch("/crm/reports/cambios", { method: "POST", tenantId, body: params ?? { ventana: "mes" } }));
+  if (informe === "prioridad") return parse(await engineFetch("/crm/reports/prioridad", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "seguimiento") return parse(await engineFetch("/crm/reports/seguimiento", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "salud") return parse(await engineFetch("/crm/reports/salud", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "decision") {
@@ -108,6 +109,6 @@ export function paramsKey(report: CrmReport): string {
   if (report.informe === "cambios") return `${report.ventana ?? "mes"}|${report.semana_a ?? ""}|${report.semana_b ?? ""}`;
   if (report.informe === "direccion") return "";
   if (report.informe === "decision") return `${report.oportunidad ?? ""}`;
-  if (report.informe === "salud" || report.informe === "seguimiento") return `${report.corte}|${report.comercial ?? "todos"}`;
+  if (report.informe === "salud" || report.informe === "seguimiento" || report.informe === "prioridad") return `${report.corte}|${report.comercial ?? "todos"}`;
   return `${report.desde ?? ""}|${report.hasta ?? ""}|${report.comercial ?? "todos"}`;
 }
