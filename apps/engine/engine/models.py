@@ -221,6 +221,25 @@ class CrmAlert(Base):
     cerrado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ReportLayout(Base):
+    """Disposición personal de un informe: orden y bloques ocultos. Solo presentación: no cambia
+    qué datos ve el usuario. Versionada para poder cambiar el esquema sin romper lo guardado."""
+
+    __tablename__ = "report_layouts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    report_slug: Mapped[str] = mapped_column(String(80), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    version: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))
+    orden: Mapped[list[str]] = mapped_column(JSONB)
+    ocultos: Mapped[list[str]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 

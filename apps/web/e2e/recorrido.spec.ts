@@ -240,6 +240,27 @@ test("acción de hoy: avisos del motor de reglas, que se atienden sin tocar Odoo
   }
 });
 
+test("personalizar: cada usuario ordena y oculta los bloques de su pantalla", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/resumen");
+  const blocks = page.locator("[data-element]");
+  const before = await blocks.count();
+  await page.getByRole("button", { name: "Personalizar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Personalizar esta pantalla" });
+  const first = dialog.getByRole("button", { name: /^Ocultar «/ }).first();
+  const hiddenName = ((await first.getAttribute("aria-label")) ?? "").replace(/^Ocultar /, "");
+  await first.click();
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(blocks).toHaveCount(before - 1);
+  await page.getByRole("button", { name: /Personalizar/ }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: `Mostrar ${hiddenName}` })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Restablecer" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(blocks).toHaveCount(before);
+});
+
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ajustes/sentidino");

@@ -50,6 +50,7 @@ import type {
   TextElement,
   TrendElement,
 } from "@/lib/reports/schema";
+import { applyLayout, flowWidths, type Layout } from "@/lib/reports/layout";
 import { RESTRICTED_MESSAGE } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
@@ -588,8 +589,11 @@ export async function ReportView({
   path,
   tenantId,
   searchParams,
+  layout = null,
 }: {
   report: ReportConfig;
+  /** Disposición personal del usuario: orden y bloques ocultos. */
+  layout?: Layout | null;
   /** Ruta en la que se muestra: los filtros y los clics enlazan con ella. */
   path: string;
   tenantId: string;
@@ -597,7 +601,8 @@ export async function ReportView({
 }) {
   const today = todayInMadrid();
   const state = viewState(report, searchParams, today);
-  const elements = [...report.elementos].sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+  // Los bloques ocultos ni se piden al motor.
+  const { elements, personalized } = applyLayout(report.elementos, layout);
   const needsTotals = elements.some((el) => el.tipo === "grafica" && (el.forma === "cascada" || el.forma === "partidas"));
   const needsDecisions = elements.some((el) => el.tipo === "decisiones");
 
@@ -664,6 +669,7 @@ export async function ReportView({
         ((item.tipo === "apuntes" || item.tipo === "facturas") && item.inicial.total.filas > 0),
     ) || Object.values(totals).some((value) => Number(value ?? 0) !== 0);
   const rows = gridRows(elements);
+  const spans = personalized ? flowWidths(elements.map((element) => element.pos.w)) : [];
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
@@ -691,10 +697,13 @@ export async function ReportView({
                 data-element={element.id}
                 className="grid scroll-mt-52 content-start lg:[grid-column:var(--col)] lg:[grid-row:var(--row)] [&>*]:min-w-0 empty:hidden"
                 style={
-                  {
-                    "--col": `${element.pos.x + 1} / span ${element.pos.w}`,
-                    "--row": `${row?.start ?? 1} / ${row?.end ?? 2}`,
-                  } as React.CSSProperties
+                  // Con disposición personal, los bloques fluyen en su orden con su ancho, sin huecos.
+                  (personalized
+                    ? { "--col": `span ${spans[index] ?? element.pos.w}`, "--row": "auto" }
+                    : {
+                        "--col": `${element.pos.x + 1} / span ${element.pos.w}`,
+                        "--row": `${row?.start ?? 1} / ${row?.end ?? 2}`,
+                      }) as React.CSSProperties
                 }
               >
                 <Element element={element} data={item} context={context} />

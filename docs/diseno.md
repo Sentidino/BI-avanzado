@@ -26,7 +26,7 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 | 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Hecho |
 | 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Hecho |
 | 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Hecho |
-| 5 | Dashboards personalizables. Necesita guardar preferencias por usuario en el servidor: se plantea antes de tocar la arquitectura | Pendiente |
+| 5 | Dashboards personalizables: cada usuario ordena y oculta los bloques de sus pantallas | Hecho |
 
 ## Fase 1: menú y pantalla piloto
 
@@ -102,4 +102,14 @@ Esta fase añade:
 - **Accesibilidad.** Cabeceras con botón de orden y `aria-sort`, y la primera columna como cabecera de fila.
 
 **Qué no se hace y por qué.** No se usan virtualización, agrupación, filas expandibles ni ajuste de anchura de columnas: con estos volúmenes no aportan. Tampoco hay edición: el módulo es de solo lectura.
+
+## Fase 5: pantallas personalizables
+
+**Decisión de Sentidiño:** cada usuario puede **ordenar y ocultar** los bloques de sus pantallas. No hay arrastre ni cambio de tamaño libre: no se añade React Grid Layout y las pantallas siguen siendo legibles e imprimibles.
+
+- **Dónde se guarda.** En la tabla `report_layouts` (migración 0021): una fila por usuario e informe, con orden, bloques ocultos y versión del esquema. Nada se guarda en el navegador. La tabla lleva `tenant_id`, así que entra en la exportación y el borrado de datos del cliente.
+- **Qué cambia.** Solo la presentación: las cifras, los permisos y el ámbito de datos son los mismos. Los bloques ocultos ni se piden al motor.
+- **Robustez.** Si el administrador añade un bloque al informe, aparece al final y visible. Los que ya no existen se ignoran, y una versión de esquema desconocida se descarta. El servidor valida que el orden recibido contiene exactamente los bloques reales y que al menos uno queda visible.
+- **Rejilla.** Con disposición personal, los bloques se colocan en su orden en filas de 12 columnas. Si una fila no se llena porque se ha ocultado un bloque, sus bloques se ensanchan en proporción y no quedan huecos. En móvil, una columna.
+- **Interfaz.** Un botón «Personalizar» en la cabecera de cada informe, con un punto si hay cambios guardados. Abre un panel con subir, bajar y mostrar u ocultar por bloque, «Guardar» y «Restablecer». Se usa igual con teclado, en móvil y con lector de pantalla.
 
