@@ -242,8 +242,8 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await createAction("Renegociar proveedor", "60.000");
   // Ejemplo de la especificación: 60.000 al año, 15.000 de coste inicial y efecto desde julio.
   await expect(page.getByRole("heading", { level: 2, name: "Renegociar proveedor" })).toBeVisible();
-  await expect(page.getByText("Neto del primer año").locator("xpath=following-sibling::dd")).toHaveText("15.000,00 €");
-  await expect(page.getByText("Bruto del primer año (6 meses)").locator("xpath=following-sibling::dd")).toHaveText("30.000,00 €");
+  await expect(page.getByText("Neto del primer año", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("15.000,00 €");
+  await expect(page.getByText("Bruto del primer año (6 meses)", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("30.000,00 €");
   await page.goto("/bi-plus/plan");
   await createAction("Cambiar de proveedor", "40.000");
   await expect(page.getByRole("heading", { level: 2, name: "Cambiar de proveedor" })).toBeVisible();
