@@ -108,6 +108,43 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
           </div>
 
           <div className="grid gap-3">
+            <SectionTitle title="Rentabilidad y cobertura de costes" lead="Margen solo donde hay coste vinculado. Sin coste, no hay margen." />
+            <p className="text-sm">
+              {company.rentabilidad.cobertura.porcentaje === null
+                ? "Sin ventas que cubrir."
+                : `El ${formatPercent(Number(company.rentabilidad.cobertura.porcentaje) * 100)} de las ventas (${formatEurosExact(company.rentabilidad.cobertura.ventas_con_coste)} de ${formatEurosExact(company.rentabilidad.cobertura.ventas_empresa)}) tiene un coste de ventas vinculado.`}
+            </p>
+            {(
+              [
+                ["productos", "Producto", company.rentabilidad.productos],
+                ["clientes", "Cliente", company.rentabilidad.clientes],
+              ] as const
+            ).map(([kind, label, rows]) => (
+              <DataTable
+                key={kind}
+                caption={`Rentabilidad por ${kind === "productos" ? "producto" : "cliente"} de ${company.empresa ?? "la empresa"}`}
+                rowKey="id"
+                search={`Busca un ${label.toLowerCase()}`}
+                exportName={`rentabilidad-por-${kind === "productos" ? "producto" : "cliente"}`}
+                pageSize={10}
+                columns={[
+                  { id: "nombre", label, kind: "text", hideable: false },
+                  { id: "ventas", label: "Ventas", kind: "money" },
+                  { id: "coste", label: "Coste vinculado", kind: "money", empty: "Sin coste" },
+                  { id: "margen", label: "Margen", kind: "money", empty: "No evaluable" },
+                  { id: "margen_pct", label: "Margen %", kind: "percent", empty: "No evaluable" },
+                ]}
+                rows={rows.map((row) => ({ id: String(row.id), nombre: row.nombre, ventas: row.ventas, coste: row.coste, margen: row.margen, margen_pct: row.margen_pct }))}
+              />
+            ))}
+            <ul className="grid list-disc gap-1 pl-5 text-[13px] text-muted-foreground">
+              {company.rentabilidad.notas.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="grid gap-3">
             <SectionTitle title="Liberación de circulante" lead="Capital que se liberaría una sola vez. No es beneficio ni caja recurrente." />
             <div className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full min-w-[560px] text-sm">

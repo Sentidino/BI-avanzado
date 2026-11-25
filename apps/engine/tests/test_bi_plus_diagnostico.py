@@ -149,3 +149,95 @@ def test_endpoint_con_el_libro_de_prueba_y_empresas_separadas(
         client.get("/bi-plus/diagnostico", headers=headers, params={"dias_cobro": 400}).status_code
         == 422
     )
+
+
+def test_sin_coste_vinculado_no_hay_margen_ficticio() -> None:
+    from engine.bi_plus.diagnostico import Margin, profitability
+
+    products = [
+        Margin(1, "Con coste", D(1000), D(600), 3),
+        Margin(2, "Sin coste", D(500), D(0), 0),
+    ]
+    result = profitability(products, [Margin(9, "Cliente sin coste", D(800), D(0), 0)], D(1800))
+    by_name = {p["nombre"]: p for p in result["productos"]}
+    assert (
+        by_name["Con coste"]["margen"] == "400.00"
+        and by_name["Con coste"]["margen_pct"] == "0.4000"
+    )
+    # Sin coste vinculado: ni margen, ni porcentaje, ni coste: nunca un margen del 100 %.
+    sin = by_name["Sin coste"]
+    assert sin["margen"] is None and sin["margen_pct"] is None and sin["coste"] is None
+    assert sin["con_coste"] is False
+    assert result["clientes"][0]["margen"] is None
+    # Cobertura: solo 1.000 de 1.800 de ventas tienen coste vinculado.
+    assert result["cobertura"] == {
+        "ventas_empresa": "1800.00",
+        "ventas_con_coste": "1000.00",
+        "porcentaje": "0.5556",
+    }
+    assert any("No evaluable" in n for n in result["notas"])
+
+
+def test_margen_negativo_y_ventas_cero() -> None:
+    from engine.bi_plus.diagnostico import Margin, profitability
+
+    result = profitability(
+        [Margin(1, "Pierde", D(100), D(150), 1), Margin(2, "Solo coste", D(0), D(40), 1)],
+        [],
+        D(100),
+    )
+    by_name = {p["nombre"]: p for p in result["productos"]}
+    assert by_name["Pierde"]["margen"] == "-50.00" and by_name["Pierde"]["margen_pct"] == "-0.5000"
+    assert (
+        by_name["Solo coste"]["margen"] == "-40.00" and by_name["Solo coste"]["margen_pct"] is None
+    )
+    assert profitability([], [], D(0))["cobertura"]["porcentaje"] is None
+
+
+def test_endpoint_incluye_rentabilidad_con_coste_vinculado_a_producto_y_cliente(
+    db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    engine, tenant = db
+    load_ledger(engine, tenant)
+    headers = {**auth_headers, "X-Tenant-Id": tenant}
+    insert(engine, "raw.product_product", tenant_id=tenant, odoo_id=88, name="Con coste")  # fmt: skip
+    insert(engine, "raw.product_product", tenant_id=tenant, odoo_id=89, name="Sin coste")  # fmt: skip
+    day = date.today() - timedelta(days=20)
+    # Venta de 1.000 y coste de 600 de «Con coste» al cliente 10; venta de 500 de «Sin coste».
+    for number, (account, balance, product, partner) in enumerate(
+        [(700000, "-1000.00", 88, 10), (600000, "600.00", 88, 10), (700000, "-500.00", 89, 11)]
+    ):
+        insert(
+            engine,
+            "raw.account_move_line",
+            tenant_id=tenant,
+            odoo_id=991000 + number,
+            move_id=991000 + number,
+            date=day,
+            company_id=1,
+            parent_state="posted",
+            account_id=account,
+            product_id=product,
+            partner_id=partner,
+            journal_id=1,
+            debit=max(Decimal(balance), Decimal(0)),
+            credit=max(-Decimal(balance), Decimal(0)),
+            balance=Decimal(balance),
+            display_type="product",
+        )
+    body = client.get("/bi-plus/diagnostico", headers=headers).json()
+    [company] = [e for e in body["empresas"] if e["empresa_id"] == 1]
+    products = {p["nombre"]: p for p in company["rentabilidad"]["productos"]}
+    assert (
+        products["Con coste"]["margen"] == "400.00" and products["Con coste"]["con_coste"] is True
+    )
+    assert products["Sin coste"]["margen"] is None and products["Sin coste"]["ventas"] == "500.00"
+    clients = {c["id"]: c for c in company["rentabilidad"]["clientes"]}
+    # El cliente 10 tiene además ventas del libro de prueba: el margen es sus ventas menos el
+    # coste vinculado (600), y el cliente 11 no tiene ningún coste vinculado.
+    assert clients[10]["con_coste"] is True
+    assert Decimal(clients[10]["margen"]) == Decimal(clients[10]["ventas"]) - Decimal("600.00")
+    assert clients[11]["margen"] is None and clients[11]["con_coste"] is False
+    coverage = company["rentabilidad"]["cobertura"]
+    assert Decimal(coverage["ventas_con_coste"]) >= Decimal("1000.00")
+    assert Decimal(coverage["ventas_con_coste"]) < Decimal(coverage["ventas_empresa"])
