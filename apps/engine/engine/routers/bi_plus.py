@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from engine.bi_plus import audit
 from engine.bi_plus.controls import controls_view, data_cut
+from engine.bi_plus.diagnostico import diagnostico
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/bi-plus", tags=["bi-plus"])
@@ -189,3 +190,20 @@ def assign_finding(tenant: TenantId, db: Db, finding_id: int, body: AssignBody) 
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error
+
+
+@router.get("/diagnostico")
+def diagnostic(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    dias_cobro: Annotated[int, Query(ge=0, le=365)] = 10,
+    dias_inventario: Annotated[int, Query(ge=0, le=365)] = 10,
+    dias_pago: Annotated[int, Query(ge=0, le=365)] = 10,
+) -> dict[str, Any]:
+    """Puente de ventas, circulante y punto de equilibrio de los últimos 12 meses por empresa."""
+    days = {"cobro": dias_cobro, "inventario": dias_inventario, "pago": dias_pago}
+    return {
+        **diagnostico(db, tenant, date.today(), empresa, days),
+        "corte": data_cut(db, tenant),
+    }

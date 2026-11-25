@@ -67,6 +67,7 @@ export function BridgeChart({
   hrefs,
   notes = BRIDGE_NOTES,
   label = "Puente de caja",
+  effects = { positive: "Aporta caja", negative: "Consume caja" },
 }: {
   /** Nombre de la gráfica para lectores de pantalla. */
   label?: string;
@@ -74,6 +75,8 @@ export function BridgeChart({
   /** Enlace de cada paso (por id): un clic profundiza en esa partida. */
   hrefs?: Record<string, string>;
   notes?: Record<string, string>;
+  /** Cómo se llama en el tooltip un paso que suma y uno que resta. */
+  effects?: { positive: string; negative: string };
 }) {
   const router = useRouter();
   const bars = bridgeBars(steps);
@@ -92,7 +95,7 @@ export function BridgeChart({
           const rows =
             bar.step.tipo === "paso"
               ? [
-                  { color: colorOf(bar), label: bar.value >= 0 ? "Aporta caja" : "Consume caja", value: signed(bar.value, formatEuros), strong: true },
+                  { color: colorOf(bar), label: bar.value >= 0 ? effects.positive : effects.negative, value: signed(bar.value, formatEuros), strong: true },
                   { label: "Acumulado tras este paso", value: formatEuros(bar.end) },
                 ]
               : [{ color: colorOf(bar), label: "Importe", value: formatEuros(bar.value), strong: true }];

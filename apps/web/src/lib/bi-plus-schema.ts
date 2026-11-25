@@ -149,3 +149,51 @@ export const auditSettingsSchema = z.object({
   actualizado: z.string().nullable(),
 });
 export type AuditSettings = z.infer<typeof auditSettingsSchema>;
+
+const bridgeStep = z.object({ id: z.string(), nombre: z.string(), tipo: z.enum(["inicio", "paso", "subtotal", "total"]), valor: decimal });
+const workingCapitalLine = z.object({ dias: z.number(), base: decimal, liberacion: decimal });
+
+/** Diagnóstico de negocio: puente de ventas, circulante y equilibrio por empresa, tal como lo da el motor. */
+export const diagnosticSchema = z.object({
+  periodo_actual: z.object({ desde: z.string(), hasta: z.string() }),
+  periodo_anterior: z.object({ desde: z.string(), hasta: z.string() }),
+  aviso: z.string(),
+  corte: controlsSchema.shape.corte,
+  empresas: z.array(
+    z.object({
+      empresa_id: z.number().nullable(),
+      empresa: z.string().nullable(),
+      moneda: z.string().nullable(),
+      ventas_anterior: decimal,
+      ventas_actual: decimal,
+      variacion: decimal,
+      residuo: decimal,
+      puente: z.array(bridgeStep),
+      productos_comparables: z.number(),
+      productos_total: z.number(),
+      productos: z.array(
+        z.object({
+          producto_id: z.number().nullable(),
+          producto: z.string(),
+          ventas_anterior: decimal,
+          ventas_actual: decimal,
+          cantidad_anterior: decimal,
+          cantidad_actual: decimal,
+          efecto_volumen: decimal,
+          efecto_mezcla: decimal,
+          efecto_precio: decimal,
+        }),
+      ),
+      circulante: z.object({ base_dias: z.number(), cobro: workingCapitalLine, inventario: workingCapitalLine, pago: workingCapitalLine, notas: z.array(z.string()) }),
+      equilibrio: z.object({
+        punto_equilibrio: decimal.nullable(),
+        motivo: z.string().nullable(),
+        costes_fijos: decimal.optional(),
+        costes_variables: decimal.optional(),
+        tasa_contribucion: decimal.optional(),
+        convencion: z.string().optional(),
+      }),
+    }),
+  ),
+});
+export type Diagnostic = z.infer<typeof diagnosticSchema>;

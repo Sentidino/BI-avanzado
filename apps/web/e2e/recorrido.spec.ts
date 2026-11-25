@@ -215,6 +215,16 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.getByLabel("Materialidad (€)").fill("1,2,3");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/no es un importe válido/)).toBeVisible();
+  // Diagnóstico de negocio: el puente de ventas y la estimación de circulante salen del motor.
+  await adminNav.getByRole("link", { name: "Diagnóstico de negocio" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diagnóstico de negocio");
+  await expect(page.getByRole("form", { name: "Días de la estimación de circulante" })).toBeVisible();
+  await page.getByLabel("Días de cobro ganados").fill("20");
+  await page.getByRole("button", { name: "Recalcular" }).click();
+  await expect(page).toHaveURL(/dias_cobro=20/);
+  await expect(page.getByLabel("Días de cobro ganados")).toHaveValue("20");
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
   await page.goto("/ajustes/usuarios");
