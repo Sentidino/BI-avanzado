@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { SellerChart } from "@/components/crm/charts";
 import { count, isPreset, money, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
@@ -38,6 +39,9 @@ async function Contracting({ searchParams }: { searchParams: Promise<Record<stri
       {data.comerciales.length ? (
         <section aria-labelledby="comerciales" className="grid gap-3">
           <SectionTitle id="comerciales" title="Por comercial" />
+          <div className="rounded-xl border bg-card p-5 shadow-xs">
+            <SellerChart rows={data.comerciales.map((row) => ({ comercial: row.comercial, contratado: row.contratado, sin_oportunidad: row.sin_oportunidad }))} />
+          </div>
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[820px] text-sm">
               <caption className="sr-only">Contratación por comercial</caption>

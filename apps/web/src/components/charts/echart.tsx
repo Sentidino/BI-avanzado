@@ -19,6 +19,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef, useState } from "react";
 
 import { useTheme } from "@/components/theme-switcher";
+import { cn } from "@/lib/utils";
 
 import { DARK, LIGHT, type ChartTheme } from "./theme";
 
@@ -103,6 +104,8 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
 
   // Una gráfica no se dibuja hasta que está a punto de verse: las de abajo no frenan la carga.
   const [visible, setVisible] = useState(false);
+  // Hasta el primer dibujo se ve una superficie de carga, no un hueco en blanco.
+  const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     const node = element.current;
     if (!node || visible) return;
@@ -169,6 +172,7 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
       lastWidth = width;
     };
     draw();
+    setDrawn(true);
     const observer = new ResizeObserver(() => {
       instance.resize();
       // Al cruzar el ancho de móvil cambian etiquetas y márgenes.
@@ -197,12 +201,9 @@ export function EChart({ build, deps, height, label, className, group, onSelect,
   }, [deps, hidden]);
 
   return (
-    <div
-      ref={element}
-      role="img"
-      aria-label={label}
-      className={className}
-      style={{ height, width: "100%" }}
-    />
+    <div className={cn("relative", className)} style={{ height, width: "100%" }}>
+      {drawn ? null : <div aria-hidden className="absolute inset-0 animate-pulse rounded-lg bg-muted/60" />}
+      <div ref={element} role="img" aria-label={label} className="absolute inset-0" />
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ForecastChart } from "@/components/crm/charts";
 import { count, many, money, NOT_EVALUABLE, percent, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
@@ -82,6 +83,16 @@ async function Forecast() {
   const outside = data.fuera_de_prevision;
   return (
     <div className="grid gap-10">
+      <section aria-labelledby="de-un-vistazo" className="grid gap-3 rounded-xl border bg-card p-5 shadow-xs">
+        <SectionTitle
+          id="de-un-vistazo"
+          title="Las cuatro ventanas de un vistazo"
+          lead="Contratado y cartera ponderada apilados. El contorno discontinuo es el objetivo, solo donde hay uno comparable: sin él no se dibuja ninguna meta."
+        />
+        <ForecastChart
+          windows={data.ventanas.map((w) => ({ nombre: w.nombre, contratado: w.total.contratado, ponderado: w.total.ponderado, objetivo: w.total.objetivo, cobertura: w.total.cobertura }))}
+        />
+      </section>
       {data.ventanas.map((window) => (
         <section key={window.id} aria-labelledby={`ventana-${window.id}`} className="grid gap-3">
           <SectionTitle id={`ventana-${window.id}`} title={window.nombre} lead={`Del ${formatDate(window.desde)} al ${formatDate(window.hasta)}.`} />
