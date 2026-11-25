@@ -26,7 +26,7 @@ export function figuresIn(text: string): Figure[] {
  * misma unidad: los 10 días en etapa no justifican un «10 %». */
 const FIELDS: Record<Unit, RegExp> = {
   euros: /^(?!.*_pct$).*(importe|objetivo|contratado|ponderado|prevision|deficit|excedente|saldo|variacion|impacto)/,
-  porcentaje: /probabilidad|^oportunidad$|automatica|^tasa$|cobertura|cumplimiento|^umbral$|_pct$|^peso/,
+  porcentaje: /probabilidad|^oportunidad$|automatica|^tasa(_|$)|^a_oportunidad|cobertura|cumplimiento|^umbral$|_pct$|^peso/,
   dias: /dias|^days$/,
 };
 

@@ -277,6 +277,26 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("99.999 €")).toHaveCount(0);
 
+  // Previsión de cierre, ganadas y perdidas, origen y velocidad: entradas propias del menú.
+  const menu = page.getByRole("navigation", { name: "Principal" });
+  for (const [entry, heading] of [
+    ["Previsión de cierre", "Las cuatro miradas al cierre del periodo"],
+    ["Ganadas y perdidas", "Cierre del periodo frente al anterior"],
+    ["Origen", "Rendimiento por origen"],
+    ["Velocidad", "El ritmo de ventas y sus palancas"],
+  ]) {
+    await menu.getByRole("link", { name: entry, exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: entry, exact: true })).toHaveAttribute("aria-current", "page");
+    // «Informes comerciales» no se marca a la vez que el informe que tiene su propia entrada.
+    await expect(menu.getByRole("link", { name: "Informes comerciales", exact: true })).not.toHaveAttribute("aria-current", "page");
+  }
+  await page.goto("/crm/informes/origen?periodo=anio");
+  await expect(page.getByRole("heading", { name: "Posibles duplicados" })).toBeVisible();
+  // Los duplicados se detectan por correo o teléfono, pero esos datos no salen en pantalla.
+  await expect(page.locator("main")).not.toContainText("@");
+
   // Salud de las propuestas: los mensajes de Odoo (solo metadatos) dan la última señal del cliente.
   await page.goto("/crm/informes/salud");
   await expect(page.getByRole("heading", { name: "Operaciones abiertas" })).toBeVisible();

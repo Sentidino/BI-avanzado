@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion", "fiabilidad"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion", "fiabilidad", "cierre", "ganadas", "origen", "velocidad"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -47,7 +47,7 @@ export type DecisionParams = { oportunidad: number };
 export type ReportParams = ChangesParams | PeriodParams | DecisionParams;
 
 /** Informes de un periodo (3 a 6): `POST /crm/reports/periodo/<informe>`. */
-export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos", "atencion"] as const;
+export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos", "atencion", "cierre", "ganadas", "origen"] as const;
 export type PeriodReportId = (typeof PERIOD_REPORTS)[number];
 export const isPeriodReport = (value: string): value is PeriodReportId => (PERIOD_REPORTS as readonly string[]).includes(value);
 
@@ -55,8 +55,9 @@ export const isPeriodReport = (value: string): value is PeriodReportId => (PERIO
  * Quién ve cada informe.
  * - Dirección (1), cambios en la previsión (9), contratación con margen (5) y fiabilidad del
  *   forecast (15): comparan personas, enseñan márgenes o juzgan el método; solo la administración.
- * - Captación (3), conversión (4), referidos (6), seguimientos (11), mapa de decisión (12) y salud (14): la
- *   administración, todo; un comercial con cartera, solo lo suyo.
+ * - Captación (3), conversión (4), referidos (6), seguimientos (11), mapa de decisión (12), salud (14),
+ *   previsión de cierre, ganadas y perdidas, origen y velocidad: la administración, todo; un comercial
+ *   con cartera, solo lo suyo.
  */
 const ADMIN_ONLY: ReadonlySet<ReportId> = new Set(["direccion", "cambios", "contratacion", "fiabilidad"]);
 
@@ -93,6 +94,7 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
   if (informe === "prioridad") return parse(await engineFetch("/crm/reports/prioridad", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "seguimiento") return parse(await engineFetch("/crm/reports/seguimiento", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "fiabilidad") return parse(await engineFetch("/crm/reports/fiabilidad", { method: "POST", tenantId, body: {} }));
+  if (informe === "velocidad") return parse(await engineFetch("/crm/reports/velocidad", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "salud") return parse(await engineFetch("/crm/reports/salud", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "decision") {
     if (!params || !("oportunidad" in params)) throw new EngineError("invalid", "Falta la oportunidad del informe.");
@@ -111,6 +113,6 @@ export function paramsKey(report: CrmReport): string {
   if (report.informe === "direccion") return "";
   if (report.informe === "fiabilidad") return report.corte;
   if (report.informe === "decision") return `${report.oportunidad ?? ""}`;
-  if (report.informe === "salud" || report.informe === "seguimiento" || report.informe === "prioridad") return `${report.corte}|${report.comercial ?? "todos"}`;
+  if (report.informe === "salud" || report.informe === "seguimiento" || report.informe === "prioridad" || report.informe === "velocidad") return `${report.corte}|${report.comercial ?? "todos"}`;
   return `${report.desde ?? ""}|${report.hasta ?? ""}|${report.comercial ?? "todos"}`;
 }

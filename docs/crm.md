@@ -388,11 +388,55 @@ Solo la administración. Cada instantánea semanal es un corte congelado; cuando
 
 **Límites.** Mientras ninguna instantánea tenga 90 días, el informe sale «Pendiente de maduración» y dice desde qué fecha será evaluable: el pasado no se reconstruye con datos de hoy. Solo hay un método (probabilidad de Odoo), así que no se comparan métodos. Las ventanas semanales se solapan.
 
+### Cuatro informes de la primera versión
+
+Se han traído de la primera versión de Sentidiño BI (`davidferes74/sentidino-bi`, `src/crm/`) y tienen entrada propia en el menú de CRM y ventas, junto a «Previsión»: **Previsión de cierre**, **Ganadas y perdidas**, **Origen** y **Velocidad**. «Previsión» sigue siendo la previsión de contratación contra el objetivo.
+
+Las cifras salen de PostgreSQL, nunca de Odoo en vivo, con el mismo formato que los demás informes (tablas del motor, lectura de Claude al pedirla y comprobada, exportación a CSV y Excel). Cada comercial con cartera ve lo suyo; la administración, todo.
+
+**Previsión de cierre** (`engine/crm/cierre.py`). Cuatro miradas al cierre del periodo: histórica, Odoo, comerciales y declarada (el techo).
+
+- Previsión = contratado del periodo + pendiente de las abiertas con cierre previsto en él, por la probabilidad de cada método.
+- El pendiente de una oportunidad descuenta lo ya contratado de ella, como en la previsión de contratación. Por eso las cifras no son «ganado más importe esperado» de Odoo, como en la primera versión.
+- Tasa histórica: tasa real de cierre de su etapa en los últimos 24 meses, con celda comercial y origen, o comercial, si hay al menos 20 cerradas; si no, la del equipo.
+- Odoo usa la probabilidad predictiva (la manual si no existe).
+- Optimismo de cada comercial: su probabilidad frente a la histórica, por su importe abierto frente al ganado (con al menos 5 ganadas). Más de 1,15 es optimista; menos de 0,85, prudente.
+- El objetivo solo se compara en periodos de meses enteros con objetivo aprobado en cada mes.
+- Limitación: Odoo no guarda por qué etapas pasó una oportunidad en lo que se sincroniza, así que la tasa histórica usa la etapa actual de las cerradas (las perdidas, desde la etapa en que se perdieron). Sin etapas sincronizadas, se toma el orden por identificador y se avisa.
+
+**Ganadas y perdidas** (`engine/crm/ganadas.py`).
+- Tasa de cierre (en número y por importe) frente al periodo anterior.
+- Desglose por comercial, origen y tramo de importe.
+- Motivos y etapa de pérdida.
+- Perfil mediano de ganadas frente a perdidas: importe, ciclo, actividades realizadas y primera respuesta.
+- Calidad del dato.
+- Mayores pérdidas.
+
+La primera respuesta son horas naturales hasta el primer mensaje de la parte comercial que no sea una nota interna; sin mensajes sincronizados sale «Sin señal».
+
+**Origen** (`engine/crm/origen.py`).
+- Rendimiento por origen, medio y campaña: creadas y pipeline del periodo, y sobre la cohorte de 12 meses la conversión a oportunidad, la tasa de cierre, el importe ganado por consulta y el ciclo.
+- Datos incompletos.
+- Posibles duplicados: mismo correo o mismo teléfono (últimos 9 dígitos). Se detectan, pero **el informe no enseña el correo ni el teléfono**, ni se envían a Claude: solo qué consultas parecen la misma persona.
+- Cuándo entran: por día de la semana y franja horaria (hora de Madrid). En la primera versión era un mapa de calor de 24 horas; aquí son cinco franjas.
+
+**Velocidad** (`engine/crm/velocidad.py`). Ventana fija de 12 meses frente a los 12 anteriores.
+- Velocidad = abiertas × tasa de cierre × importe medio ganado ÷ ciclo medio, en euros al día. Es lo que entraría con el ritmo actual: una referencia, no una previsión.
+- Por comercial.
+- Cuánto llevan las abiertas en su etapa actual. Las estancias ya terminadas necesitan el historial de etapas de Odoo, que no se sincroniza.
+
+Diferencias con la primera versión:
+- no hay gráficas, solo tablas: el diagrama de caja, el mapa de calor y las barras quedan pendientes;
+- no hay historial de etapas;
+- los importes son exactos (`Decimal`) y viajan como texto.
+
 ### Lo que falta
 
 - **Reglas de reparto.** Especialidad, disponibilidad, capacidad declarada y rotación para sugerir responsable; hoy solo se usa la continuidad de cuenta.
 - **Interés por otros canales.** Las peticiones de demo o de propuesta que no pasan por el correo de Odoo no se ven como señal de interés.
 - **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
+- **Gráficas de los cuatro informes de la primera versión.** Diagrama de caja del ciclo, mapa de calor de creación por hora y barras de previsiones frente a objetivo.
+- **Historial de etapas de Odoo** (seguimiento de mensajes): daría días por etapa terminados y una tasa histórica por las etapas por las que pasó cada oportunidad.
 
 ## Publicaciones de LinkedIn
 
