@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { SavedReportAi } from "@/lib/crm-report-ai";
 import { REPORT_FOOTER } from "@/lib/crm-report-check";
-import type { ChangesParams, ReportId } from "@/lib/crm-reports";
+import type { ReportId, ReportParams } from "@/lib/crm-reports";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 import { analyzeReportAction } from "./actions";
@@ -26,7 +26,7 @@ export function AiPanel({
   disabled,
 }: {
   informe: ReportId;
-  params: ChangesParams | null;
+  params: ReportParams | null;
   initial: SavedReportAi | null;
   corte: string;
   refLabels: Record<string, string>;

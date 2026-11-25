@@ -228,7 +228,7 @@ export function DataTable({
           ) : null}
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+      <div className="relative overflow-x-auto rounded-xl border bg-card shadow-xs">
         <table className="tabular w-full text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>

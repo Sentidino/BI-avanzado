@@ -12,6 +12,12 @@ from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
 from engine.crm.forecast import forecast
+from engine.crm.period_reports import (
+    acquisition,
+    contracting_report,
+    conversion_report,
+    referrals_report,
+)
 from engine.crm.reports import changes, direction
 from engine.routers.odoo import Db, TenantId
 
@@ -147,3 +153,21 @@ def crm_report_changes(payload: ChangesIn, tenant: TenantId, db: Db) -> dict[str
         payload.semana_a,
         payload.semana_b,
     )
+
+
+PERIOD_REPORTS = {
+    "captacion": acquisition,
+    "conversion": conversion_report,
+    "contratacion": contracting_report,
+    "referidos": referrals_report,
+}
+
+
+@router.post("/reports/periodo/{informe}")
+def crm_period_report(informe: str, payload: PeriodIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informes 3 a 6 de un periodo. Con `comercial`, solo su cartera."""
+    build = PERIOD_REPORTS.get(informe)
+    if build is None:
+        raise HTTPException(status_code=404, detail="Informe desconocido.")
+    today = datetime.now(MADRID).date()
+    return build(db, tenant, today, payload.desde, payload.hasta, payload.comercial)

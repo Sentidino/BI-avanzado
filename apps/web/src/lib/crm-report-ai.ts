@@ -77,6 +77,30 @@ Explica qué cambió en la previsión del mismo periodo entre los dos cortes, co
 - Señala los cierres desplazados repetidamente (lista «desplazadas_repetidamente») y los compromisos sin evidencia actual.
 - Si la comparación no es evaluable, dilo y no inventes movimientos.
 - En decision, una decisión para la reunión semanal.`,
+  captacion: `# Informe: captación y actividad del embudo
+Explica qué etapa necesita actividad esta semana, con el dato que lo justifica.
+- Separa el volumen de actividad del periodo (embudo, cada hito por su fecha) de la conversión de una misma cohorte (segmentos).
+- Sin plan de actividad no hay objetivo: no inventes cumplimientos.
+- Con pocas empresas en un segmento, di la n y no compares.
+- Prioriza el segmento con evidencia de oportunidad y propone una acción comprobable.`,
+  conversion: `# Informe: conversión, presupuestos y operaciones bloqueadas
+Responde dónde se frena la venta y qué operaciones requieren seguimiento.
+- Usa la tasa de éxito, el ciclo, la aceptación de presupuestos, las etapas y los motivos de pérdida.
+- Distingue presupuesto preparado, enviado pendiente de decisión, aceptado y perdido.
+- Un motivo que consta una vez es un caso aislado, no un patrón.
+- En acciones, para cada bloqueo relevante: último avance, días, etapa y una pregunta concreta que lo resuelva.
+- En decision, una mejora del proceso que se pueda verificar en la siguiente revisión.`,
+  contratacion: `# Informe: contratación, margen y preventa
+Explica qué se ha contratado, con qué margen y qué desviación pide una decisión.
+- Distingue contratado, facturado y lo que no se puede evaluar (cobrado, preventa).
+- Si hay líneas sin coste, el margen no es fiable: dilo.
+- Cita las líneas de servicio o comerciales que explican la desviación y las conciliaciones pendientes.
+- En decision, la decisión a tomar.`,
+  referidos: `# Informe: referidos y desarrollo de clientes actuales
+Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
+- Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.
+- Sugiere una línea (ERP, BI, IA o automatización) solo si una señal registrada concreta lo respalda; si no, no la sugieras.
+- Sin prescriptor confirmado, no propongas pedir una presentación.`,
 };
 
 export function reportPrompt(informe: ReportId): string {
