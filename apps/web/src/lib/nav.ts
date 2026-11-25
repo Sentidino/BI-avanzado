@@ -57,7 +57,11 @@ const CRM: NavItem[] = [
 export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   const groups: NavGroup[] = [];
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
-  if (user.modules.includes("crm")) groups.push({ id: "crm", label: "CRM y ventas", items: CRM });
+  if (user.modules.includes("crm")) {
+    // Los informes de dirección comparan personas: solo la administración.
+    const items = hasRole(user.role, "cliente_admin") ? [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" as const }] : CRM;
+    groups.push({ id: "crm", label: "CRM y ventas", items });
+  }
   const tools: NavItem[] = [];
   if (user.modules.length) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });
   if (hasRole(user.role, "cliente_admin")) tools.push({ href: "/ajustes", to: "/ajustes/datos", label: "Ajustes", icon: "ajustes" });

@@ -10,6 +10,8 @@ export type DataColumn = {
   hidden?: boolean;
   /** false: siempre visible (la columna que identifica la fila). */
   hideable?: boolean;
+  /** Texto de una celda sin valor cuando no significa «No evaluable» (p. ej., «Fuera del periodo»). */
+  empty?: string;
 };
 
 /** Valor de una celda: importes como texto («1234.50»), tanto por uno en porcentajes, enlaces con su texto. */

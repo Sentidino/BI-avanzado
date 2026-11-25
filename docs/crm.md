@@ -161,3 +161,48 @@ Incluye el enlace «Abrir en Odoo».
 **Uso y coste.** Cada preparación cuenta contra el límite diario del asistente (`ASSISTANT_DAILY_LIMIT`) y queda en su registro de uso con su coste. También queda en la auditoría (`crm.llamada`).
 
 **Qué no hace.** No escribe nada en Odoo. No ve correos ni notas. En Odoo no existe como dato aparte la valoración propia del comercial, así que se dice que falta en lugar de inventarla.
+
+## Informes comerciales
+
+En **CRM > Informes comerciales**, solo para la administración, porque comparan a las personas del equipo. Siguen el contrato común del documento de CRM: título, corte, alcance, resumen, tablas, acciones y limitaciones.
+
+**Quién hace qué.**
+
+- **Motor.** Calcula las tablas (`POST /crm/reports/<informe>`). Se ven siempre, con orden, búsqueda, columnas y exportación a CSV y Excel.
+- **Claude.** Solo al pulsar «Pedir lectura a Claude» (decisión de Sentidiño). Escribe el resumen (tres frases como mucho), hasta tres destacados, hasta cinco acciones con responsable, fecha propuesta y resultado buscado, la decisión propuesta y las limitaciones.
+- **Título, corte y alcance.** Los pone la app.
+
+**Comprobaciones antes de enseñar la lectura.** Son las mismas que en «Preparar la llamada»; si fallan, se devuelven a Claude, hasta tres intentos.
+
+- **Cifras.** Cada importe, porcentaje o número de días tiene que estar en las tablas, con su unidad. Claude no puede sumar ni restar: una diferencia calculada por él se rechaza.
+- **Evidencias.** Tienen que existir: una tabla, una oportunidad o un comercial del informe.
+- **Responsable.** Tiene que ser un comercial del informe.
+- **Fecha propuesta.** Laborable y posterior al corte.
+
+**Se guarda como sugerencia.** La lectura se guarda en `crm_ai_reports` (migración 0023) con los parámetros del informe y la fecha de corte de los datos. Las tablas no se guardan: se recalculan. Se borra a los 24 meses. Cuenta contra el límite diario del asistente y queda en la auditoría (`crm.informe`).
+
+### 1 · Dirección comercial
+
+¿Quién tiene cobertura suficiente y qué decisión necesita dirección esta semana?
+
+- **Previsión.** Objetivo, contratado, cumplimiento, cartera ponderada, previsión total, cobertura y déficit, por comercial, por equipo y total, en el mes, el trimestre y los próximos 90 y 180 días, con sus fechas.
+  - El equipo suma los importes de sus comerciales y después calcula los porcentajes. Si a alguno le falta objetivo, el objetivo del equipo es «No evaluable».
+  - Sin objetivo de empresa, la cobertura total es «No evaluable».
+- **Contratado frente al periodo anterior a igual día.** Mes y trimestre. La previsión de entonces no se puede reconstruir sin una instantánea de aquel corte, y se dice.
+- **Operaciones que concentran la previsión.** Las tres mayores de cada ventana y su peso.
+- **Fuera de la previsión fechada.** Sin fecha, con fecha pasada o sin importe.
+
+### 9 · Qué ha cambiado en la previsión
+
+Compara dos instantáneas semanales de la cartera para el mismo mes o trimestre de cierre. Por defecto, las dos últimas.
+
+- **Puente.** Va de la cartera abierta del primer corte a la del segundo: altas, entradas y salidas por fecha, ganadas, perdidas, cambios de importe, oportunidades que ya no constan y, en ponderado, cambios de probabilidad. Cada oportunidad aporta su variación neta una sola vez, y el motor comprueba que el puente cuadra.
+- **Oportunidades que han cambiado.** Antes, después, variación, impacto ponderado, fechas de cierre y veces que se ha movido el cierre.
+- **Prueba del documento.** Una operación de 80.000 € al 50 % pasa del 25 de febrero al 15 de marzo. Febrero pierde 80.000 € de cartera y 40.000 € de ponderado, y el trimestre no cambia.
+- **Sin dos instantáneas.** La comparación es «No evaluable» y no se pide lectura a Claude.
+
+### Lo que falta
+
+- **Informes 3 a 6** (captación, conversión, contratación sin preventa y referidos). Salen de Odoo y van en la fase siguiente.
+- **Informes 10 a 14.** Necesitan datos que Odoo no guarda: papeles en la decisión, señales del comprador, secuencias, asignación de consultas. Llegarán con las pantallas para registrarlos en la app.
+- **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.

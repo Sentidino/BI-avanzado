@@ -57,9 +57,9 @@ function sortable(value: CellValue, kind: DataColumn["kind"]): string | number |
 }
 
 /** Texto de la celda en formato es-ES. Los importes llegan como texto y solo aquí pasan a número. */
-export function formatCell(value: CellValue, kind: DataColumn["kind"]): string {
+export function formatCell(value: CellValue, kind: DataColumn["kind"], empty?: string): string {
   const raw = text(value);
-  if (raw === null) return kind === "text" || kind === "link" || kind === "date" ? "—" : NOT_EVALUABLE;
+  if (raw === null) return empty ?? (kind === "text" || kind === "link" || kind === "date" ? "—" : NOT_EVALUABLE);
   switch (kind) {
     case "money":
       return formatEuros(raw);
@@ -76,8 +76,8 @@ export function formatCell(value: CellValue, kind: DataColumn["kind"]): string {
   }
 }
 
-function Cell({ value, kind }: { value: CellValue; kind: DataColumn["kind"] }) {
-  const shown = formatCell(value, kind);
+function Cell({ value, kind, empty }: { value: CellValue; kind: DataColumn["kind"]; empty?: string }) {
+  const shown = formatCell(value, kind, empty);
   if (kind === "link" && value && typeof value === "object" && value.href) {
     return (
       <a href={value.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -87,7 +87,7 @@ function Cell({ value, kind }: { value: CellValue; kind: DataColumn["kind"] }) {
       </a>
     );
   }
-  return <span className={cn(shown === NOT_EVALUABLE && "text-muted-foreground")}>{shown}</span>;
+  return <span className={cn((shown === NOT_EVALUABLE || (value === null && empty)) && "text-muted-foreground")}>{shown}</span>;
 }
 
 const control =
@@ -135,7 +135,7 @@ export function DataTable({
           sortUndefined: "last",
           enableHiding: column.hideable !== false,
           enableGlobalFilter: !NUMERIC.has(column.kind),
-          cell: (info) => <Cell value={info.row.original[column.id] ?? null} kind={column.kind} />,
+          cell: (info) => <Cell value={info.row.original[column.id] ?? null} kind={column.kind} empty={column.empty} />,
         }),
       )),
     [columns],
