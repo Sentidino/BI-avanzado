@@ -186,14 +186,14 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // El dato de prueba deja al menos un hallazgo: se abre su ficha, se asigna y se pasa a revisión.
   await finding.click();
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
-  await page.getByLabel("Responsable", { exact: true }).selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Responsable" }).selectOption({ index: 1 });
   await page.getByLabel("Vence", { exact: true }).fill("2026-12-31");
   await page.getByRole("button", { name: "Guardar asignación" }).click();
   await expect(page.getByText("Asignación guardada.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Vence", { exact: true })).toHaveValue("2026-12-31");
   await expect(page.getByText(/Responsable: .*\. Vence: 2026-12-31\./)).toBeVisible();
-  await page.getByLabel("Pasar a").selectOption("en_revision");
+  await page.getByRole("combobox", { name: "Pasar a" }).selectOption("en_revision");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Hallazgo pasado a «En revisión».")).toBeVisible();
   await page.goto("/bi-plus/hallazgos");
