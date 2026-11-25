@@ -6,19 +6,29 @@ import { DataNeedsChart } from "@/components/bi-plus/data-needs-chart";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { DataTable } from "@/components/data-table/data-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getControlCatalog } from "@/lib/bi-plus";
-import { CONTROL_STATE_LABELS, DATA_NEED_LABELS } from "@/lib/bi-plus-labels";
+import { RunAuditButton } from "@/components/bi-plus/run-audit-button";
+import { getControlCatalog, getLatestRun } from "@/lib/bi-plus";
+import { CONTROL_STATE_LABELS, DATA_NEED_LABELS, type ControlState } from "@/lib/bi-plus-labels";
 import { attempt } from "@/lib/engine";
 import { formatDateTime } from "@/lib/format";
+import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Centro de auditoría" };
 
 async function Center() {
   const user = await getCurrentUser();
-  const loaded = await attempt(getControlCatalog(user.tenantId));
+  const loaded = await attempt(Promise.all([getControlCatalog(user.tenantId), getLatestRun(user.tenantId)]));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus" />;
-  const { controles, familias, resumen, corte } = loaded.data;
+  const [{ controles, familias, resumen, corte }, { ejecucion }] = loaded.data;
+  const results = Object.fromEntries((ejecucion?.resultados ?? []).map((result) => [result.regla, result]));
+  const stateOf = (id: string, implemented: string): ControlState => results[id]?.estado ?? (implemented === "implementado" ? "no_probado" : "no_disponible");
+  const detail = (id: string) => {
+    const result = results[id];
+    if (!result) return null;
+    return result.motivo ?? `${result.evaluados} de ${result.poblacion} evaluados, ${result.excepciones} con excepción`;
+  };
+  const canRun = hasRole(user.role, "cliente_admin");
   const names = Object.fromEntries(familias.map((family) => [family.id, family.nombre]));
   return (
     <div className="grid min-w-0 gap-8 [&>*]:min-w-0">
@@ -35,17 +45,37 @@ async function Center() {
         ) : null}
       </p>
 
-      <Alert>
-        <AlertTitle>Los controles todavía no se ejecutan</AlertTitle>
-        <AlertDescription>
-          Este es el catálogo de {resumen.total} controles de la auditoría contable. Se activarán por familias, empezando por integridad, pérdidas y
-          ganancias, bancos, caja, clientes y proveedores. Mientras tanto ninguno figura como conforme: un control que no se ha ejecutado no aprueba nada.
-        </AlertDescription>
-      </Alert>
+      {ejecucion ? (
+        <p className="text-[13px] text-muted-foreground">
+          Última revisión: {formatDateTime(ejecucion.finalizado ?? ejecucion.iniciado)}, sobre la sincronización n.º {ejecucion.sincronizacion_id}. Con las reglas{" "}
+          {ejecucion.version_reglas}.
+        </p>
+      ) : (
+        <Alert>
+          <AlertTitle>Todavía no se ha ejecutado ninguna revisión</AlertTitle>
+          <AlertDescription>
+            Hay {resumen.implementados} de {resumen.total} controles implementados (integridad contable). Mientras no se ejecuten, ninguno figura como conforme: un control que no
+            se ha ejecutado no aprueba nada.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {canRun ? <RunAuditButton disabled={corte.sincronizacion_id === null} reason="Sincroniza con Odoo antes de ejecutar la revisión." /> : null}
 
       <CoverageTiles
         label="Cobertura de la última revisión"
-        counts={{ total: resumen.total, ejecutados: resumen.implementados, conformes: 0, incidencias: 0, revision: 0, sin_resultado: resumen.total }}
+        counts={
+          ejecucion
+            ? ejecucion.cobertura
+            : {
+                total: resumen.total,
+                ejecutados: 0,
+                conformes: 0,
+                incidencias: 0,
+                revision: 0,
+                sin_resultado: resumen.total,
+              }
+        }
       />
 
       <DataNeedsChart families={familias} />
@@ -68,14 +98,27 @@ async function Center() {
             { id: "familia", label: "Familia", kind: "text" },
             { id: "datos", label: "Datos", kind: "text" },
             { id: "estado", label: "Estado", kind: "text" },
-            { id: "nota", label: "Nota", kind: "text", hidden: true, empty: "—" },
+            {
+              id: "detalle",
+              label: "Última revisión",
+              kind: "text",
+              empty: "—",
+            },
+            {
+              id: "nota",
+              label: "Nota",
+              kind: "text",
+              hidden: true,
+              empty: "—",
+            },
           ]}
           rows={controles.map((control) => ({
             id: control.id,
             nombre: control.nombre,
             familia: names[control.familia] ?? control.familia,
             datos: DATA_NEED_LABELS[control.datos],
-            estado: CONTROL_STATE_LABELS.no_disponible,
+            estado: CONTROL_STATE_LABELS[stateOf(control.id, control.estado)],
+            detalle: detail(control.id),
             nota: control.nota ?? null,
           }))}
         />

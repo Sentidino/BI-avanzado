@@ -164,11 +164,26 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   const adminNav = page.getByRole("navigation", { name: "Principal" });
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Centro de auditoría");
-  await expect(page.getByText("Los controles todavía no se ejecutan")).toBeVisible();
+  await expect(page.getByText("Todavía no se ha ejecutado ninguna revisión")).toBeVisible();
+  // Con la sincronización hecha, el administrador ejecuta la revisión y ve su cobertura real.
+  await page.getByRole("button", { name: "Ejecutar revisión" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Revisión completada: \d+ controles ejecutados/ })).toBeVisible();
+  await expect(page.getByText(/Última revisión: .* sobre la sincronización n\.º \d+/)).toBeVisible();
+  // Repetirla sin datos nuevos no duplica nada: devuelve la misma ejecución.
+  await page.getByRole("button", { name: "Ejecutar revisión" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "No hay datos nuevos desde la última revisión de hoy" })).toBeVisible();
   const controls = page.getByRole("table", { name: "Catálogo de controles de la auditoría contable" });
   await expect(controls.getByRole("rowheader", { name: "G01", exact: true })).toBeVisible();
-  await expect(controls.getByRole("cell", { name: "Conforme", exact: true })).toHaveCount(0);
+  // Un control sin implementar nunca figura como conforme; uno ejecutado sí tiene su resultado.
+  await expect(controls.getByRole("row", { name: /^G02 / })).toContainText("No disponible todavía");
+  await expect(controls.getByRole("row", { name: /^G01 / })).not.toContainText("No disponible todavía");
+  expect(await controls.getByRole("cell", { name: "Conforme", exact: true }).count()).toBeLessThanOrEqual(6);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await adminNav.getByRole("link", { name: "Hallazgos" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hallazgos");
+  await expect(page.getByRole("form", { name: "Filtros de hallazgos" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
   await page.goto("/ajustes/usuarios");

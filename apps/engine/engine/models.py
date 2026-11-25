@@ -830,3 +830,187 @@ class Alert(Base):
         CheckConstraint("condition IN ('menor', 'mayor')", name="ck_alerts_condition"),
         Index("ix_alerts_tenant", "tenant_id", "active"),
     )
+
+
+FINDING_STATES = (
+    "abierto",
+    "en_revision",
+    "confirmado",
+    "descartado",
+    "accion_pendiente",
+    "pendiente_verificacion",
+    "cerrado",
+)
+
+
+class AuditRun(Base):
+    """Una ejecución de controles sobre la última sincronización completada (Sentidiño BI+)."""
+
+    __tablename__ = "audit_runs"
+    __table_args__ = (
+        CheckConstraint("estado IN ('en_curso', 'completa', 'error')", name="ck_audit_runs_estado"),
+        Index("uq_audit_runs_clave", "tenant_id", "clave", unique=True),
+        Index("ix_audit_runs_tenant", "tenant_id", "iniciado"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    sync_run_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("sync_runs.id", ondelete="SET NULL")
+    )
+    clave: Mapped[str] = mapped_column(Text)
+    corte: Mapped[date] = mapped_column(Date)
+    version_catalogo: Mapped[int] = mapped_column(Integer)
+    version_reglas: Mapped[str] = mapped_column(String(40))
+    estado: Mapped[str] = mapped_column(String(10), server_default="en_curso")
+    iniciado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finalizado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    iniciado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class AuditRuleResult(Base):
+    """Resultado de una regla en una ejecución, con su cobertura."""
+
+    __tablename__ = "audit_rule_results"
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('PASS', 'FAIL', 'REVIEW', 'NOT_TESTED', 'NOT_APPLICABLE')",
+            name="ck_audit_rule_results_estado",
+        ),
+        Index("uq_audit_rule_results_run", "run_id", "regla", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("audit_runs.id", ondelete="CASCADE"))
+    regla: Mapped[str] = mapped_column(String(8))
+    version: Mapped[int] = mapped_column(Integer)
+    estado: Mapped[str] = mapped_column(String(14))
+    poblacion: Mapped[int] = mapped_column(Integer)
+    evaluados: Mapped[int] = mapped_column(Integer)
+    excepciones: Mapped[int] = mapped_column(Integer)
+    motivo: Mapped[str | None] = mapped_column(Text)
+
+
+class AuditFinding(Base):
+    """Un hallazgo: lo que una regla encontró, con una huella estable para reconocerlo."""
+
+    __tablename__ = "audit_findings"
+    __table_args__ = (
+        CheckConstraint(
+            "naturaleza IN ('error_confirmado', 'anomalia', 'mejora', 'tecnica')",
+            name="ck_audit_findings_naturaleza",
+        ),
+        CheckConstraint(
+            "severidad IN ('critica', 'alta', 'media', 'leve')", name="ck_audit_findings_severidad"
+        ),
+        CheckConstraint(
+            "confianza IN ('alta', 'media', 'baja')", name="ck_audit_findings_confianza"
+        ),
+        CheckConstraint(
+            "estado IN ('abierto', 'en_revision', 'confirmado', 'descartado', 'accion_pendiente',"
+            " 'pendiente_verificacion', 'cerrado')",
+            name="ck_audit_findings_estado",
+        ),
+        Index("uq_audit_findings_huella", "tenant_id", "huella", unique=True),
+        Index("ix_audit_findings_estado", "tenant_id", "estado", "severidad"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    huella: Mapped[str] = mapped_column(Text)
+    regla: Mapped[str] = mapped_column(String(8))
+    regla_version: Mapped[int] = mapped_column(Integer)
+    empresa_id: Mapped[int | None] = mapped_column(BigInteger)
+    titulo: Mapped[str] = mapped_column(Text)
+    naturaleza: Mapped[str] = mapped_column(String(16))
+    severidad: Mapped[str] = mapped_column(String(8))
+    confianza: Mapped[str] = mapped_column(String(6))
+    estado: Mapped[str] = mapped_column(String(24), server_default="abierto")
+    importe_observado: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+    impacto_confirmado: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+    hechos: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    hipotesis: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    falta_evidencia: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    impacto: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    propuesta: Mapped[str] = mapped_column(Text)
+    prueba_cierre: Mapped[str] = mapped_column(Text)
+    huella_evidencia: Mapped[str] = mapped_column(String(64))
+    primera_ejecucion_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("audit_runs.id", ondelete="SET NULL")
+    )
+    ultima_ejecucion_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("audit_runs.id", ondelete="SET NULL")
+    )
+    responsable_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    vence: Mapped[date | None] = mapped_column(Date)
+    # Control de concurrencia: cada cambio sube la revisión y exige la que se leyó.
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AuditEvidence(Base):
+    """Un registro de Odoo que respalda un hallazgo. Sin datos de terceros: solo qué y cuándo."""
+
+    __tablename__ = "audit_evidence"
+    __table_args__ = (
+        Index("uq_audit_evidence_registro", "finding_id", "modelo", "registro_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    finding_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("audit_findings.id", ondelete="CASCADE")
+    )
+    modelo: Mapped[str] = mapped_column(String(60))
+    registro_id: Mapped[int] = mapped_column(BigInteger)
+    referencia: Mapped[str | None] = mapped_column(Text)
+    fecha: Mapped[date | None] = mapped_column(Date)
+    importe: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+
+
+class AuditFindingEvent(Base):
+    """Historia de un hallazgo. Solo se añaden eventos: un disparador impide modificarlos."""
+
+    __tablename__ = "audit_finding_events"
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('detectado', 'reaparece', 'estado')", name="ck_audit_finding_events_tipo"
+        ),
+        Index("ix_audit_finding_events_finding", "finding_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    finding_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("audit_findings.id", ondelete="CASCADE")
+    )
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    tipo: Mapped[str] = mapped_column(String(12))
+    estado_anterior: Mapped[str | None] = mapped_column(String(24))
+    estado_nuevo: Mapped[str | None] = mapped_column(String(24))
+    motivo: Mapped[str | None] = mapped_column(Text)
+    run_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("audit_runs.id", ondelete="SET NULL")
+    )

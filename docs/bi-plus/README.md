@@ -14,8 +14,8 @@ Una rama y un pull request por fase, con vista previa y aprobación antes de pas
 | Fase | Entrega | Estado |
 | :--- | :--- | :--- |
 | 01 | Inventario y contratos | Hecha |
-| 02 | UX/UI: navegación, permisos, Centro de auditoría y laboratorio | En revisión |
-| 03 | Auditoría contable | Pendiente |
+| 02 | UX/UI: navegación, permisos, Centro de auditoría y laboratorio | Hecha |
+| 03 | Auditoría contable ([03a](03-auditoria.md): ejecución, hallazgos y 6 controles de integridad) | En curso |
 | 04 | Auditoría de negocio | Pendiente |
 | 05 | Fiscalidad | Pendiente |
 | 06 | Escenarios (sin empresas ficticias) | Pendiente |

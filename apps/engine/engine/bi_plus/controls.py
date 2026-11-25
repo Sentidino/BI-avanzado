@@ -1,7 +1,7 @@
 """Catálogo de controles de Sentidiño BI+ (documento 03 de la especificación).
 
 Vive en `packages/catalog/bi-plus/controles.yaml` como datos. Aquí solo se lee y se valida: ningún
-control está implementado todavía, así que ninguno puede figurar como conforme.
+control sin implementar puede figurar como conforme.
 """
 
 import uuid
@@ -50,7 +50,7 @@ class Control(BaseModel):
     datos: Data
     fuentes: list[str] = Field(min_length=1)
     nota: str | None = None
-    estado: Literal["no_implementado"]
+    estado: Literal["no_implementado", "implementado"]
 
 
 class ControlCatalog(BaseModel):
@@ -86,7 +86,7 @@ def controls_view() -> dict[str, Any]:
         "controles": [control.model_dump() for control in controls],
         "resumen": {
             "total": len(controls),
-            "implementados": 0,
+            "implementados": sum(1 for c in controls if c.estado == "implementado"),
             "datos": dict(Counter(c.datos for c in controls)),
         },
     }

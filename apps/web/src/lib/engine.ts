@@ -96,8 +96,8 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
   if (response.status === 401) {
     throw new EngineError("unauthorized", "El motor ha rechazado el secreto compartido.");
   }
-  if (response.status === 422) {
-    // Petición rechazada por el motor: su explicación sirve para corregirla.
+  if (response.status === 422 || response.status === 409 || response.status === 404) {
+    // Petición rechazada por el motor (datos no válidos, conflicto o inexistente): su explicación sirve para corregirla.
     const detail = await response
       .json()
       .then((body: { detail?: unknown }) => (typeof body.detail === "string" ? body.detail : null))

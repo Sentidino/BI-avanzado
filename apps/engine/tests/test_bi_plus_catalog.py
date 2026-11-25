@@ -35,13 +35,21 @@ def test_los_116_controles_del_documento_03_estan_una_vez() -> None:
         }
 
 
-def test_cada_control_dice_que_datos_necesita_y_ninguno_esta_implementado() -> None:
+def test_cada_control_dice_que_datos_necesita_y_si_esta_implementado() -> None:
     for control in load("controles.yaml")["controles"]:
         assert control["datos"] in {"disponibles", "parciales", "sincronizar", "externos"}, control
         assert control["fuentes"], control
         assert control["nombre"].strip(), control
-        # Fase 01 solo inventaría: un control no implementado jamás puede figurar como conforme.
-        assert control["estado"] == "no_implementado", control
+        assert control["estado"] in {"no_implementado", "implementado"}, control
+
+
+def test_los_controles_implementados_son_exactamente_las_reglas_del_motor() -> None:
+    from engine.bi_plus.rules import RULES
+
+    declared = {
+        c["id"] for c in load("controles.yaml")["controles"] if c["estado"] == "implementado"
+    }
+    assert declared == set(RULES)
 
 
 def test_los_108_kpis_tienen_equivalencia_y_las_metricas_existen() -> None:
@@ -58,7 +66,7 @@ def test_los_108_kpis_tienen_equivalencia_y_las_metricas_existen() -> None:
             assert kpi.get("nota"), f"{kpi['id']}: una variante tiene que explicar la diferencia"
 
 
-def test_el_motor_sirve_el_catalogo_sin_ningun_control_conforme(
+def test_el_motor_sirve_el_catalogo_sin_ninguna_ejecucion(
     migrated_db: Engine, client: TestClient, auth_headers: dict[str, str]
 ) -> None:
     with migrated_db.begin() as conn:
@@ -73,10 +81,10 @@ def test_el_motor_sirve_el_catalogo_sin_ningun_control_conforme(
     body = response.json()
     assert body["resumen"] == {
         "total": 116,
-        "implementados": 0,
+        "implementados": 6,
         "datos": {"disponibles": 51, "parciales": 38, "sincronizar": 11, "externos": 16},
     }
-    assert {c["estado"] for c in body["controles"]} == {"no_implementado"}
+    assert {c["estado"] for c in body["controles"]} == {"no_implementado", "implementado"}
     # Sin sincronizar: no hay corte de datos.
     assert body["corte"] == {"sincronizacion_id": None, "fin": None, "cuadre_correcto": True}
     assert sum(sum(f["datos"].values()) for f in body["familias"]) == 116

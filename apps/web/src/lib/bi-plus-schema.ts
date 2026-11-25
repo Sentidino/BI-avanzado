@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { DATA_NEEDS } from "@/lib/bi-plus-labels";
+import { CONFIDENCE_LABELS, DATA_NEEDS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
 
 /** Catálogo de controles de Sentidiño BI+ con el corte de datos del cliente, tal como lo da el motor. */
 export const controlsSchema = z.object({
@@ -14,10 +14,127 @@ export const controlsSchema = z.object({
       datos: z.enum(DATA_NEEDS),
       fuentes: z.array(z.string()),
       nota: z.string().nullable().optional(),
-      estado: z.literal("no_implementado"),
+      estado: z.enum(["no_implementado", "implementado"]),
     }),
   ),
   resumen: z.object({ total: z.number(), implementados: z.number(), datos: z.partialRecord(z.enum(DATA_NEEDS), z.number()) }),
   corte: z.object({ sincronizacion_id: z.number().nullable(), fin: z.string().nullable(), cuadre_correcto: z.boolean() }),
 });
 export type ControlCatalog = z.infer<typeof controlsSchema>;
+
+const decimal = z.string().regex(/^-?\d+(\.\d+)?$/);
+const status = z.enum(Object.keys(FINDING_STATUS_LABELS) as [keyof typeof FINDING_STATUS_LABELS, ...(keyof typeof FINDING_STATUS_LABELS)[]]);
+const confidence = z.enum(Object.keys(CONFIDENCE_LABELS) as ["alta", "media", "baja"]);
+
+/** Una ejecución de los controles: qué regla dio qué resultado y con qué cobertura. */
+export const runSchema = z.object({
+  id: z.number(),
+  estado: z.string(),
+  corte: z.string(),
+  sincronizacion_id: z.number(),
+  version_catalogo: z.number(),
+  version_reglas: z.string(),
+  iniciado: z.string(),
+  finalizado: z.string().nullable(),
+  reutilizada: z.boolean().optional(),
+  resultados: z.array(
+    z.object({
+      regla: z.string(),
+      nombre: z.string(),
+      estado: z.enum(["conforme", "incidencia", "revision", "no_probado", "no_aplica"]),
+      poblacion: z.number(),
+      evaluados: z.number(),
+      excepciones: z.number(),
+      motivo: z.string().nullable(),
+    }),
+  ),
+  cobertura: z.object({
+    total: z.number(),
+    ejecutados: z.number(),
+    conformes: z.number(),
+    incidencias: z.number(),
+    revision: z.number(),
+    sin_resultado: z.number(),
+  }),
+});
+export type AuditRun = z.infer<typeof runSchema>;
+
+export const latestRunSchema = z.object({
+  ejecucion: runSchema.nullable(),
+  corte: controlsSchema.shape.corte,
+});
+
+export const findingListSchema = z.object({
+  total: z.number(),
+  pagina: z.number(),
+  por_pagina: z.number(),
+  hallazgos: z.array(
+    z.object({
+      id: z.number(),
+      regla: z.string(),
+      titulo: z.string(),
+      empresa: z.string().nullable(),
+      naturaleza: z.enum(NATURES),
+      severidad: z.enum(SEVERITIES),
+      confianza: confidence,
+      estado: status,
+      importe_observado: decimal.nullable(),
+      responsable: z.string().nullable(),
+      vence: z.string().nullable(),
+      actualizado: z.string(),
+      no_reaparece: z.boolean(),
+    }),
+  ),
+});
+export type FindingList = z.infer<typeof findingListSchema>;
+
+export const findingDetailSchema = z.object({
+  id: z.number(),
+  regla: z.string(),
+  regla_nombre: z.string(),
+  titulo: z.string(),
+  empresa: z.string().nullable(),
+  naturaleza: z.enum(NATURES),
+  severidad: z.enum(SEVERITIES),
+  confianza: confidence,
+  estado: status,
+  importe_observado: decimal.nullable(),
+  impacto_confirmado: decimal.nullable(),
+  responsable: z.string().nullable(),
+  vence: z.string().nullable(),
+  hechos: z.array(z.string()),
+  hipotesis: z.array(z.string()),
+  falta_evidencia: z.array(z.string()),
+  impacto: z.array(
+    z.object({
+      dimension: z.enum(["Resultado", "Balance", "Caja", "Impuestos"]),
+      importe: decimal.nullable(),
+      nota: z.string(),
+    }),
+  ),
+  propuesta: z.string(),
+  prueba_cierre: z.string(),
+  revision: z.number(),
+  no_reaparece: z.boolean(),
+  evidencia: z.array(
+    z.object({
+      modelo: z.string(),
+      registro_id: z.number(),
+      referencia: z.string().nullable(),
+      fecha: z.string().nullable(),
+      importe: decimal.nullable(),
+    }),
+  ),
+  cronologia: z.array(
+    z.object({
+      fecha: z.string(),
+      quien: z.string(),
+      tipo: z.string(),
+      estado_anterior: z.string().nullable(),
+      estado_nuevo: z.string().nullable(),
+      motivo: z.string().nullable(),
+    }),
+  ),
+  transiciones: z.array(status),
+});
+export type FindingDetailData = z.infer<typeof findingDetailSchema>;

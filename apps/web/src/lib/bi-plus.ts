@@ -1,6 +1,16 @@
 import "server-only";
 
-import { controlsSchema, type ControlCatalog } from "@/lib/bi-plus-schema";
+import {
+  controlsSchema,
+  findingDetailSchema,
+  findingListSchema,
+  latestRunSchema,
+  runSchema,
+  type AuditRun,
+  type ControlCatalog,
+  type FindingDetailData,
+  type FindingList,
+} from "@/lib/bi-plus-schema";
 import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 
@@ -11,4 +21,76 @@ export async function getControlCatalog(tenantId: string): Promise<ControlCatalo
   const parsed = controlsSchema.safeParse(await engineFetch("/bi-plus/controles", { tenantId }));
   if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto el catálogo de controles con formato inesperado.");
   return parsed.data;
+}
+
+function parse<T>(
+  schema: {
+    safeParse: (value: unknown) => { success: true; data: T } | { success: false };
+  },
+  value: unknown,
+  what: string,
+): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new EngineError("invalid", `El motor ha devuelto ${what} con formato inesperado.`);
+  return parsed.data;
+}
+
+export async function getLatestRun(tenantId: string) {
+  await requireModuleData("bi_plus");
+  return parse(latestRunSchema, await engineFetch("/bi-plus/ejecuciones/ultima", { tenantId }), "la última revisión");
+}
+
+export type FindingQuery = {
+  estado?: string[];
+  severidad?: string[];
+  regla?: string[];
+  orden?: string;
+  pagina?: number;
+};
+
+export async function listFindings(tenantId: string, query: FindingQuery): Promise<FindingList> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  for (const key of ["estado", "severidad", "regla"] as const) for (const value of query[key] ?? []) params.append(key, value);
+  if (query.orden) params.set("orden", query.orden);
+  if (query.pagina) params.set("pagina", String(query.pagina));
+  const qs = params.size ? `?${params}` : "";
+  return parse(findingListSchema, await engineFetch(`/bi-plus/hallazgos${qs}`, { tenantId }), "los hallazgos");
+}
+
+export async function getFinding(tenantId: string, id: number): Promise<FindingDetailData> {
+  await requireModuleData("bi_plus");
+  return parse(findingDetailSchema, await engineFetch(`/bi-plus/hallazgos/${id}`, { tenantId }), "el hallazgo");
+}
+
+export async function runAudit(tenantId: string, userId: string): Promise<AuditRun> {
+  await requireModuleData("bi_plus");
+  return parse(
+    runSchema,
+    await engineFetch("/bi-plus/ejecuciones", {
+      tenantId,
+      method: "POST",
+      body: { user_id: userId },
+      timeoutMs: 110_000,
+    }),
+    "la ejecución",
+  );
+}
+
+export async function changeFindingState(
+  tenantId: string,
+  userId: string,
+  id: number,
+  body: { estado: string; revision: number; motivo: string | null },
+): Promise<FindingDetailData> {
+  await requireModuleData("bi_plus");
+  return parse(
+    findingDetailSchema,
+    await engineFetch(`/bi-plus/hallazgos/${id}/estado`, {
+      tenantId,
+      method: "POST",
+      body: { ...body, user_id: userId },
+    }),
+    "el hallazgo",
+  );
 }
