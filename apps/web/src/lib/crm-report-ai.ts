@@ -96,6 +96,14 @@ Explica qué se ha contratado, con qué margen y qué desviación pide una decis
 - Si hay líneas sin coste, el margen no es fiable: dilo.
 - Cita las líneas de servicio o comerciales que explican la desviación y las conciliaciones pendientes.
 - En decision, la decisión a tomar.`,
+  salud: `# Informe: salud de las propuestas y revisión con dirección
+Para cada operación abierta prioritaria usa el último avance de cada parte (comprador y comercial), el compromiso vigente, los días hasta el hito y la causa del aviso.
+- Si el comprador pidió esperar hasta una fecha futura (espera acordada), respeta el acuerdo: no propongas insistir antes.
+- Con tres seguimientos sin respuesta, propone revisar canal o interlocutor, no un cuarto seguimiento.
+- Con un solo interlocutor, comprueba si hace falta otra función en la decisión antes de sugerir escalar.
+- Una nota interna no es avance del comprador.
+- Escribe «sin señal registrada» cuando falte cobertura, y cita la evidencia para que el usuario pueda descartar un falso positivo.
+- En decision, dónde debe ayudar dirección (agrupa por etapa y causa).`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.

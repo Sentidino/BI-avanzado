@@ -77,6 +77,7 @@ async function Copied() {
       <p>
         La app lee de Odoo y nunca escribe en él. Copia solo lo necesario para los informes: contabilidad, facturas, pedidos,
         existencias, oportunidades y los datos de contacto de clientes y proveedores (nombre, NIF, dirección y comercial asignado).
+        De los mensajes de las oportunidades solo se copian la fecha, el tipo y el autor: nunca el asunto ni el contenido.
       </p>
       {models ? <Models models={models} /> : <p>La lista detallada no se puede cargar ahora mismo. Inténtalo más tarde.</p>}
     </Section>

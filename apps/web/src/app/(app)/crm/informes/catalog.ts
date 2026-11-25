@@ -7,5 +7,6 @@ export const REPORTS: Record<ReportId, { title: string; lead: string; href: stri
   captacion: { href: "/crm/informes/captacion", title: "Captación y actividad del embudo", lead: "¿Qué etapa necesita actividad esta semana? Embudo, empresas contactadas y conversión por canal, sector y zona." },
   conversion: { href: "/crm/informes/conversion", title: "Conversión y operaciones bloqueadas", lead: "¿Dónde se frena la venta? Éxito, ciclo, presupuestos, etapas, motivos de pérdida y operaciones paradas." },
   contratacion: { href: "/crm/informes/contratacion", title: "Contratación y margen", lead: "¿Qué se ha contratado y con qué margen? Por comercial y línea de servicio, con las conciliaciones pendientes." },
+  salud: { href: "/crm/informes/salud", title: "Salud de las propuestas", lead: "¿Qué operaciones abiertas necesitan ayuda? Última señal del comprador y del comercial, compromiso vigente y causa del aviso." },
   referidos: { href: "/crm/informes/referidos", title: "Referidos y clientes actuales", lead: "¿Cuánto llega por recomendación y qué clientes actuales muestran una señal para ampliar?" },
 };

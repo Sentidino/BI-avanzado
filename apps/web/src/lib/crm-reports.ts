@@ -6,7 +6,7 @@ import { crmAccess } from "@/lib/crm";
 import { engineFetch, EngineError } from "@/lib/engine";
 
 /** Informes comerciales: las tablas las calcula el motor; aquí solo se validan. */
-const column = z.object({ id: z.string(), label: z.string(), kind: z.enum(["text", "money", "int", "percent", "days", "date", "link"]), vacio: z.string().optional() });
+const column = z.object({ id: z.string(), label: z.string(), kind: z.enum(["text", "money", "int", "percent", "days", "date", "link"]), vacio: z.string().optional(), oculta: z.boolean().optional() });
 const cell = z.union([z.string(), z.number(), z.null(), z.object({ text: z.string(), href: z.string().nullable() })]);
 const tableSchema = z.object({
   id: z.string(),
@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -53,8 +53,8 @@ export const isPeriodReport = (value: string): value is PeriodReportId => (PERIO
  * Quién ve cada informe.
  * - Dirección (1), cambios en la previsión (9) y contratación con margen (5): comparan personas o
  *   enseñan márgenes, solo la administración.
- * - Captación (3), conversión (4) y referidos (6): la administración, todo; un comercial con
- *   cartera, solo lo suyo.
+ * - Captación (3), conversión (4), referidos (6) y salud de las propuestas (14): la
+ *   administración, todo; un comercial con cartera, solo lo suyo.
  */
 const ADMIN_ONLY: ReadonlySet<ReportId> = new Set(["direccion", "cambios", "contratacion"]);
 
@@ -88,6 +88,7 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
   if (!access.ok) throw new EngineError("restricted", access.message);
   if (informe === "direccion") return parse(await engineFetch("/crm/reports/direccion", { method: "POST", tenantId }));
   if (informe === "cambios") return parse(await engineFetch("/crm/reports/cambios", { method: "POST", tenantId, body: params ?? { ventana: "mes" } }));
+  if (informe === "salud") return parse(await engineFetch("/crm/reports/salud", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   const period = params && "desde" in params ? params : null;
   if (!period) throw new EngineError("invalid", "Falta el periodo del informe.");
   const body = { desde: period.desde, hasta: period.hasta, comercial: access.comercial ?? undefined };
@@ -99,5 +100,6 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
 export function paramsKey(report: CrmReport): string {
   if (report.informe === "cambios") return `${report.ventana ?? "mes"}|${report.semana_a ?? ""}|${report.semana_b ?? ""}`;
   if (report.informe === "direccion") return "";
+  if (report.informe === "salud") return `${report.corte}|${report.comercial ?? "todos"}`;
   return `${report.desde ?? ""}|${report.hasta ?? ""}|${report.comercial ?? "todos"}`;
 }

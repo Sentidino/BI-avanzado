@@ -244,9 +244,38 @@ Los informes 3 a 6 se piden por periodo: este mes, este trimestre, este año o l
 - **Venta cruzada y ampliación.** Venta cruzada es una categoría nueva para el cliente; ampliación, una categoría que ya compraba.
 - **Clientes actuales priorizados.** Con la señal registrada o «Sin señal registrada». Claude solo sugiere ERP, BI, IA o automatización si una señal registrada lo respalda.
 
+### 14 · Salud de las propuestas
+
+¿Qué operaciones abiertas necesitan ayuda y por qué? Lo ven la administración (todas) y cada comercial con cartera (las suyas).
+
+**Dos relojes por operación: la última señal del comprador y la última gestión del comercial.** Salen de los mensajes de cada oportunidad en Odoo y de sus actividades. Decisión de Sentidiño: de los mensajes solo se copian metadatos (fecha, tipo, autor y si es nota interna), **nunca el asunto ni el cuerpo**. Para saber si el autor es de la casa se copian los usuarios internos de Odoo (`share = False`).
+
+| Mensaje | Se cuenta como |
+| :--- | :--- |
+| Correo saliente, o mensaje de un usuario interno | Gestión del comercial |
+| Nota interna | Gestión interna: no es avance del comprador |
+| Correo entrante, o comentario de alguien que no es usuario interno | Señal del comprador |
+| Fuera de la oficina (versiones de Odoo que lo marcan) | Respuesta automática |
+
+**Causas de aviso.** El umbral es el estándar del equipo, 10 días, mientras no haya cohortes para derivarlo por etapa:
+
+- tres seguimientos o más sin respuesta registrada: revisar canal o interlocutor;
+- comprador sin señal desde hace más del umbral;
+- un solo interlocutor con un presupuesto enviado: ¿falta otra función en la decisión?;
+- cierre previsto movido dos veces o más en las instantáneas semanales;
+- sin compromiso vigente.
+
+**Espera acordada.** Si hay una actividad con fecha futura, se respeta: la operación figura en espera y no se avisa por falta de señal.
+
+**Tablas.**
+
+- Operaciones abiertas con su causa y evidencia. Las columnas secundarias se pueden mostrar desde «Columnas».
+- Bloqueos por etapa y causa, para dirección.
+- Cobertura de las señales: sin correo sincronizado, la falta de señal puede ser falta de datos.
+
 ### Lo que falta
 
-- **Informes 10 a 14.** Necesitan datos que Odoo no guarda: papeles en la decisión, señales del comprador, secuencias, asignación de consultas. Llegarán con las pantallas para registrarlos en la app.
+- **Informes 10 a 13.** Necesitan datos que Odoo no guarda: papeles en la decisión, secuencias, encaje de las cuentas, asignación de consultas. Llegarán con las pantallas para registrarlos en la app. El siguiente es el 12, «A quién falta incorporar para cerrar una propuesta».
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
 
 ## Publicaciones de LinkedIn

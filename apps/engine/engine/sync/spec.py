@@ -256,6 +256,29 @@ MODELS: tuple[ModelSpec, ...] = (
         ),
         domain=(("res_model", "=", "crm.lead"),),
     ),
+    # Usuarios internos: solo para saber si el autor de un mensaje es de la casa (share=False).
+    ModelSpec(
+        "res.users",
+        "base",
+        "Usuarios internos",
+        _f("name:text partner_id:m2o share:bool active:bool"),
+        domain=(("share", "=", False),),
+    ),
+    # Mensajes de las oportunidades: SOLO metadatos (fecha, tipo, autor, si es nota interna).
+    # Decisión de Sentidiño: el asunto y el cuerpo nunca se leen ni se copian.
+    ModelSpec(
+        "mail.message",
+        "mail",
+        "Mensajes de las oportunidades (sin contenido)",
+        _f(
+            "model:text res_id:int date:datetime message_type:text author_id:m2o "
+            "subtype_id:m2o_named is_internal:bool"
+        ),
+        domain=(
+            ("model", "=", "crm.lead"),
+            ("message_type", "in", ["email", "comment", "email_outgoing", "out_of_office"]),
+        ),
+    ),
 )
 
 MODELS_BY_NAME = {spec.model: spec for spec in MODELS}

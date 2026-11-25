@@ -12,6 +12,7 @@ from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
 from engine.crm.forecast import forecast
+from engine.crm.health import health
 from engine.crm.linkedin import screen
 from engine.crm.period_reports import (
     acquisition,
@@ -189,3 +190,9 @@ class ScreenIn(BaseModel):
 def crm_linkedin_screen(payload: ScreenIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     """Nombres de clientes, empresas o contactos del CRM que aparecen en los textos."""
     return {"coincidencias": screen(db, tenant, payload.textos)}
+
+
+@router.post("/reports/salud")
+def crm_report_health(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 14: salud de las propuestas. Con `comercial`, solo su cartera."""
+    return health(db, tenant, datetime.now(MADRID).date(), payload.comercial)
