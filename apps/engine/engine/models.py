@@ -443,6 +443,47 @@ class CrmFollowupPref(Base):
     )
 
 
+class CrmFitConfig(Base):
+    """Qué es una cuenta de encaje alto para este cliente: sectores y zonas prioritarios y banda
+    de plantilla. Lo define su administración en Ajustes. Sin configurar, el encaje es
+    desconocido."""
+
+    __tablename__ = "crm_fit_config"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    sectores: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    zonas: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    plantilla_min: Mapped[int | None] = mapped_column(Integer)
+    plantilla_max: Mapped[int | None] = mapped_column(Integer)
+    # Días durante los que una señal del comprador cuenta como interés vigente.
+    interes_dias: Mapped[int] = mapped_column(Integer, server_default=text("30"))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CrmAccountFact(Base):
+    """Datos de una cuenta prospectada que Odoo no tiene o no trae rellenos: plantilla, sector y
+    zona. Los registra el comercial en la app, por lead u oportunidad."""
+
+    __tablename__ = "crm_account_facts"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    plantilla: Mapped[int | None] = mapped_column(Integer)
+    sector: Mapped[str | None] = mapped_column(String(120))
+    zona: Mapped[str | None] = mapped_column(String(120))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
