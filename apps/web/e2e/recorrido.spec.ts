@@ -285,6 +285,19 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.getByText("Datos de la cuenta guardados.")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Alto", exact: true }).first()).toBeVisible();
 
+  // Atención de consultas: horario y objetivo en Ajustes, y el informe con sus tablas.
+  await page.goto("/ajustes/atencion");
+  await page.getByLabel("Objetivo por canal (opcional)").fill("Web una hora");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/escribe «Canal: minutos»/)).toBeVisible();
+  await page.getByLabel("Objetivo por canal (opcional)").fill("Web: 60");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Horario y objetivos guardados.")).toBeVisible();
+  await page.goto("/crm/informes/atencion?periodo=anio");
+  await expect(page.getByRole("heading", { name: "Consultas que esperan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Por canal de entrada" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+
   // Seguimientos de hoy; una petición de no contacto suprime el recordatorio.
   await page.goto("/crm/informes/seguimiento");
   await expect(page.getByRole("heading", { name: "Para hoy" })).toBeVisible();

@@ -484,6 +484,34 @@ class CrmAccountFact(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class CrmResponseConfig(Base):
+    """Horario laborable y objetivo de primera atención de las consultas, por cliente. El objetivo
+    general se puede afinar por canal de entrada. Lo define su administración en Ajustes."""
+
+    __tablename__ = "crm_response_config"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    hora_inicio: Mapped[int] = mapped_column(SmallInteger, server_default=text("9"))
+    hora_fin: Mapped[int] = mapped_column(SmallInteger, server_default=text("18"))
+    # Minutos laborables desde la entrada hasta la primera gestión humana.
+    objetivo_min: Mapped[int] = mapped_column(Integer, server_default=text("240"))
+    # {"Web": 60, "Feria": 480}: objetivo propio de un canal, en minutos laborables.
+    objetivos: Mapped[dict[str, int]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "hora_inicio >= 0 AND hora_fin <= 24 AND hora_inicio < hora_fin AND objetivo_min > 0",
+            name="ck_crm_response_config_horario",
+        ),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
