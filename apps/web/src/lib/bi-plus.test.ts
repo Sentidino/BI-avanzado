@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { auditSettingsSchema, controlsSchema, findingDetailSchema, runSchema } from "@/lib/bi-plus-schema";
+import { auditSettingsSchema, controlsSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -130,5 +130,13 @@ describe("ajustes de auditoría", () => {
     expect(auditSettingsSchema.safeParse({ materialidad: 1500.5, marco: "pgc", actualizado: null }).success).toBe(false);
     expect(auditSettingsSchema.safeParse({ materialidad: "1e3", marco: "pgc", actualizado: null }).success).toBe(false);
     expect(auditSettingsSchema.safeParse({ materialidad: "10", marco: "otro", actualizado: null }).success).toBe(false);
+  });
+});
+
+describe("resumen de hallazgos de la última revisión", () => {
+  it("acepta los tres recuentos y rechaza uno que falte", () => {
+    const corte = { sincronizacion_id: 1, fin: null, cuadre_correcto: true };
+    expect(latestRunSchema.safeParse({ ejecucion: null, corte, hallazgos: { pendientes: 3, vencidos: 1, sin_responsable: 2 } }).success).toBe(true);
+    expect(latestRunSchema.safeParse({ ejecucion: null, corte, hallazgos: { pendientes: 3, vencidos: 1 } }).success).toBe(false);
   });
 });

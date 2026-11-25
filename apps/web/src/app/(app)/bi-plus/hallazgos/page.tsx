@@ -160,7 +160,7 @@ async function Findings({ search }: { search: Promise<Search> }) {
                   <td className="px-4 py-3">{FINDING_STATUS_LABELS[item.estado]}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{item.importe_observado === null ? "No evaluable" : formatEurosExact(item.importe_observado)}</td>
                   <td className="px-4 py-3">{item.responsable ?? "Sin asignar"}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{item.vence ? formatDate(item.vence) : "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{item.vence ? formatDate(item.vence) : "—"}{item.vencido ? <strong className="ml-2 font-medium text-destructive">Vencido</strong> : null}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDate(item.actualizado)}</td>
                 </tr>
               ))}

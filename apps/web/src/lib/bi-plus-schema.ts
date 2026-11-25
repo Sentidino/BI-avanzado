@@ -62,6 +62,7 @@ export type AuditRun = z.infer<typeof runSchema>;
 export const latestRunSchema = z.object({
   ejecucion: runSchema.nullable(),
   corte: controlsSchema.shape.corte,
+  hallazgos: z.object({ pendientes: z.number(), vencidos: z.number(), sin_responsable: z.number() }),
 });
 
 export const findingListSchema = z.object({
@@ -83,6 +84,7 @@ export const findingListSchema = z.object({
       vence: z.string().nullable(),
       actualizado: z.string(),
       no_reaparece: z.boolean(),
+      vencido: z.boolean(),
     }),
   ),
 });

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 ZERO = Decimal(0)
 TOLERANCE = Decimal("0.005")  # por debajo de medio céntimo no hay descuadre
 MAX_CASES = 200  # casos que se guardan como evidencia por hallazgo
-RULES_VERSION = "2026-11-26.2"
+RULES_VERSION = "2026-11-26.3"
 
 Nature = Literal["error_confirmado", "anomalia", "mejora", "tecnica"]
 Severity = Literal["critica", "alta", "media", "leve"]
@@ -606,7 +606,8 @@ RULES: dict[str, Rule] = {
 
 # Las reglas de pérdidas y ganancias y de bancos viven aparte; se registran aquí para que haya un
 # único registro. Va al final porque ese módulo importa de este los tipos que ya están definidos.
-from engine.bi_plus import rules_pb, rules_terceros  # noqa: E402
+from engine.bi_plus import rules_balance, rules_pb, rules_terceros  # noqa: E402
 
 RULES.update(rules_pb.RULES)
 RULES.update(rules_terceros.RULES)
+RULES.update(rules_balance.RULES)
