@@ -31,6 +31,26 @@ Primera parte de la auditoría de negocio de Sentidiño BI+. Reutiliza el motor,
 
 Motor: puente con cifras calculadas a mano (volumen 0, mezcla −200, precio +120, nuevos +500, retirados −300, sin producto +60, residuo 0), redondeo con residuo ≤ 3 céntimos, bloque de no comparables, ejemplo de la especificación (10 días sobre 4.800.000 = 131.506,85), equilibrio y endpoint con empresas separadas y validación de los días. Web: esquemas del diagnóstico y recorrido e2e (abrir la pantalla y recalcular con otros días).
 
+## 04b: plan de mejora
+
+### Qué hace
+
+- **Acciones** con problema, hipótesis causal (declarada como hipótesis), qué se hará, responsable (usuario activo del cliente), vencimiento, prioridad, esfuerzo, confianza, métrica de validación, límites de la cuantificación y hallazgo de origen. Tabla `improvement_actions` (migración 0034): importes `NUMERIC(24,2)`, con comprobaciones en base de datos de estados, niveles, mes e importes no negativos.
+- **Cuantificación calculada en el motor**: el beneficio bruto anual se prorratea por los meses de efecto del primer año (desde el mes de inicio hasta diciembre); al coste inicial se suma el coste recurrente de esos meses. Neto anualizado = bruto anual − coste recurrente anual, sin el coste inicial (que es único). Ejemplo de la especificación: 60.000 de ahorro anual, 15.000 de coste inicial y efecto desde julio dan 30.000 brutos y 15.000 netos en el primer año.
+- **Cartera sin doble conteo**: las acciones con el mismo **grupo de solape** comparten base de ahorro. De cada grupo solo cuenta la de mayor neto del primer año; las demás se muestran como «no sumadas». Regla conservadora y visible.
+- **Previsto y realizado aparte**: lo previsto cubre propuesta, aprobada, en curso y completada; lo realizado, solo las verificadas con su resultado medido y su fecha. Una verificada no cuenta como prevista.
+- **Ciclo de vida**: propuesta → aprobada → en curso → completada → verificada; desde cualquier estado abierto se puede descartar y una descartada vuelve a propuesta. No se saltan etapas. Verificar exige resultado y fecha. Solo se editan las acciones propuestas, aprobadas o en curso. Bloqueo optimista por revisión.
+- Interfaz: **Sentidiño BI+ > Plan de mejora** (lista con cartera, alta y ficha con edición y cambio de estado). Solo el administrador del cliente crea, edita y cambia el estado; el resto lo consulta. Cada alta, edición y cambio de estado queda en el registro de accesos.
+- No hay puntuación automática de prioridad: la especificación pide fórmula y pesos configurables y visibles, y todavía no se definen.
+
+### Endpoints del motor
+
+`GET /bi-plus/plan`, `GET /bi-plus/plan/{id}`, `POST /bi-plus/plan`, `PUT /bi-plus/plan/{id}`, `POST /bi-plus/plan/{id}/estado`.
+
+### Verificado
+
+Motor: ejemplo de la especificación, coste recurrente prorrateado, cartera con solapes (1.500 + 400, nunca 1.000 + 1.500 + 400; lo verificado aparte), ciclo de vida completo con rechazo de saltos y de una verificación sin resultado, edición, conflicto de revisión, validación de importes y responsable ajeno, aislamiento por cliente. Web: esquemas y recorrido e2e (crear dos acciones con el ejemplo de la especificación, ver el aviso de solape y aprobar).
+
 ### Siguiente
 
-04b: puente de margen (coste unitario), cobertura de costes por cliente y producto, y el plan de mejora con acciones sin solapamientos.
+04c: puente de margen (coste unitario), cobertura de costes por cliente y producto, y el árbol de causas.

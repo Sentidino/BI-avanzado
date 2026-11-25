@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CONFIDENCE_LABELS, DATA_NEEDS, FRAMEWORKS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
+import { ACTION_STATES, CONFIDENCE_LABELS, DATA_NEEDS, EFFORTS, FRAMEWORKS, LEVELS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
 
 /** Catálogo de controles de Sentidiño BI+ con el corte de datos del cliente, tal como lo da el motor. */
 export const controlsSchema = z.object({
@@ -197,3 +197,62 @@ export const diagnosticSchema = z.object({
   ),
 });
 export type Diagnostic = z.infer<typeof diagnosticSchema>;
+
+const actionState = z.enum(ACTION_STATES);
+
+/** Acción del plan de mejora con su cuantificación, tal como la calcula el motor. */
+export const actionSchema = z.object({
+  id: z.number(),
+  titulo: z.string(),
+  problema: z.string(),
+  hipotesis_causal: z.string().nullable(),
+  acciones: z.string(),
+  hallazgo_id: z.number().nullable(),
+  responsable_id: z.string().nullable(),
+  responsable: z.string().nullable(),
+  vence: z.string().nullable(),
+  prioridad: z.enum(LEVELS),
+  esfuerzo: z.enum(EFFORTS),
+  confianza: z.enum(LEVELS),
+  beneficio_bruto_anual: decimal,
+  coste_inicial: decimal,
+  coste_recurrente_anual: decimal,
+  mes_inicio_efecto: z.number().int().min(1).max(12),
+  grupo_solape: z.string().nullable(),
+  metrica_validacion: z.string().nullable(),
+  limitaciones: z.string().nullable(),
+  estado: actionState,
+  resultado_verificado: decimal.nullable(),
+  fecha_verificacion: z.string().nullable(),
+  revision: z.number(),
+  actualizado: z.string(),
+  cuantificacion: z.object({
+    meses_efecto_primer_anio: z.string(),
+    bruto_primer_anio: decimal,
+    coste_primer_anio: decimal,
+    neto_primer_anio: decimal,
+    neto_anualizado: decimal,
+  }),
+  transiciones: z.array(actionState),
+});
+export type ImprovementAction = z.infer<typeof actionSchema>;
+
+const skipped = z.array(z.object({ id: z.number(), titulo: z.string(), grupo: z.string().nullable() }));
+
+export const planSchema = z.object({
+  acciones: z.array(actionSchema),
+  cartera: z.object({
+    previsto: z.object({
+      acciones: z.number(),
+      sumadas: z.number(),
+      no_sumadas_por_solape: skipped,
+      bruto_primer_anio: decimal,
+      neto_primer_anio: decimal,
+      neto_anualizado: decimal,
+      coste_inicial: decimal,
+    }),
+    realizado: z.object({ acciones: z.number(), sumadas: z.number(), no_sumadas_por_solape: skipped, resultado_verificado: decimal }),
+    politica: z.string(),
+  }),
+});
+export type ImprovementPlan = z.infer<typeof planSchema>;

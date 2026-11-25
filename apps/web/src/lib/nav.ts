@@ -26,6 +26,7 @@ export type NavIcon =
   | "auditoria"
   | "hallazgos"
   | "diagnostico"
+  | "plan"
   | "cierre"
   | "ganadas"
   | "origen"
@@ -76,6 +77,7 @@ const BI_PLUS: NavItem[] = [
   { href: "/bi-plus", label: "Centro de auditoría", icon: "auditoria", exact: true },
   { href: "/bi-plus/hallazgos", label: "Hallazgos", icon: "hallazgos" },
   { href: "/bi-plus/diagnostico", label: "Diagnóstico de negocio", icon: "diagnostico" },
+  { href: "/bi-plus/plan", label: "Plan de mejora", icon: "plan" },
 ];
 
 export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {

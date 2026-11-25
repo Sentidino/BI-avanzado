@@ -1042,3 +1042,63 @@ class AuditSettings(Base):
         CheckConstraint("materialidad >= 0", name="ck_audit_settings_materialidad"),
         CheckConstraint("marco IN ('pgc', 'pgc_pymes', 'niif')", name="ck_audit_settings_marco"),
     )
+
+
+class ImprovementAction(Base):
+    """Una acción del plan de mejora (Sentidiño BI+). Lo previsto y lo verificado van aparte."""
+
+    __tablename__ = "improvement_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "prioridad IN ('alta', 'media', 'baja')", name="ck_improvement_actions_prioridad"
+        ),
+        CheckConstraint(
+            "esfuerzo IN ('bajo', 'medio', 'alto')", name="ck_improvement_actions_esfuerzo"
+        ),
+        CheckConstraint(
+            "confianza IN ('alta', 'media', 'baja')", name="ck_improvement_actions_confianza"
+        ),
+        CheckConstraint(
+            "estado IN ('propuesta', 'aprobada', 'en_curso', 'completada', 'verificada', "
+            "'descartada')",
+            name="ck_improvement_actions_estado",
+        ),
+        CheckConstraint("mes_inicio_efecto BETWEEN 1 AND 12", name="ck_improvement_actions_mes"),
+        CheckConstraint(
+            "beneficio_bruto_anual >= 0 AND coste_inicial >= 0 AND coste_recurrente_anual >= 0",
+            name="ck_improvement_actions_importes",
+        ),
+        Index("ix_improvement_actions_tenant", "tenant_id", "estado", "vence"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    titulo: Mapped[str] = mapped_column(String(200))
+    problema: Mapped[str] = mapped_column(Text)
+    hipotesis_causal: Mapped[str | None] = mapped_column(Text)
+    acciones: Mapped[str] = mapped_column(Text)
+    hallazgo_id: Mapped[int | None] = mapped_column(BigInteger)
+    responsable_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    vence: Mapped[date | None] = mapped_column(Date)
+    prioridad: Mapped[str] = mapped_column(String(8), server_default="media")
+    esfuerzo: Mapped[str] = mapped_column(String(8), server_default="medio")
+    confianza: Mapped[str] = mapped_column(String(8), server_default="media")
+    beneficio_bruto_anual: Mapped[Decimal] = mapped_column(Numeric(24, 2), server_default="0")
+    coste_inicial: Mapped[Decimal] = mapped_column(Numeric(24, 2), server_default="0")
+    coste_recurrente_anual: Mapped[Decimal] = mapped_column(Numeric(24, 2), server_default="0")
+    mes_inicio_efecto: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    grupo_solape: Mapped[str | None] = mapped_column(String(60))
+    metrica_validacion: Mapped[str | None] = mapped_column(Text)
+    limitaciones: Mapped[str | None] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(String(12), server_default="propuesta")
+    resultado_verificado: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+    fecha_verificacion: Mapped[date | None] = mapped_column(Date)
+    revision: Mapped[int] = mapped_column(Integer, server_default="0")
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

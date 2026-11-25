@@ -224,6 +224,34 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page).toHaveURL(/dias_cobro=20/);
   await expect(page.getByLabel("Días de cobro ganados")).toHaveValue("20");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Plan de mejora: la cuantificación la calcula el motor y las acciones con la misma base no se suman.
+  await adminNav.getByRole("link", { name: "Plan de mejora" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plan de mejora");
+  await expect(page.getByText("Todavía no hay acciones")).toBeVisible();
+  const createAction = async (title: string, gross: string) => {
+    await page.getByRole("link", { name: "Nueva acción" }).click();
+    await page.getByLabel(/^Título/).fill(title);
+    await page.getByLabel(/^Problema/).fill("El coste unitario de la materia prima sube.");
+    await page.getByLabel(/^Qué se va a hacer/).fill("Renegociar el contrato marco.");
+    await page.getByLabel(/^Beneficio bruto anual/).fill(gross);
+    await page.getByLabel(/^Coste inicial/).fill("15.000");
+    await page.getByLabel(/^Mes desde el que tiene efecto/).selectOption("7");
+    await page.getByLabel(/^Grupo de solape/).fill("proveedor-a");
+    await page.getByRole("button", { name: "Crear acción" }).click();
+  };
+  await createAction("Renegociar proveedor", "60.000");
+  // Ejemplo de la especificación: 60.000 al año, 15.000 de coste inicial y efecto desde julio.
+  await expect(page.getByRole("heading", { level: 2, name: "Renegociar proveedor" })).toBeVisible();
+  await expect(page.getByText("Neto del primer año").locator("xpath=following-sibling::dd")).toHaveText("15.000,00 €");
+  await expect(page.getByText("Bruto del primer año (6 meses)").locator("xpath=following-sibling::dd")).toHaveText("30.000,00 €");
+  await page.goto("/bi-plus/plan");
+  await createAction("Cambiar de proveedor", "40.000");
+  await expect(page.getByRole("heading", { level: 2, name: "Cambiar de proveedor" })).toBeVisible();
+  await page.goto("/bi-plus/plan");
+  await expect(page.getByText("Acciones que no se suman por compartir base de ahorro")).toBeVisible();
+  await page.getByRole("link", { name: "Renegociar proveedor" }).first().click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Acción pasada a «Aprobada».")).toBeVisible();
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);

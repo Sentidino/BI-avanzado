@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { auditSettingsSchema, controlsSchema, diagnosticSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { actionSchema, auditSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -184,5 +184,56 @@ describe("diagnóstico de negocio que llega del motor", () => {
   it("rechaza un paso del puente de un tipo desconocido", () => {
     const puente = [{ id: "x", nombre: "X", tipo: "otro", valor: "1.00" }];
     expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, puente }] }).success).toBe(false);
+  });
+});
+
+describe("plan de mejora que llega del motor", () => {
+  const action = {
+    id: 1,
+    titulo: "Renegociar el proveedor principal",
+    problema: "El coste unitario sube.",
+    hipotesis_causal: null,
+    acciones: "Pedir oferta.",
+    hallazgo_id: null,
+    responsable_id: null,
+    responsable: null,
+    vence: null,
+    prioridad: "media",
+    esfuerzo: "medio",
+    confianza: "media",
+    beneficio_bruto_anual: "60000.00",
+    coste_inicial: "15000.00",
+    coste_recurrente_anual: "0.00",
+    mes_inicio_efecto: 7,
+    grupo_solape: null,
+    metrica_validacion: null,
+    limitaciones: null,
+    estado: "propuesta",
+    resultado_verificado: null,
+    fecha_verificacion: null,
+    revision: 0,
+    actualizado: "2026-11-26T10:00:00+00:00",
+    cuantificacion: { meses_efecto_primer_anio: "6", bruto_primer_anio: "30000.00", coste_primer_anio: "15000.00", neto_primer_anio: "15000.00", neto_anualizado: "60000.00" },
+    transiciones: ["aprobada", "descartada"],
+  };
+
+  it("acepta una acción con su cuantificación", () => {
+    expect(actionSchema.safeParse(action).success).toBe(true);
+  });
+
+  it("rechaza importes que no sean cadenas decimales y estados desconocidos", () => {
+    expect(actionSchema.safeParse({ ...action, beneficio_bruto_anual: 60000 }).success).toBe(false);
+    expect(actionSchema.safeParse({ ...action, estado: "hecha" }).success).toBe(false);
+    expect(actionSchema.safeParse({ ...action, mes_inicio_efecto: 13 }).success).toBe(false);
+  });
+
+  it("acepta la cartera con lo previsto y lo realizado por separado", () => {
+    const cartera = {
+      previsto: { acciones: 1, sumadas: 1, no_sumadas_por_solape: [], bruto_primer_anio: "30000.00", neto_primer_anio: "15000.00", neto_anualizado: "60000.00", coste_inicial: "15000.00" },
+      realizado: { acciones: 0, sumadas: 0, no_sumadas_por_solape: [{ id: 2, titulo: "B", grupo: "x" }], resultado_verificado: "0.00" },
+      politica: "No se mezclan.",
+    };
+    expect(planSchema.safeParse({ acciones: [action], cartera }).success).toBe(true);
+    expect(planSchema.safeParse({ acciones: [action], cartera: { ...cartera, realizado: undefined } }).success).toBe(false);
   });
 });
