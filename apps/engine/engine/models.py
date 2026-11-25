@@ -352,6 +352,72 @@ class LinkedinDraft(Base):
     )
 
 
+class CrmParticipant(Base):
+    """Papel en la decisión de compra de una oportunidad: quién pide, usa, evalúa o aprueba.
+    Lo registra el comercial en la app (Odoo no lo guarda). Cada dato dice si está confirmado,
+    pendiente o es una hipótesis, y de dónde sale."""
+
+    __tablename__ = "crm_participants"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # solicita | usa | evalua | aprueba
+    papel: Mapped[str] = mapped_column(String(10), primary_key=True)
+    persona: Mapped[str | None] = mapped_column(String(160))
+    # confirmado | pendiente | hipotesis
+    estado: Mapped[str] = mapped_column(String(12), server_default="pendiente")
+    fuente: Mapped[str | None] = mapped_column(String(200))
+    fecha_confirmacion: Mapped[date | None] = mapped_column(Date)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "papel IN ('solicita', 'usa', 'evalua', 'aprueba')", name="ck_crm_participants_papel"
+        ),
+        CheckConstraint(
+            "estado IN ('confirmado', 'pendiente', 'hipotesis')",
+            name="ck_crm_participants_estado",
+        ),
+    )
+
+
+class CrmDealMap(Base):
+    """Lo que se sabe del recorrido hasta la decisión de una oportunidad: necesidad, criterio de
+    adjudicación y próximo compromiso de cada parte."""
+
+    __tablename__ = "crm_deal_maps"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    necesidad: Mapped[str | None] = mapped_column(Text)
+    necesidad_estado: Mapped[str] = mapped_column(String(12), server_default="pendiente")
+    criterio: Mapped[str | None] = mapped_column(Text)
+    criterio_estado: Mapped[str] = mapped_column(String(12), server_default="pendiente")
+    compromiso_cliente: Mapped[str | None] = mapped_column(Text)
+    compromiso_cliente_fecha: Mapped[date | None] = mapped_column(Date)
+    compromiso_propio: Mapped[str | None] = mapped_column(Text)
+    compromiso_propio_fecha: Mapped[date | None] = mapped_column(Date)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "necesidad_estado IN ('confirmado', 'pendiente', 'hipotesis') "
+            "AND criterio_estado IN ('confirmado', 'pendiente', 'hipotesis')",
+            name="ck_crm_deal_maps_estado",
+        ),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 

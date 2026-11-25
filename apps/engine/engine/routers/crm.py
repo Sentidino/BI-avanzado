@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
+from engine.crm.decision import decision
 from engine.crm.forecast import forecast
 from engine.crm.health import health
 from engine.crm.linkedin import screen
@@ -196,3 +197,9 @@ def crm_linkedin_screen(payload: ScreenIn, tenant: TenantId, db: Db) -> dict[str
 def crm_report_health(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     """Informe 14: salud de las propuestas. Con `comercial`, solo su cartera."""
     return health(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+@router.post("/reports/decision")
+def crm_report_decision(payload: CallIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 12: a quién falta incorporar para cerrar una propuesta."""
+    return decision(db, tenant, datetime.now(MADRID).date(), payload.oportunidad, payload.comercial)

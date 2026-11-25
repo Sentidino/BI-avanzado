@@ -258,6 +258,21 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "10 feb 2026" }).first()).toBeVisible();
 
+  // Mapa de decisión: confirmar un papel exige persona y fuente; lo guardado llega al informe.
+  await page.goto("/crm/informes/decision");
+  const deals = page.locator("select[name=op] option:not([disabled])");
+  await expect(deals.first()).toBeAttached();
+  await page.selectOption("select[name=op]", (await deals.first().getAttribute("value"))!);
+  await expect(page.getByRole("heading", { name: "Bloqueo prioritario" })).toBeVisible();
+  await page.getByLabel("Quién autoriza el gasto: persona").fill("Dirección general");
+  await page.locator("fieldset", { hasText: "Quién autoriza el gasto" }).getByLabel("Estado").selectOption("confirmado");
+  await page.getByRole("button", { name: "Guardar mapa de decisión" }).click();
+  await expect(page.getByText(/hay que indicar la fuente/)).toBeVisible();
+  await page.getByLabel("Quién autoriza el gasto: fuente").fill("Lo confirmó en la reunión de alcance");
+  await page.getByRole("button", { name: "Guardar mapa de decisión" }).click();
+  await expect(page.getByText("Mapa de decisión guardado.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Dirección general" })).toBeVisible();
+
   // LinkedIn: autor del cliente, nombres del CRM bloqueados antes de enviar, tres borradores.
   await page.goto("/crm/linkedin");
   await page.getByLabel("Nombre").fill("Eugenia");

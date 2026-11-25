@@ -104,6 +104,13 @@ Para cada operación abierta prioritaria usa el último avance de cada parte (co
 - Una nota interna no es avance del comprador.
 - Escribe «sin señal registrada» cuando falte cobertura, y cita la evidencia para que el usuario pueda descartar un falso positivo.
 - En decision, dónde debe ayudar dirección (agrupa por etapa y causa).`,
+  decision: `# Informe: a quién falta incorporar para cerrar una propuesta
+Con el mapa de decisión de la oportunidad, di qué pidió el cliente, quién evaluará la solución, quién autoriza el gasto y cuál es el recorrido hasta la decisión.
+- Respeta el estado de cada dato: confirmado, pendiente, hipótesis o sin registrar. No trates una hipótesis como un hecho. El cargo de una persona no acredita autoridad de compra.
+- Señala un único bloqueo prioritario: el de la tabla «bloqueo». Si trae una pregunta para el interlocutor, úsala tal cual.
+- En acciones, un plan breve: hito, responsable (el comercial, o null si es del cliente), fecha propuesta y evidencia de cumplimiento en resultado_buscado.
+- Si la necesidad no está confirmada o el cliente aún explora alternativas, propone un paso de cualificación acorde con esa fase, no de cierre.
+- En decision, el siguiente paso con el cliente; la app enlaza al guion de llamada.`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.

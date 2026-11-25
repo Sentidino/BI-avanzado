@@ -273,9 +273,31 @@ Los informes 3 a 6 se piden por periodo: este mes, este trimestre, este año o l
 - Bloqueos por etapa y causa, para dirección.
 - Cobertura de las señales: sin correo sincronizado, la falta de señal puede ser falta de datos.
 
+### 12 · A quién falta incorporar para cerrar una propuesta
+
+Por oportunidad abierta. Lo ven la administración (todas) y cada comercial con cartera (las suyas).
+
+**Datos propios de la app.** Odoo no guarda quién decide una compra, así que el comercial lo registra en la misma pantalla (tablas `crm_participants` y `crm_deal_maps`, migración 0026). La app no escribe en Odoo.
+
+- **Cuatro papeles:** quién lo pidió, quién va a usarlo, quién evalúa la solución y quién autoriza el gasto. Una misma persona puede cubrir varios.
+- **Cada dato lleva su estado:** confirmado, pendiente o hipótesis. Para confirmar un papel hacen falta la persona y la fuente (quién lo dijo o dónde consta): el cargo por sí solo no acredita autoridad de compra. La fecha de confirmación no puede ser futura.
+- **Recorrido:** qué necesita el cliente, criterio de adjudicación y próximo compromiso de cada parte, con fecha.
+
+**Bloqueo prioritario.** El motor señala uno solo, por este orden:
+
+1. Hay una propuesta enviada y el aprobador no está confirmado. Trae la pregunta del documento: «Cuando terminéis de revisarla, ¿quién más necesita verla y qué información le vendría bien para decidir?».
+2. Falta confirmar quién evalúa la solución.
+3. Falta el criterio de adjudicación confirmado.
+4. Falta confirmar la necesidad.
+5. Falta un próximo compromiso del cliente con fecha vigente.
+
+**Lectura de Claude.** Al pedirla, respeta el estado de cada dato (una hipótesis no es un hecho), usa el bloqueo del motor y propone un plan breve. Recibe lo registrado en el mapa, incluidos los nombres de las personas. La pantalla enlaza con «Preparar la llamada» de esa oportunidad.
+
+**Auditoría.** Cada guardado queda registrado (`crm.decision`) con la oportunidad y cuántos papeles están confirmados, sin nombres.
+
 ### Lo que falta
 
-- **Informes 10 a 13.** Necesitan datos que Odoo no guarda: papeles en la decisión, secuencias, encaje de las cuentas, asignación de consultas. Llegarán con las pantallas para registrarlos en la app. El siguiente es el 12, «A quién falta incorporar para cerrar una propuesta».
+- **Informes 10, 11 y 13.** Necesitan más datos propios: encaje e interés de las cuentas, secuencias de seguimiento y asignación de consultas. El siguiente es el 11, «Qué seguimiento corresponde hoy».
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
 
 ## Publicaciones de LinkedIn
