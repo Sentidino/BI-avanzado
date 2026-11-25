@@ -19,6 +19,7 @@ export type NavIcon =
   | "prevision"
   | "actividad"
   | "contratacion"
+  | "llamada"
   | "preguntar"
   | "ajustes";
 
@@ -47,6 +48,7 @@ const FINANCE: NavItem[] = [
 
 const CRM: NavItem[] = [
   { href: "/crm/hoy", label: "Acción de hoy", icon: "hoy" },
+  { href: "/crm/llamada", label: "Preparar la llamada", icon: "llamada" },
   { href: "/crm", label: "Previsión", icon: "prevision", exact: true },
   { href: "/crm/actividad", label: "Actividad", icon: "actividad" },
   { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },

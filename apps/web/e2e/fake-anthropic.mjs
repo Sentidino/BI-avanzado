@@ -63,6 +63,32 @@ function proposedReport(corrected) {
   };
 }
 
+/** Guion de llamada con solo cifras de los datos recibidos (salvo el primer intento). */
+function callScript(data, corrected) {
+  const ficha = data.oportunidad_seleccionada;
+  const nextWorkday = new Date(`${data.contexto.corte}T12:00:00Z`);
+  do nextWorkday.setUTCDate(nextWorkday.getUTCDate() + 1);
+  while ([0, 6].includes(nextWorkday.getUTCDay()));
+  return {
+    resultado_principal: "acceso_decisor",
+    objetivo: "Confirmar si el proyecto sigue activo y con quién revisar el siguiente paso.",
+    lectura_de_claude: `La oportunidad está en la etapa ${ficha.etapa ?? "sin etapa"}.${corrected ? "" : " Con un 15 % de descuento se cerraría."}`,
+    antes_de_marcar: ["Valida primero al interlocutor."],
+    canal_previo: ficha.canales.telefono ? null : "Buenos días. ¿Con quién puedo revisar el proyecto?",
+    apertura_literal: "Gracias por atenderme. Quería saber en qué punto está el proyecto.",
+    preguntas: [{ momento: "Interlocutor", pregunta: "¿Quién coordina ahora el proyecto?" }],
+    objeciones_posibles: [],
+    cierre_literal: "¿Fijamos un día para revisarlo?",
+    siguiente_paso: { propuesta: "Revisión breve con el interlocutor.", fecha_propuesta: nextWorkday.toISOString().slice(0, 10) },
+    alternativa_sin_avance: "¿Cuándo tendría sentido retomarlo?",
+    registrar_despues: ["Interlocutor y función."],
+    revisar_forecast: null,
+    riesgos: [],
+    evidencias: ["ficha"],
+    limitaciones: [],
+  };
+}
+
 function answer(body, res) {
   const last = body.messages.at(-1);
   const results = Array.isArray(last.content) ? last.content.filter((block) => block.type === "tool_result") : [];
@@ -71,6 +97,14 @@ function answer(body, res) {
     const informe = proposedReport(results.length > 0);
     const explicacion = "Ingresos y EBITDA arriba, y debajo los clientes que más aportan.";
     return reply(res, [{ type: "tool_use", name: "proponer_informe", input: { informe, explicacion } }], "tool_use");
+  }
+
+  if (body.tools?.[0]?.name === "preparar_llamada") {
+    // Primero con una cifra inventada (el servidor la rechaza); después, el guion correcto.
+    const first = body.messages[0].content;
+    const data = JSON.parse(first.slice(first.indexOf("{")));
+    const guion = callScript(data, results.length > 0);
+    return reply(res, [{ type: "tool_use", name: "preparar_llamada", input: guion }], "tool_use");
   }
 
   const question = [...body.messages].reverse().find((m) => typeof m.content === "string" && !m.content.startsWith("El servidor"))?.content ?? "";

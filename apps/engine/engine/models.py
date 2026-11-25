@@ -240,6 +240,32 @@ class ReportLayout(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class CrmCallPrep(Base):
+    """Guion de llamada que ha preparado Claude para una oportunidad. Es una sugerencia: se guarda
+    para volver a verla sin repetir la petición. Se borra a los 24 meses, como el registro del
+    asistente."""
+
+    __tablename__ = "crm_call_preps"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger)
+    # Fecha de corte de los datos con los que se preparó.
+    corte: Mapped[date] = mapped_column(Date)
+    contenido: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    model: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        Index("ix_crm_call_preps_oportunidad", "tenant_id", "oportunidad_id", "created_at"),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 

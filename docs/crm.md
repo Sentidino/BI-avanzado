@@ -127,3 +127,37 @@ Atender un aviso no escribe nada en Odoo: el resultado se registra allí.
 
 **Qué no se evalúa todavía.** Actividad inferior al plan semanal, porque aún no hay plan de captación. Margen y preventa, porque no hay mínimo de margen ni partes de horas. La pantalla lo dice.
 
+
+Cada tarjeta enlaza con **Preparar la llamada** para esa oportunidad.
+
+## Preparar la llamada
+
+En **CRM > Preparar la llamada**. Mismo ámbito que «Acción de hoy»: un comercial ve sus oportunidades abiertas y la administración las de todos.
+
+**Selector.** Una línea por oportunidad abierta, con nombre, cuenta («sin cliente asociado» si no está vinculada en Odoo), comercial e importe. Las que están en «Acción de hoy» llevan ● y salen primero; después van por importe.
+
+**Ficha.** La reúne el motor (`POST /crm/call`) con los datos ya copiados de Odoo, hasta la fecha de corte:
+
+| Bloque | Qué enseña |
+| :--- | :--- |
+| Ficha | Etapa y días en ella, comercial y equipo, importe y probabilidades. Junto a la de la oportunidad van la automática de Odoo y la tasa histórica de éxito del equipo o de la empresa en 12 meses, con su n. También días abierta, cierre previsto, origen, presupuestos y canales disponibles |
+| Actividad | Vencidas (con días de retraso), pendientes y realizadas |
+| Cliente | Cuenta vinculada o nombre escrito en la ficha, contacto y motivos de pérdida previos del comercial, con su n |
+
+Incluye el enlace «Abrir en Odoo».
+
+**Guion con Claude, solo al pedirlo.** El botón «Preparar con Claude» envía la ficha y los avisos abiertos de la oportunidad con las instrucciones del prompt 8. Solo campos estructurados y títulos de actividades: nunca cuerpos de correo ni notas. El guion se enseña en el orden pactado: Objetivo, Antes de marcar, Para abrir, Preguntas, Objeciones posibles, Siguiente paso y Riesgos. Lleva el pie «Generado por Claude con los datos disponibles. Registra el resultado de la llamada en Odoo. La app solo consulta el CRM».
+
+**Comprobaciones antes de enseñarlo.** El servidor valida el guion y, si algo falla, se lo devuelve a Claude para que lo corrija, hasta tres intentos. Nunca se enseña un guion que no las haya pasado.
+
+- **Forma.** Claves fijas, hasta cuatro preguntas, dos objeciones y tres riesgos, y textos de longitud acotada.
+- **Cifras.** Cada importe, porcentaje o número de días que escribe Claude tiene que estar en los datos enviados, con la misma unidad. Se acepta redondearlo, por ejemplo 70,59 % como 71 %, pero los 10 días en etapa no justifican un «10 %».
+- **Evidencias.** Solo se pueden citar registros de la ficha: actividades, presupuestos y avisos.
+- **Fecha propuesta.** Laborable y posterior al corte.
+- **Sin teléfono.** Tiene que proponer un correo previo para concertar la llamada.
+
+**Se guarda como sugerencia.** Cada guion queda en `crm_call_preps` (migración 0022), con la fecha de corte de los datos, quién lo pidió y el modelo. Al volver a la oportunidad se ve el último guion sin repetir la petición. Si los datos son posteriores, se avisa de que conviene volver a prepararlo. Se borra a los 24 meses, como el registro del asistente, y entra en la exportación y el borrado de datos del cliente.
+
+**Uso y coste.** Cada preparación cuenta contra el límite diario del asistente (`ASSISTANT_DAILY_LIMIT`) y queda en su registro de uso con su coste. También queda en la auditoría (`crm.llamada`).
+
+**Qué no hace.** No escribe nada en Odoo. No ve correos ni notas. En Odoo no existe como dato aparte la valoración propia del comercial, así que se dice que falta en lugar de inventarla.

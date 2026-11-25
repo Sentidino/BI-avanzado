@@ -10,6 +10,7 @@ import {
   ListChecks,
   type LucideIcon,
   Package,
+  PhoneCall,
   Settings,
   ShoppingCart,
   Sparkles,
@@ -37,6 +38,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   prevision: Target,
   actividad: Activity,
   contratacion: Handshake,
+  llamada: PhoneCall,
   preguntar: Sparkles,
   ajustes: Settings,
 };

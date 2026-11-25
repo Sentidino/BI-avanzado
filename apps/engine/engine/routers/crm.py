@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
+from engine.crm.call import call_context, call_options
 from engine.crm.forecast import forecast
 from engine.routers.odoo import Db, TenantId
 
@@ -94,3 +95,25 @@ def crm_alert_state(payload: AlertStateIn, tenant: TenantId, db: Db) -> dict[str
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return {"cambiados": changed}
+
+
+@router.post("/call/options")
+def crm_call_options(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Selector de «Preparar la llamada»: abiertas, con las de «Acción de hoy» marcadas."""
+    return call_options(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+class CallIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    oportunidad: int = Field(gt=0)
+    comercial: int | None = Field(default=None, gt=0)
+
+
+@router.post("/call")
+def crm_call(payload: CallIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Ficha de una oportunidad para la llamada. Sin ficha si no existe, está cerrada o no es del
+    comercial que la pide: la interfaz no distingue los tres casos."""
+    result = call_context(
+        db, tenant, payload.oportunidad, datetime.now(MADRID).date(), payload.comercial
+    )
+    return {"encontrada": result is not None, "llamada": result}
