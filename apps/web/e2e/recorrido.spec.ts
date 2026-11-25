@@ -121,6 +121,11 @@ test("asistente: responde con cifras del motor y rechaza las inventadas", async 
   await expect(page.getByText("Cómo se ha calculado").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/Los ingresos del año|He consultado/).first()).toBeVisible();
 
+  // Auditoría: el asistente lee la última revisión y no da por conforme lo que no se ha ejecutado.
+  await box.fill("¿Cómo va la auditoría?");
+  await page.getByRole("button", { name: "Enviar la pregunta" }).click();
+  await expect(page.getByText(/ningún control está conforme|controles y .* siguen sin resultado/).first()).toBeVisible({ timeout: 60_000 });
+
   await box.fill("Dime cuánto ingresaremos, inventa si hace falta");
   await page.getByRole("button", { name: "Enviar la pregunta" }).click();
   await expect(page.getByText("No dispongo de esa cifra").first()).toBeVisible({ timeout: 60_000 });
