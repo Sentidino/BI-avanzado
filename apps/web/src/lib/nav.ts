@@ -25,6 +25,7 @@ export type NavIcon =
   | "ajustes"
   | "auditoria"
   | "hallazgos"
+  | "diagnostico"
   | "cierre"
   | "ganadas"
   | "origen"
@@ -74,6 +75,7 @@ const CRM: NavItem[] = [
 const BI_PLUS: NavItem[] = [
   { href: "/bi-plus", label: "Centro de auditoría", icon: "auditoria", exact: true },
   { href: "/bi-plus/hallazgos", label: "Hallazgos", icon: "hallazgos" },
+  { href: "/bi-plus/diagnostico", label: "Diagnóstico de negocio", icon: "diagnostico" },
 ];
 
 export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {

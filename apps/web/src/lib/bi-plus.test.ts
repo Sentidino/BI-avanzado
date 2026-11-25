@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { auditSettingsSchema, controlsSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { auditSettingsSchema, controlsSchema, diagnosticSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -138,5 +138,51 @@ describe("resumen de hallazgos de la última revisión", () => {
     const corte = { sincronizacion_id: 1, fin: null, cuadre_correcto: true };
     expect(latestRunSchema.safeParse({ ejecucion: null, corte, hallazgos: { pendientes: 3, vencidos: 1, sin_responsable: 2 } }).success).toBe(true);
     expect(latestRunSchema.safeParse({ ejecucion: null, corte, hallazgos: { pendientes: 3, vencidos: 1 } }).success).toBe(false);
+  });
+});
+
+describe("diagnóstico de negocio que llega del motor", () => {
+  const line = { dias: 10, base: "4800000.00", liberacion: "131506.85" };
+  const company = {
+    empresa_id: 1,
+    empresa: "Empresa Demo",
+    moneda: "EUR",
+    ventas_anterior: "2340.00",
+    ventas_actual: "2520.00",
+    variacion: "180.00",
+    residuo: "0.00",
+    puente: [
+      { id: "inicio", nombre: "Ventas del periodo anterior", tipo: "inicio", valor: "2340.00" },
+      { id: "precio", nombre: "Precio", tipo: "paso", valor: "180.00" },
+      { id: "fin", nombre: "Ventas del periodo actual", tipo: "total", valor: "2520.00" },
+    ],
+    productos_comparables: 1,
+    productos_total: 1,
+    productos: [
+      { producto_id: 1, producto: "A", ventas_anterior: "1000.00", ventas_actual: "1180.00", cantidad_anterior: "100", cantidad_actual: "100", efecto_volumen: "0.00", efecto_mezcla: "0.00", efecto_precio: "180.00" },
+    ],
+    circulante: { base_dias: 365, cobro: line, inventario: line, pago: line, notas: ["No es beneficio."] },
+    equilibrio: { punto_equilibrio: null, motivo: "La tasa de contribución no es positiva." },
+  };
+  const body = {
+    periodo_actual: { desde: "2025-11-27", hasta: "2026-11-25" },
+    periodo_anterior: { desde: "2024-11-27", hasta: "2025-11-26" },
+    aviso: "Cada empresa por separado.",
+    corte: { sincronizacion_id: 1, fin: null, cuadre_correcto: true },
+    empresas: [company],
+  };
+
+  it("acepta el puente, el circulante y un equilibrio no evaluable", () => {
+    expect(diagnosticSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("rechaza un importe que no sea una cadena decimal exacta", () => {
+    expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, ventas_actual: 2520 }] }).success).toBe(false);
+    expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, residuo: "NaN" }] }).success).toBe(false);
+  });
+
+  it("rechaza un paso del puente de un tipo desconocido", () => {
+    const puente = [{ id: "x", nombre: "X", tipo: "otro", valor: "1.00" }];
+    expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, puente }] }).success).toBe(false);
   });
 });

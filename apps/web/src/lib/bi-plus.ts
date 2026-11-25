@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   auditSettingsSchema,
+  diagnosticSchema,
   controlsSchema,
   findingDetailSchema,
   findingListSchema,
@@ -9,6 +10,7 @@ import {
   runSchema,
   type AuditRun,
   type AuditSettings,
+  type Diagnostic,
   type ControlCatalog,
   type FindingDetailData,
   type FindingList,
@@ -110,4 +112,13 @@ export async function saveAuditSettings(tenantId: string, userId: string, body: 
 export async function assignFinding(tenantId: string, userId: string, id: number, body: { revision: number; responsable_id: string | null; vence: string | null }): Promise<FindingDetailData> {
   await requireModuleData("bi_plus");
   return parse(findingDetailSchema, await engineFetch(`/bi-plus/hallazgos/${id}/asignacion`, { tenantId, method: "POST", body: { ...body, user_id: userId } }), "el hallazgo");
+}
+
+export type DiagnosticQuery = { empresa?: number; dias_cobro: number; dias_inventario: number; dias_pago: number };
+
+export async function getDiagnostic(tenantId: string, query: DiagnosticQuery): Promise<Diagnostic> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams({ dias_cobro: String(query.dias_cobro), dias_inventario: String(query.dias_inventario), dias_pago: String(query.dias_pago) });
+  if (query.empresa !== undefined) params.set("empresa", String(query.empresa));
+  return parse(diagnosticSchema, await engineFetch(`/bi-plus/diagnostico?${params}`, { tenantId, timeoutMs: 30_000 }), "el diagnóstico");
 }
