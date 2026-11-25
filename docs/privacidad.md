@@ -13,7 +13,7 @@ Las solicitudes de los usuarios (acceso, rectificación, borrado, portabilidad) 
 
 | Datos | Origen | Datos personales | Cuánto se guardan |
 | :--- | :--- | :--- | :--- |
-| Copia de Odoo (esquemas `raw` y `mart`) | Odoo, solo lectura | Nombre, NIF, dirección y comercial de clientes y proveedores; nombres de comerciales y equipos; empresa, persona de contacto, correo y teléfono de las oportunidades; resumen de sus actividades | Mientras dure el servicio |
+| Copia de Odoo (esquemas `raw` y `mart`) | Odoo, solo lectura | Nombre, NIF, dirección y comercial de clientes y proveedores; nombres de comerciales y equipos; empresa, persona de contacto, correo y teléfono de las oportunidades; resumen de sus actividades; de sus mensajes, solo fecha, tipo y autor (nunca asunto ni cuerpo); usuarios internos de Odoo (nombre y si son internos) | Mientras dure el servicio |
 | Usuarios de la app | Alta en Ajustes > Usuarios | Nombre, correo, rol, último acceso; contraseña cifrada con bcrypt | Mientras dure el servicio |
 | Registro de auditoría | La propia app | Usuario, IP, qué consultó o cambió | 24 meses |
 | Preguntas al asistente | La propia app | Usuario y texto de la pregunta | 24 meses |

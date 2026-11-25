@@ -218,6 +218,18 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
         ),
     ]
 
+    # Mensajes de la oportunidad 1: solo metadatos (Odoo tiene también asunto y cuerpo, que la
+    # app nunca pide). Un correo del cliente y dos seguimientos del comercial.
+    messages = [
+        rec(id=801, model="crm.lead", res_id=1, date="2026-02-10 09:00:00", message_type="email",
+            author_id=[1, "Cliente Uno"], subtype_id=[1, "Discussions"], is_internal=False),
+        rec(id=802, model="crm.lead", res_id=1, date="2026-02-12 09:00:00",
+            message_type="email_outgoing", author_id=[70, "Usuario BI"],
+            subtype_id=[1, "Discussions"], is_internal=False),
+        rec(id=803, model="crm.lead", res_id=1, date="2026-02-15 09:00:00", message_type="comment",
+            author_id=[70, "Usuario BI"], subtype_id=[2, "Note"], is_internal=True),
+    ]  # fmt: skip
+
     return {
         "res.users": [
             {
@@ -226,8 +238,12 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
                 "login": "bi@example.com",
                 "company_id": [1, "Empresa Demo"],
                 "company_ids": [1, 2],
+                "partner_id": [70, "Usuario BI"],
+                "share": False,
+                "active": True,
             }
         ],
+        "mail.message": messages,
         "res.company": companies,
         "res.currency": [rec(id=125, name="EUR", symbol="€", decimal_places=2, active=True)],
         "res.currency.rate": [],

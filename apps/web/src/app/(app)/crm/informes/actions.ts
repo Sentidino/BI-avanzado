@@ -13,7 +13,7 @@ import { getCurrentUser } from "@/lib/session";
 
 /** Los parámetros llegan del navegador: se validan antes de pedir nada al motor. */
 function cleanParams(informe: ReportId, params: ReportParams | null): ReportParams | undefined | "invalid" {
-  if (informe === "direccion") return undefined;
+  if (informe === "direccion" || informe === "salud") return undefined;
   if (informe === "cambios") {
     const raw = (params ?? {}) as Record<string, unknown>;
     return {
@@ -37,7 +37,7 @@ const isDate = (value: unknown): value is string => typeof value === "string" &&
  */
 export async function analyzeReportAction(informe: ReportId, params: ReportParams | null): Promise<ReportAiResult> {
   const user = await getCurrentUser();
-  if (informe !== "direccion" && informe !== "cambios" && !isPeriodReport(informe)) return { ok: false, message: "Informe desconocido." };
+  if (informe !== "direccion" && informe !== "cambios" && informe !== "salud" && !isPeriodReport(informe)) return { ok: false, message: "Informe desconocido." };
   const access = await reportAccess(informe);
   if (!access.ok) return { ok: false, message: access.message };
   if (!process.env.ANTHROPIC_API_KEY || !process.env.CLAUDE_MODEL?.trim()) {

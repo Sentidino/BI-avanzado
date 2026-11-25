@@ -26,6 +26,7 @@ MART_VIEWS: tuple[str, ...] = (
     "fact_stock",
     "fact_oportunidades",
     "fact_actividades",
+    "fact_mensajes",
     "fact_facturas",
     "agg_asientos_mes",
 )

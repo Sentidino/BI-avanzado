@@ -7,7 +7,7 @@ export function ReportTables({ tables, exportPrefix }: { tables: ReportTable[]; 
   return (
     <div className="grid min-w-0 gap-6">
       {tables.map((table) => {
-        const columns: DataColumn[] = table.columnas.map((column, index) => ({ id: column.id, label: column.label, kind: column.kind, hideable: index > 0, empty: column.vacio }));
+        const columns: DataColumn[] = table.columnas.map((column, index) => ({ id: column.id, label: column.label, kind: column.kind, hideable: index > 0, empty: column.vacio, hidden: column.oculta }));
         const rows: DataRow[] = table.filas.map((row, index) => ({ ...row, _fila: index }));
         return (
           <section key={table.id} aria-labelledby={`t-${table.id}`} className="grid min-w-0 gap-2 [&>*]:min-w-0">

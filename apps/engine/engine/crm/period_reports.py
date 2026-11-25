@@ -36,10 +36,15 @@ ACTIVE_MONTHS = 12
 TOP_ACCOUNTS = 15
 
 
-def col(cid: str, label: str, kind: str, vacio: str | None = None) -> dict[str, str]:
-    column = {"id": cid, "label": label, "kind": kind}
+def col(
+    cid: str, label: str, kind: str, vacio: str | None = None, oculta: bool = False
+) -> dict[str, Any]:
+    """Columna de una tabla. `oculta`: no se ve al empezar; se puede mostrar desde «Columnas»."""
+    column: dict[str, Any] = {"id": cid, "label": label, "kind": kind}
     if vacio:
         column["vacio"] = vacio
+    if oculta:
+        column["oculta"] = True
     return column
 
 
@@ -47,7 +52,7 @@ def table(
     tid: str,
     titulo: str,
     descripcion: str,
-    columnas: list[dict[str, str]],
+    columnas: list[dict[str, Any]],
     filas: list[dict[str, Any]],
     pie: dict[str, Any] | None = None,
 ) -> dict[str, Any]:

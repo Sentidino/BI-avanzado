@@ -94,6 +94,8 @@ _activities = RAW_TABLES["mail.activity"]
 Index(
     "ix_raw_activity_target", _activities.c.tenant_id, _activities.c.res_model, _activities.c.res_id
 )
+_messages = RAW_TABLES["mail.message"]
+Index("ix_raw_message_target", _messages.c.tenant_id, _messages.c.model, _messages.c.res_id)
 _so_opp = RAW_TABLES["sale.order"]
 Index("ix_raw_so_oportunidad", _so_opp.c.tenant_id, _so_opp.c.opportunity_id)
 _sol = RAW_TABLES["sale.order.line"]

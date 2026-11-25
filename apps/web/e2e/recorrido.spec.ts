@@ -252,6 +252,12 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("99.999 €")).toHaveCount(0);
 
+  // Salud de las propuestas: los mensajes de Odoo (solo metadatos) dan la última señal del cliente.
+  await page.goto("/crm/informes/salud");
+  await expect(page.getByRole("heading", { name: "Operaciones abiertas" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "10 feb 2026" }).first()).toBeVisible();
+
   // LinkedIn: autor del cliente, nombres del CRM bloqueados antes de enviar, tres borradores.
   await page.goto("/crm/linkedin");
   await page.getByLabel("Nombre").fill("Eugenia");
