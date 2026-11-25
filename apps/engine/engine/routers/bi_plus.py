@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, plan
+from engine.bi_plus import audit, fiscal, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.routers.odoo import Db, TenantId
@@ -308,6 +308,121 @@ def change_action_state(
             Decimal(body.resultado_verificado) if body.resultado_verificado else None,
             body.fecha_verificacion,
         )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+Territory = Literal[
+    "peninsula_baleares", "canarias", "ceuta_melilla", "alava", "bizkaia", "gipuzkoa", "navarra"
+]
+Tax = Literal["iva", "is", "retenciones", "irpf", "otros"]
+
+
+@router.get("/fiscal/ajustes")
+def get_tax_settings(tenant: TenantId, db: Db) -> dict[str, Any]:
+    return fiscal.get_settings(db, tenant)
+
+
+class TaxSettingsBody(BaseModel):
+    territorio: Territory | None = None
+    criterio_caja: bool | None = None
+    sii: bool | None = None
+    prorrata: bool | None = None
+    user_id: str | None = None
+
+
+@router.put("/fiscal/ajustes")
+def save_tax_settings(tenant: TenantId, db: Db, body: TaxSettingsBody) -> dict[str, Any]:
+    actor = uuid.UUID(body.user_id) if body.user_id else None
+    try:
+        result = fiscal.save_settings(
+            db, tenant, body.territorio, body.criterio_caja, body.sii, body.prorrata, actor
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal")
+def tax_matrix(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Obligaciones fiscales, su estado y las reglas normativas registradas."""
+    return {**fiscal.matrix(db, tenant, date.today()), "reglas": fiscal.list_rules(db, tenant)}
+
+
+class RuleBody(BaseModel):
+    regla: str = Field(pattern=r"^[a-z0-9][a-z0-9_.-]{1,39}$")
+    jurisdiccion: Territory
+    impuesto: Tax
+    base_legal: str | None = Field(default=None, max_length=2000)
+    url_oficial: str | None = Field(default=None, max_length=1000)
+    articulo: str | None = Field(default=None, max_length=1000)
+    fecha_publicacion: date | None = None
+    vigente_desde: date | None = None
+    vigente_hasta: date | None = None
+    condiciones_entidad: str | None = Field(default=None, max_length=4000)
+    excepciones: str | None = Field(default=None, max_length=4000)
+    transitorias: str | None = Field(default=None, max_length=4000)
+    evidencia_requerida: str | None = Field(default=None, max_length=4000)
+
+
+@router.post("/fiscal/reglas")
+def create_tax_rule(tenant: TenantId, db: Db, body: RuleBody) -> dict[str, Any]:
+    values = {
+        "rule_id": body.regla,
+        "jurisdiction": body.jurisdiccion,
+        "tax": body.impuesto,
+        "legal_basis": body.base_legal,
+        "official_url": body.url_oficial,
+        "article": body.articulo,
+        "publication_date": body.fecha_publicacion,
+        "effective_from": body.vigente_desde,
+        "effective_to": body.vigente_hasta,
+        "entity_conditions": body.condiciones_entidad,
+        "exceptions": body.excepciones,
+        "transition_rules": body.transitorias,
+        "evidence_requirements": body.evidencia_requerida,
+    }
+    try:
+        result = fiscal.create_rule(db, tenant, values)
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+    except Exception as error:
+        db.rollback()
+        if "ck_tax_rules" in str(error):
+            raise HTTPException(
+                status_code=422, detail="Los datos de la regla no son coherentes."
+            ) from error
+        raise
+
+
+class VerifyBody(BaseModel):
+    revisor: str = Field(min_length=2, max_length=200)
+    user_id: str
+
+
+@router.post("/fiscal/reglas/{rule_pk}/verificar")
+def verify_tax_rule(tenant: TenantId, db: Db, rule_pk: int, body: VerifyBody) -> dict[str, Any]:
+    try:
+        result = fiscal.verify_rule(db, tenant, rule_pk, body.revisor, uuid.UUID(body.user_id))
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.post("/fiscal/reglas/{rule_pk}/retirar")
+def retire_tax_rule(tenant: TenantId, db: Db, rule_pk: int) -> dict[str, Any]:
+    try:
+        result = fiscal.retire_rule(db, tenant, rule_pk)
         db.commit()
         return result
     except audit.AuditError as error:

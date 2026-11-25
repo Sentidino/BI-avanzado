@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { actionSchema, auditSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -247,5 +247,59 @@ describe("plan de mejora que llega del motor", () => {
     };
     expect(planSchema.safeParse({ acciones: [action], cartera }).success).toBe(true);
     expect(planSchema.safeParse({ acciones: [action], cartera: { ...cartera, realizado: undefined } }).success).toBe(false);
+  });
+});
+
+describe("marco fiscal que llega del motor", () => {
+  const obligation = {
+    id: "iva_303",
+    nombre: "IVA: autoliquidación (modelo 303)",
+    impuesto: "iva",
+    estado: "sin_regla_verificada",
+    motivo: "No hay ninguna regla verificada y vigente.",
+    reglas: [],
+    declaracion: "no_cargada",
+    cumplimiento: null,
+    fecha_limite: null,
+    fecha_limite_nota: "Sin fuente verificada: no se muestra ninguna fecha.",
+  };
+  const rule = {
+    id: 1,
+    regla: "iva-cuota",
+    version: 1,
+    jurisdiccion: "peninsula_baleares",
+    impuesto: "iva",
+    base_legal: "Ley 37/1992",
+    url_oficial: "https://www.boe.es/",
+    articulo: "Artículo 88",
+    fecha_publicacion: null,
+    vigente_desde: "2020-01-01",
+    vigente_hasta: null,
+    condiciones_entidad: null,
+    excepciones: null,
+    transitorias: null,
+    evidencia_requerida: null,
+    revisor: null,
+    aprobada: null,
+    aprobada_por: null,
+    estado: "draft",
+    actualizado: "2026-11-26T10:00:00+00:00",
+  };
+  const body = { ajustes: { territorio: null, criterio_caja: null, sii: null, prorrata: null, actualizado: null }, obligaciones: [obligation], reglas: [rule] };
+
+  it("acepta ajustes sin indicar, una obligación sin cumplimiento y una regla en borrador", () => {
+    expect(fiscalSchema.safeParse(body).success).toBe(true);
+    expect(taxSettingsSchema.safeParse(body.ajustes).success).toBe(true);
+  });
+
+  it("rechaza marcar cumplimiento o dar una fecha límite sin fuente", () => {
+    expect(fiscalSchema.safeParse({ ...body, obligaciones: [{ ...obligation, cumplimiento: true }] }).success).toBe(false);
+    expect(fiscalSchema.safeParse({ ...body, obligaciones: [{ ...obligation, fecha_limite: "2026-12-31" }] }).success).toBe(false);
+    expect(fiscalSchema.safeParse({ ...body, obligaciones: [{ ...obligation, declaracion: "presentada" }] }).success).toBe(false);
+  });
+
+  it("rechaza un territorio o un estado de regla desconocidos", () => {
+    expect(taxSettingsSchema.safeParse({ ...body.ajustes, territorio: "marte" }).success).toBe(false);
+    expect(fiscalSchema.safeParse({ ...body, reglas: [{ ...rule, estado: "aprobada" }] }).success).toBe(false);
   });
 });

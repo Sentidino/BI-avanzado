@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import CursorResult, text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus.audit import AuditError, Conflict, NotFound
+from engine.bi_plus.errors import AuditError, Conflict, NotFound
 
 CENT = Decimal("0.01")
 ZERO = Decimal(0)

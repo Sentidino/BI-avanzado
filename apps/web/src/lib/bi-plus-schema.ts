@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ACTION_STATES, CONFIDENCE_LABELS, DATA_NEEDS, EFFORTS, FRAMEWORKS, LEVELS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
+import { ACTION_STATES, CONFIDENCE_LABELS, OBLIGATION_STATE_LABELS, RULE_STATUS_LABELS, TAXES, TERRITORIES, DATA_NEEDS, EFFORTS, FRAMEWORKS, LEVELS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
 
 /** Catálogo de controles de Sentidiño BI+ con el corte de datos del cliente, tal como lo da el motor. */
 export const controlsSchema = z.object({
@@ -271,3 +271,57 @@ export const planSchema = z.object({
   }),
 });
 export type ImprovementPlan = z.infer<typeof planSchema>;
+
+/** Ajustes fiscales del cliente. Un valor sin indicar es null: nunca se supone nada. */
+export const taxSettingsSchema = z.object({
+  territorio: z.enum(TERRITORIES).nullable(),
+  criterio_caja: z.boolean().nullable(),
+  sii: z.boolean().nullable(),
+  prorrata: z.boolean().nullable(),
+  actualizado: z.string().nullable(),
+});
+export type TaxSettings = z.infer<typeof taxSettingsSchema>;
+
+export const taxRuleSchema = z.object({
+  id: z.number(),
+  regla: z.string(),
+  version: z.number(),
+  jurisdiccion: z.enum(TERRITORIES),
+  impuesto: z.enum(TAXES),
+  base_legal: z.string().nullable(),
+  url_oficial: z.string().nullable(),
+  articulo: z.string().nullable(),
+  fecha_publicacion: z.string().nullable(),
+  vigente_desde: z.string().nullable(),
+  vigente_hasta: z.string().nullable(),
+  condiciones_entidad: z.string().nullable(),
+  excepciones: z.string().nullable(),
+  transitorias: z.string().nullable(),
+  evidencia_requerida: z.string().nullable(),
+  revisor: z.string().nullable(),
+  aprobada: z.string().nullable(),
+  aprobada_por: z.string().nullable(),
+  estado: z.enum(Object.keys(RULE_STATUS_LABELS) as ["draft", "verified", "retired"]),
+  actualizado: z.string(),
+});
+export type TaxRule = z.infer<typeof taxRuleSchema>;
+
+export const fiscalSchema = z.object({
+  ajustes: taxSettingsSchema,
+  obligaciones: z.array(
+    z.object({
+      id: z.string(),
+      nombre: z.string(),
+      impuesto: z.enum(TAXES),
+      estado: z.enum(Object.keys(OBLIGATION_STATE_LABELS) as [keyof typeof OBLIGATION_STATE_LABELS, ...(keyof typeof OBLIGATION_STATE_LABELS)[]]),
+      motivo: z.string(),
+      reglas: z.array(z.string()),
+      declaracion: z.literal("no_cargada"),
+      cumplimiento: z.null(),
+      fecha_limite: z.null(),
+      fecha_limite_nota: z.string(),
+    }),
+  ),
+  reglas: z.array(taxRuleSchema),
+});
+export type FiscalOverview = z.infer<typeof fiscalSchema>;
