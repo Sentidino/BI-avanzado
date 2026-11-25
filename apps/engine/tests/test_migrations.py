@@ -129,3 +129,16 @@ def test_valores_por_defecto_del_tenant(migrated_db: Engine) -> None:
         ).one()
     assert row.currency == "EUR"
     assert row.fiscal_year_start_month == 1
+
+
+def test_la_0020_repara_una_0017_que_no_llego_a_aplicarse(migrated_db: Engine) -> None:
+    """Lo que pasó en producción: otra migración 0017 marcó la base sin crear las tablas."""
+    config = alembic_config()
+    command.downgrade(config, "0016")
+    command.stamp(config, "0017")
+    command.upgrade(config, "head")
+    tables = set(inspect(migrated_db).get_table_names())
+    assert {"sales_targets", "pipeline_snapshots", "crm_alerts"} <= tables
+    # En una base sana no hace nada: volver a pasar por la 0020 no falla.
+    command.downgrade(config, "0019")
+    command.upgrade(config, "head")
