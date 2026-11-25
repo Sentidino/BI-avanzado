@@ -224,8 +224,31 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   }
 });
 
-test("acción de hoy: avisos del motor de reglas, que se atienden sin tocar Odoo", async ({ page }) => {
+// Un solo inicio de sesión para las dos pantallas: el recorrido entero cabe en el límite de 15
+// entradas por cuenta cada 15 minutos.
+test("preparar la llamada y acción de hoy: guion comprobado y avisos que se atienden sin tocar Odoo", async ({ page }) => {
   await signIn(page);
+  // Preparar la llamada: ficha del motor y guion de Claude comprobado.
+  await page.goto("/crm/llamada");
+  await expect(page.getByRole("heading", { name: "Preparar la llamada", level: 1 })).toBeVisible();
+  // El Odoo de prueba tiene oportunidades abiertas: la primera es la de la tarea de planos vencida.
+  const options = page.locator("select[name=op] option:not([disabled])");
+  await expect(options.first()).toBeAttached();
+  await page.selectOption("select[name=op]", (await options.first().getAttribute("value"))!);
+  await expect(page.getByRole("heading", { name: "Ficha" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Preparar con Claude" }).click();
+  // El primer guion trae una cifra inventada; el servidor lo rechaza y solo se enseña el corregido.
+  await expect(page.getByText("Generado por Claude con los datos disponibles.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("15 %")).toHaveCount(0);
+  for (const title of ["Objetivo", "Para abrir", "Preguntas", "Siguiente paso"]) {
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+  // Queda guardado como sugerencia: al volver, se ve sin pedirlo otra vez.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Volver a preparar" })).toBeVisible();
+
+  // Acción de hoy.
   await page.goto("/crm/hoy");
   await expect(page.getByRole("heading", { name: "Acción de hoy", level: 1 })).toBeVisible();
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);

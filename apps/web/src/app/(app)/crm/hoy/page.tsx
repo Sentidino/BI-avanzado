@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, PhoneCall } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -80,6 +80,13 @@ function Card({ card, showOwner }: { card: AlertCard; showOwner: boolean }) {
           <dd>{main.resultado}</dd>
         </div>
       </dl>
+      {opportunity ? (
+        <Link href={`/crm/llamada?op=${opportunity.id}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline">
+          <PhoneCall aria-hidden className="size-4" />
+          Preparar la llamada
+          <span className="sr-only">: {name}</span>
+        </Link>
+      ) : null}
       <CardActions ids={card.senales.map((s) => s.id)} label={`${main.titulo}${name ? ` · ${name}` : ""}`} />
     </li>
   );

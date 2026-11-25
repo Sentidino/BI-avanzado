@@ -9,6 +9,7 @@ import { query } from "@/lib/db";
 export const RETENTION = {
   audit_log: { months: 24, label: "Registro de auditoría" },
   assistant_log: { months: 24, label: "Preguntas al asistente" },
+  crm_call_preps: { months: 24, label: "Guiones de llamada preparados con Claude" },
   error_log: { months: 3, label: "Errores del servidor" },
 } as const;
 
