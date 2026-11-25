@@ -71,6 +71,29 @@ Pruebas del motor con un libro cuadrado y un descuadre de 100,01 contra 100,00 (
 
 Motor: pruebas de cada control con su caso positivo y su caso conforme, el efecto de la materialidad, la sincronización de extractos y los ajustes (validación, aislamiento por cliente). Web: esquemas de ajustes y recorrido e2e (guardar, recargar y rechazar un importe mal escrito).
 
+# 03c: clientes, proveedores, caja y asignación
+
+## Qué añade
+
+- **Siete controles nuevos** (en `rules_terceros.py`), con la materialidad del cliente. De un tercero solo se guarda su nombre comercial en la evidencia: nunca NIF, correo ni teléfono.
+
+| Control | Qué comprueba | Resultado típico |
+| :--- | :--- | :--- |
+| R01 | Facturas de cliente con saldo abierto y vencimiento de hace más de un año. | En revisión |
+| R04 | Clientes cuya cuenta a cobrar suma a su favor (cobrado de más o anticipo sin aplicar). | En revisión |
+| R06 | Facturas de cliente con mismo cliente, importe, fecha, moneda y referencia u origen. | En revisión |
+| A01 | Facturas de proveedor con mismo NIF, tipo, moneda y referencia normalizada (sin signos ni mayúsculas). | En revisión |
+| A03 | Proveedores cuya cuenta a pagar suma a nuestro favor (pagado de más o anticipo sin aplicar). | En revisión |
+| A10 | Proveedores activos que comparten NIF o nombre normalizado. | En revisión |
+| C01 | Cajas físicas (cuentas 570) con saldo diario acumulado negativo en algún día; se muestra el peor día. | En revisión |
+
+- 19 controles implementados de 116. R04, A03 y C01 no concluyen si el último cuadre con Odoo tiene diferencias.
+- **Responsable y vencimiento** por hallazgo (`POST /bi-plus/hallazgos/{id}/asignacion`, migración 0033): solo usuarios activos del mismo cliente; cada cambio, también quitar la asignación, queda en la cronología con un evento `asignacion`; un hallazgo cerrado no se reasigna sin reabrirlo; mismo bloqueo optimista por revisión. La lista de Hallazgos muestra responsable y vencimiento.
+
+## Verificado
+
+Motor: cada control con su caso positivo y su caso que no debe saltar (otra referencia, otra moneda, otro importe, archivado), evidencia sin NIF, saldos de signo contrario, peor día de caja, asignación (conflicto, usuario ajeno, quitar) y su endpoint. Web: esquemas y recorrido e2e (abrir un hallazgo, asignar, recargar y pasarlo a revisión).
+
 ## Siguiente
 
-03c: caja, clientes y proveedores (controles C, R y A con datos disponibles) y la asignación de responsable y vencimiento de los hallazgos.
+03d: los controles de integridad y pérdidas y ganancias que quedan con datos disponibles y las alertas de vencimiento de hallazgos; después, fase 04 (auditoría de negocio).

@@ -505,7 +505,7 @@ def get_finding(db: Session, tenant: uuid.UUID, finding_id: int) -> dict[str, An
             "f.confianza, f.estado, "
             "       f.importe_observado, f.impacto_confirmado, u.name, f.vence, f.hechos, "
             "       f.hipotesis, f.falta_evidencia, f.impacto, f.propuesta, f.prueba_cierre, "
-            "       f.revision, f.ultima_ejecucion_id "
+            "       f.revision, f.ultima_ejecucion_id, f.responsable_id "
             "  FROM audit_findings f "
             "  LEFT JOIN raw.res_company c ON c.tenant_id = f.tenant_id "
             "AND c.odoo_id = f.empresa_id "
@@ -560,6 +560,7 @@ def get_finding(db: Session, tenant: uuid.UUID, finding_id: int) -> dict[str, An
         "importe_observado": None if row[8] is None else format(row[8], "f"),
         "impacto_confirmado": None if row[9] is None else format(row[9], "f"),
         "responsable": row[10],
+        "responsable_id": str(row[20]) if row[20] else None,
         "vence": row[11].isoformat() if row[11] else None,
         "hechos": row[12],
         "hipotesis": row[13],
@@ -634,6 +635,55 @@ def change_state(
         current["estado"],
         new_state,
         text_reason or None,
+        None,
+        actor,
+    )
+    return get_finding(db, tenant, finding_id)
+
+
+def assign(
+    db: Session,
+    tenant: uuid.UUID,
+    finding_id: int,
+    owner: uuid.UUID | None,
+    due: date | None,
+    revision: int,
+    actor: uuid.UUID | None,
+) -> dict[str, Any]:
+    """Asigna responsable y vencimiento. Queda en la cronología y respeta la revisión leída."""
+    current = get_finding(db, tenant, finding_id)
+    if current["revision"] != revision:
+        raise Conflict("El hallazgo ha cambiado desde que lo abriste: vuelve a cargarlo.")
+    if current["estado"] == "cerrado":
+        raise AuditError("Un hallazgo cerrado no se reasigna: reábrelo antes.")
+    name = None
+    if owner is not None:
+        name = db.execute(
+            text("SELECT name FROM users WHERE id = :u AND tenant_id = :t AND active"),
+            {"u": owner, "t": tenant},
+        ).scalar_one_or_none()
+        if name is None:
+            raise AuditError("Ese responsable no es un usuario activo de este cliente.")
+    updated = db.execute(
+        text(
+            "UPDATE audit_findings SET responsable_id = :o, vence = :d, revision = revision + 1, "
+            "actualizado = now() WHERE tenant_id = :t AND id = :i AND revision = :r"
+        ),
+        {"o": owner, "d": due, "t": tenant, "i": finding_id, "r": revision},
+    )
+    if cast(CursorResult[Any], updated).rowcount != 1:
+        raise Conflict("El hallazgo ha cambiado desde que lo abriste: vuelve a cargarlo.")
+    detail = (
+        f"Responsable: {name or 'sin asignar'}. Vence: {due.isoformat() if due else 'sin fecha'}."
+    )
+    _event(
+        db,
+        tenant,
+        finding_id,
+        "asignacion",
+        current["estado"],
+        current["estado"],
+        detail,
         None,
         actor,
     )

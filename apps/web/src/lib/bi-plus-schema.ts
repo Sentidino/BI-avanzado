@@ -101,6 +101,7 @@ export const findingDetailSchema = z.object({
   importe_observado: decimal.nullable(),
   impacto_confirmado: decimal.nullable(),
   responsable: z.string().nullable(),
+  responsable_id: z.string().nullable(),
   vence: z.string().nullable(),
   hechos: z.array(z.string()),
   hipotesis: z.array(z.string()),
