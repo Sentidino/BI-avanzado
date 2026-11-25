@@ -1,5 +1,6 @@
 """Contabilidad pequeña y conocida para probar la sincronización de principio a fin."""
 
+from datetime import date
 from typing import Any
 
 EUR = [125, "EUR"]
@@ -264,6 +265,18 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
         "account.journal": journals,
         "account.analytic.account": [rec(id=7, name="Proyecto A", plan_id=[1, "Proyectos"])],
         "account.analytic.line": [],
+        "account.bank.statement.line": [
+            rec(
+                id=900,
+                date=date(2026, 1, 15).isoformat(),
+                amount=125.5,
+                payment_ref="Cobro cliente",
+                journal_id=[1, "Banco"],
+                unique_import_id="BNK-900",
+                is_reconciled=False,
+            ),
+            rec(id=901, date=date(2026, 1, 16).isoformat(), amount=-40, journal_id=[1, "Banco"]),
+        ],
         "account.move": moves,
         "account.move.line": lines,
         "sale.order": orders,

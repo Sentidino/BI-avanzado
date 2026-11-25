@@ -96,6 +96,13 @@ Index(
 )
 _messages = RAW_TABLES["mail.message"]
 Index("ix_raw_message_target", _messages.c.tenant_id, _messages.c.model, _messages.c.res_id)
+_bank_lines = RAW_TABLES["account.bank.statement.line"]
+Index(
+    "ix_raw_bank_line_journal",
+    _bank_lines.c.tenant_id,
+    _bank_lines.c.journal_id,
+    _bank_lines.c.date,
+)
 _so_opp = RAW_TABLES["sale.order"]
 Index("ix_raw_so_oportunidad", _so_opp.c.tenant_id, _so_opp.c.opportunity_id)
 _sol = RAW_TABLES["sale.order.line"]

@@ -73,3 +73,13 @@ export const FINDING_STATUS_LABELS = {
   cerrado: "Cerrado y verificado",
 } as const;
 export type FindingStatus = keyof typeof FINDING_STATUS_LABELS;
+
+/** Marco contable del cliente: lo usan los controles para saber qué plan de cuentas esperar. */
+export const FRAMEWORKS = ["pgc", "pgc_pymes", "niif"] as const;
+export type Framework = (typeof FRAMEWORKS)[number];
+
+export const FRAMEWORK_LABELS: Record<Framework, string> = {
+  pgc: "Plan General de Contabilidad",
+  pgc_pymes: "PGC para pymes",
+  niif: "NIIF",
+};

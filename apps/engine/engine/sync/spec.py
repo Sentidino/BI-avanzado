@@ -115,6 +115,17 @@ MODELS: tuple[ModelSpec, ...] = (
         "Diarios",
         _f("name:text code:text type:text currency_id:m2o active:bool"),
     ),
+    # Auditoría bancaria (BI+): solo lectura. Se copian importes, fechas y la referencia del banco;
+    # no el nombre del titular ni el IBAN de la contraparte.
+    ModelSpec(
+        "account.bank.statement.line",
+        "account",
+        "Apuntes de extracto bancario",
+        _f(
+            "date:date amount:money payment_ref:text journal_id:m2o partner_id:m2o move_id:m2o "
+            "statement_id:m2o unique_import_id:text is_reconciled:bool"
+        ),
+    ),
     ModelSpec(
         "account.analytic.account",
         "analytic",

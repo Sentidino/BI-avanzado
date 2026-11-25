@@ -1014,3 +1014,30 @@ class AuditFindingEvent(Base):
     run_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("audit_runs.id", ondelete="SET NULL")
     )
+
+
+MARCOS = ("pgc", "pgc_pymes", "niif")
+
+
+class AuditSettings(Base):
+    """Materialidad y marco contable de cada cliente para la auditoría (Sentidiño BI+)."""
+
+    __tablename__ = "audit_settings"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Importe por debajo del cual las reglas de resultados y bancos no abren hallazgo.
+    materialidad: Mapped[Decimal] = mapped_column(Numeric(24, 2), server_default="0")
+    marco: Mapped[str] = mapped_column(String(20), server_default="pgc")
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        CheckConstraint("materialidad >= 0", name="ck_audit_settings_materialidad"),
+        CheckConstraint("marco IN ('pgc', 'pgc_pymes', 'niif')", name="ck_audit_settings_marco"),
+    )

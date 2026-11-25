@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { controlsSchema, findingDetailSchema, runSchema } from "@/lib/bi-plus-schema";
+import { auditSettingsSchema, controlsSchema, findingDetailSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -117,5 +117,17 @@ describe("ejecución de los controles", () => {
     };
     expect(runSchema.safeParse(run).success).toBe(true);
     expect(runSchema.safeParse({ ...run, resultados: [{ ...run.resultados[0], estado: "no_disponible" }] }).success).toBe(false);
+  });
+});
+
+describe("ajustes de auditoría", () => {
+  it("acepta materialidad como cadena decimal y un marco conocido", () => {
+    expect(auditSettingsSchema.safeParse({ materialidad: "1500.50", marco: "pgc_pymes", actualizado: null }).success).toBe(true);
+  });
+
+  it("rechaza un número, un importe con notación científica y un marco desconocido", () => {
+    expect(auditSettingsSchema.safeParse({ materialidad: 1500.5, marco: "pgc", actualizado: null }).success).toBe(false);
+    expect(auditSettingsSchema.safeParse({ materialidad: "1e3", marco: "pgc", actualizado: null }).success).toBe(false);
+    expect(auditSettingsSchema.safeParse({ materialidad: "10", marco: "otro", actualizado: null }).success).toBe(false);
   });
 });

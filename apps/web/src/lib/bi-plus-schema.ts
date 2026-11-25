@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CONFIDENCE_LABELS, DATA_NEEDS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
+import { CONFIDENCE_LABELS, DATA_NEEDS, FRAMEWORKS, FINDING_STATUS_LABELS, NATURES, SEVERITIES } from "@/lib/bi-plus-labels";
 
 /** Catálogo de controles de Sentidiño BI+ con el corte de datos del cliente, tal como lo da el motor. */
 export const controlsSchema = z.object({
@@ -138,3 +138,11 @@ export const findingDetailSchema = z.object({
   transiciones: z.array(status),
 });
 export type FindingDetailData = z.infer<typeof findingDetailSchema>;
+
+/** Materialidad y marco contable del cliente. El importe viaja como cadena decimal. */
+export const auditSettingsSchema = z.object({
+  materialidad: decimal,
+  marco: z.enum(FRAMEWORKS),
+  actualizado: z.string().nullable(),
+});
+export type AuditSettings = z.infer<typeof auditSettingsSchema>;
