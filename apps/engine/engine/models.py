@@ -991,7 +991,8 @@ class AuditFindingEvent(Base):
     __tablename__ = "audit_finding_events"
     __table_args__ = (
         CheckConstraint(
-            "tipo IN ('detectado', 'reaparece', 'estado')", name="ck_audit_finding_events_tipo"
+            "tipo IN ('detectado', 'reaparece', 'estado', 'asignacion')",
+            name="ck_audit_finding_events_tipo",
         ),
         Index("ix_audit_finding_events_finding", "finding_id", "id"),
     )

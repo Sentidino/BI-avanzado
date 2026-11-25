@@ -106,3 +106,8 @@ export async function saveAuditSettings(tenantId: string, userId: string, body: 
   await requireModuleData("bi_plus");
   return parse(auditSettingsSchema, await engineFetch("/bi-plus/ajustes", { tenantId, method: "PUT", body: { ...body, user_id: userId } }), "los ajustes de auditoría");
 }
+
+export async function assignFinding(tenantId: string, userId: string, id: number, body: { revision: number; responsable_id: string | null; vence: string | null }): Promise<FindingDetailData> {
+  await requireModuleData("bi_plus");
+  return parse(findingDetailSchema, await engineFetch(`/bi-plus/hallazgos/${id}/asignacion`, { tenantId, method: "POST", body: { ...body, user_id: userId } }), "el hallazgo");
+}

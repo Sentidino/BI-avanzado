@@ -64,6 +64,7 @@ describe("hallazgos que llegan del motor", () => {
     importe_observado: "0.01",
     impacto_confirmado: null,
     responsable: null,
+    responsable_id: null,
     vence: null,
     hechos: ["La suma no es cero."],
     hipotesis: [],

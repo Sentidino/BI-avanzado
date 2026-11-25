@@ -118,7 +118,7 @@ async function Findings({ search }: { search: Promise<Search> }) {
         ) : null
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <caption className="sr-only">Hallazgos de la auditoría contable</caption>
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
@@ -159,6 +159,8 @@ async function Findings({ search }: { search: Promise<Search> }) {
                   </td>
                   <td className="px-4 py-3">{FINDING_STATUS_LABELS[item.estado]}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{item.importe_observado === null ? "No evaluable" : formatEurosExact(item.importe_observado)}</td>
+                  <td className="px-4 py-3">{item.responsable ?? "Sin asignar"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{item.vence ? formatDate(item.vence) : "—"}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDate(item.actualizado)}</td>
                 </tr>
               ))}

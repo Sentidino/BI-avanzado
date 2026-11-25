@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { FindingDetail } from "@/components/bi-plus/finding-detail";
+import { FindingAssignForm } from "@/components/bi-plus/finding-assign-form";
 import { FindingStateForm } from "@/components/bi-plus/finding-state-form";
 import { DashboardError, DashboardSkeleton } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,8 +13,14 @@ import { toFinding } from "@/lib/bi-plus-view";
 import { attempt } from "@/lib/engine";
 import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
+import { listUsers } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Hallazgo" };
+
+async function Assign({ data, tenantId }: { data: Awaited<ReturnType<typeof getFinding>>; tenantId: string }) {
+  const people = (await listUsers(tenantId)).filter((person) => person.active || person.id === data.responsable_id).map((person) => ({ id: person.id, nombre: person.name }));
+  return <FindingAssignForm id={data.id} revision={data.revision} people={people} owner={data.responsable_id} due={data.vence} />;
+}
 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
@@ -34,6 +41,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         </Alert>
       ) : null}
       <FindingDetail finding={toFinding(data)} />
+      {hasRole(user.role, "cliente_admin") && data.estado !== "cerrado" ? <Assign data={data} tenantId={user.tenantId} /> : null}
       {hasRole(user.role, "cliente_admin") ? (
         <FindingStateForm id={data.id} revision={data.revision} transitions={data.transiciones} closeWithoutReason={data.no_reaparece} />
       ) : null}

@@ -165,3 +165,23 @@ def save_settings(tenant: TenantId, db: Db, body: SettingsBody) -> dict[str, Any
     )
     db.commit()
     return _settings(db, tenant)
+
+
+class AssignBody(BaseModel):
+    revision: int = Field(ge=0)
+    responsable_id: str | None = None
+    vence: date | None = None
+    user_id: str | None = None
+
+
+@router.post("/hallazgos/{finding_id}/asignacion")
+def assign_finding(tenant: TenantId, db: Db, finding_id: int, body: AssignBody) -> dict[str, Any]:
+    try:
+        owner = uuid.UUID(body.responsable_id) if body.responsable_id else None
+        actor = uuid.UUID(body.user_id) if body.user_id else None
+        result = audit.assign(db, tenant, finding_id, owner, body.vence, body.revision, actor)
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error

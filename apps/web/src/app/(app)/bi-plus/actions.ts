@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { changeFindingState, runAudit } from "@/lib/bi-plus";
+import { assignFinding, changeFindingState, runAudit } from "@/lib/bi-plus";
 import { FINDING_STATUS_LABELS, type FindingStatus } from "@/lib/bi-plus-labels";
 import { failureCause, EngineError } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -76,6 +76,29 @@ export async function changeFindingStateAction(_: BiPlusActionState, form: FormD
       ok: true,
       message: `Hallazgo pasado a «${FINDING_STATUS_LABELS[estado as FindingStatus]}».`,
     };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Asigna responsable y vencimiento. Un campo vacío quita la asignación. */
+export async function assignFindingAction(_: BiPlusActionState, form: FormData): Promise<BiPlusActionState> {
+  const user = await requireRole("cliente_admin");
+  const id = Number(form.get("id"));
+  const revision = Number(form.get("revision"));
+  const owner = String(form.get("responsable") ?? "");
+  const due = String(form.get("vence") ?? "");
+  if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(revision) || revision < 0) return { ok: false, message: "La petición no es válida." };
+  if (owner && !UUID.test(owner)) return { ok: false, message: "El responsable no es válido." };
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, message: "La fecha de vencimiento no es válida." };
+  try {
+    await assignFinding(user.tenantId, user.id, id, { revision, responsable_id: owner || null, vence: due || null });
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.asignacion", entity: "audit_finding", entityId: String(id), detail: { responsable: owner || null, vence: due || null }, ip: await clientIp() });
+    revalidatePath(`/bi-plus/hallazgos/${id}`);
+    revalidatePath("/bi-plus/hallazgos");
+    return { ok: true, message: owner || due ? "Asignación guardada." : "Asignación quitada." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

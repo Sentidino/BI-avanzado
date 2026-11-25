@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from engine.bi_plus import audit
+from engine.bi_plus.rules import RULES
 from tests.support.crm import insert
 from tests.support.ledger import load_ledger
 
@@ -97,20 +98,8 @@ def test_un_libro_cuadrado_da_g01_conforme(db: tuple[Engine, str]) -> None:
     # El resto del catálogo no se ha ejecutado: nunca cuenta como conforme.
     assert result["cobertura"]["total"] == 116
     states = {r["regla"]: r["estado"] for r in result["resultados"]}
-    assert set(states) == {
-        "G01",
-        "G03",
-        "G04",
-        "G07",
-        "G11",
-        "G14",
-        "P01",
-        "P02",
-        "P20",
-        "B04",
-        "B05",
-        "B18",
-    }
+    # Todas las reglas del registro se ejecutan y dejan resultado.
+    assert set(states) == set(RULES)
     executed = [s for s in states.values() if s in {"conforme", "incidencia", "revision"}]
     assert result["cobertura"]["ejecutados"] == len(executed)
     assert result["cobertura"]["sin_resultado"] == 116 - len(executed)
