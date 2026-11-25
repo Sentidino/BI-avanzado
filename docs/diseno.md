@@ -16,7 +16,7 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 | Tokens | OKLCH, tres fondos (claro, cielo y oscuro), acento por cliente | Base sólida: se conserva |
 | Calidad | 0 errores de consola, 0 desbordes horizontales, 0,6–1,6 s por pantalla | — |
 
-**Dependencias.** Next 16, React 19, Tailwind 4, `radix-ui` 1.8 (incluye Dialog, DropdownMenu, Tooltip y Collapsible), ECharts 6 y Lucide. No hay TanStack Table ni TanStack Query.
+**Dependencias.** Next 16, React 19, Tailwind 4, `radix-ui` 1.8 (incluye Dialog, DropdownMenu, Tooltip y Collapsible), ECharts 6 y Lucide. No hay TanStack Query; TanStack Table se añade en la fase 4.
 
 ## Fases
 
@@ -25,8 +25,8 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 | 1 | Menú lateral plegable, cabecera, tokens y pantalla piloto (Resumen) | Hecho |
 | 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Hecho |
 | 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Hecho |
-| 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Pendiente |
-| 5 | Dashboards personalizables. Necesita guardar preferencias por usuario en el servidor: se plantea antes de tocar la arquitectura | Pendiente |
+| 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Hecho |
+| 5 | Dashboards personalizables: cada usuario ordena y oculta los bloques de sus pantallas | Hecho |
 
 ## Fase 1: menú y pantalla piloto
 
@@ -79,4 +79,37 @@ Esta fase añade:
 - **Alternativa con teclado.** En la vista de tabla de las gráficas que profundizan, la primera columna es un enlace a la misma vista que un clic en la gráfica: evolución por periodos, barras, partidas de gasto y la cascada de ingresos a resultado.
 
 **Conciliación comprobada.** La tarjeta de Ingresos del segundo trimestre de 2026 (160.080 €) es la suma de abril, mayo y junio en la tabla de la gráfica (58.117 + 49.904 + 52.059 €). Con el EBITDA pasa lo mismo: 13.449 €.
+
+## Fase 4: tablas
+
+**Dependencia nueva: `@tanstack/react-table` 9.3.1 (MIT)**, fijada sin rango. Pide React 18 o superior y la app usa React 19. Es la v9: no había código en v8, así que no se mezclan las dos API.
+
+**Peso.** La página de Actividad pasa de 432 KB a 450 KB de JavaScript comprimido (+18 KB). Las páginas que no usan la tabla no cambian: el Resumen sigue en 436 KB.
+
+**Qué tabla usa cada pantalla:**
+
+| Tabla | Dónde | Cómo |
+| :--- | :--- | :--- |
+| `DetailTable` (sin cambios) | Detalle de asientos, facturas, ventas y compras | Con miles de filas, el **motor** ordena, busca y pagina. El total suma todas las filas, no solo las cargadas, y la exportación (CSV y Excel) respeta permisos y filtros |
+| `DataTable` (nueva, TanStack Table) | Tablas del CRM: previsión por comercial, conversión por origen, operaciones estancadas y contratación por comercial | Pocos cientos de filas ya calculadas por el motor: orden, búsqueda, columnas a elegir, paginación y exportación de lo filtrado en el navegador |
+
+**Detalles de `DataTable`:**
+
+- **Columnas declarativas.** Tipos: texto, importe, entero, porcentaje, días, fecha y enlace. Son solo datos, así que el servidor se las pasa al cliente sin funciones. El formato es-ES lo pone la tabla.
+- **Sin dato.** En cifras, «No evaluable»; en texto y fechas, «—».
+- **Totales.** Los calcula el motor y se pasan como pie. Con una búsqueda activa el pie se oculta, para no presentar como total una suma de filas que no se ven.
+- **Exportación.** CSV y Excel con las columnas visibles, en el orden y con el filtro actuales. Las cifras van sin formato para que la hoja de cálculo las trate como números.
+- **Accesibilidad.** Cabeceras con botón de orden y `aria-sort`, y la primera columna como cabecera de fila.
+
+**Qué no se hace y por qué.** No se usan virtualización, agrupación, filas expandibles ni ajuste de anchura de columnas: con estos volúmenes no aportan. Tampoco hay edición: el módulo es de solo lectura.
+
+## Fase 5: pantallas personalizables
+
+**Decisión de Sentidiño:** cada usuario puede **ordenar y ocultar** los bloques de sus pantallas. No hay arrastre ni cambio de tamaño libre: no se añade React Grid Layout y las pantallas siguen siendo legibles e imprimibles.
+
+- **Dónde se guarda.** En la tabla `report_layouts` (migración 0021): una fila por usuario e informe, con orden, bloques ocultos y versión del esquema. Nada se guarda en el navegador. La tabla lleva `tenant_id`, así que entra en la exportación y el borrado de datos del cliente.
+- **Qué cambia.** Solo la presentación: las cifras, los permisos y el ámbito de datos son los mismos. Los bloques ocultos ni se piden al motor.
+- **Robustez.** Si el administrador añade un bloque al informe, aparece al final y visible. Los que ya no existen se ignoran, y una versión de esquema desconocida se descarta. El servidor valida que el orden recibido contiene exactamente los bloques reales y que al menos uno queda visible.
+- **Rejilla.** Con disposición personal, los bloques se colocan en su orden en filas de 12 columnas. Si una fila no se llena porque se ha ocultado un bloque, sus bloques se ensanchan en proporción y no quedan huecos. En móvil, una columna.
+- **Interfaz.** Un botón «Personalizar» en la cabecera de cada informe, con un punto si hay cambios guardados. Abre un panel con subir, bajar y mostrar u ocultar por bloque, «Guardar» y «Restablecer». Se usa igual con teclado, en móvil y con lector de pantalla.
 
