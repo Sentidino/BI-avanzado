@@ -12,7 +12,7 @@ controles:
   - {id: G02, familia: integridad, nombre: "IDs repetidos en extracción: count(*) > 1 por modelo, compañía e ID", datos: disponibles, fuentes: ["sincronización"], nota: "Las claves de raw ya impiden filas repetidas: el control compara recuentos de Odoo y de la copia.", estado: no_implementado}
   - {id: G03, familia: integridad, nombre: "Apuntes huérfanos sin asiento, cuenta o diario accesible", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: G04, familia: integridad, nombre: "Balance de comprobación no coincide con mayor al mismo corte", datos: disponibles, fuentes: ["account.move.line", "reconciliations"], nota: "Equivale a la prueba de cuadre al céntimo que ya hace cada sincronización.", estado: implementado}
-  - {id: G05, familia: integridad, nombre: "Activo distinto de pasivo + patrimonio con resultado incluido", datos: disponibles, fuentes: ["account.move.line", "account_lines"], nota: "Usa la asignación de cuentas a líneas (Plan de cuentas).", estado: no_implementado}
+  - {id: G05, familia: integridad, nombre: "Activo distinto de pasivo + patrimonio con resultado incluido", datos: disponibles, fuentes: ["account.move.line", "account_lines"], nota: "Usa la asignación de cuentas a líneas (Plan de cuentas).", estado: implementado}
   - {id: G06, familia: integridad, nombre: "PyG nativa distinta de PyG calculada", datos: parciales, fuentes: ["account.move.line"], nota: "La cuenta de resultados nativa de Odoo no se copia; solo se contrasta con la calculada por la app.", estado: no_implementado}
   - {id: G07, familia: integridad, nombre: "Cuentas sin clasificación o con clasificación inconsistente", datos: disponibles, fuentes: ["account.account", "account_lines"], estado: implementado}
   - {id: G08, familia: integridad, nombre: "Asientos borrador antiguos con documentos recibidos", datos: parciales, fuentes: ["account.move"], nota: "Los borradores se copian; que el documento se haya recibido no consta.", estado: no_implementado}
@@ -32,7 +32,7 @@ controles:
   - {id: P06, familia: pyg, nombre: "Compra de inmovilizado cargada a gasto corriente", datos: parciales, fuentes: ["account.move.line"], nota: "Regla de juicio: sale como revisión.", estado: no_implementado}
   - {id: P07, familia: pyg, nombre: "Gasto ordinario capitalizado", datos: parciales, fuentes: ["account.move.line"], nota: "Regla de juicio: sale como revisión.", estado: no_implementado}
   - {id: P08, familia: pyg, nombre: "Gastos recurrentes ausentes frente a patrón histórico", datos: disponibles, fuentes: ["account.move", "account.move.line", "account_lines"], estado: no_implementado}
-  - {id: P09, familia: pyg, nombre: "Gastos anuales íntegros en un mes", datos: disponibles, fuentes: ["account.move", "account.move.line", "account_lines"], estado: no_implementado}
+  - {id: P09, familia: pyg, nombre: "Gastos anuales íntegros en un mes", datos: disponibles, fuentes: ["account.move", "account.move.line", "account_lines"], estado: implementado}
   - {id: P10, familia: pyg, nombre: "Picos de ingresos o abonos cerca del cierre", datos: disponibles, fuentes: ["account.move", "account.move.line", "account_lines"], estado: no_implementado}
   - {id: P11, familia: pyg, nombre: "Subvenciones o indemnizaciones tratadas como ventas ordinarias", datos: parciales, fuentes: ["account.move.line"], nota: "Regla de juicio: sale como revisión.", estado: no_implementado}
   - {id: P12, familia: pyg, nombre: "Intereses incluidos en gastos operativos o principal de deuda como gasto", datos: parciales, fuentes: ["account.move.line"], nota: "Sin cuadro de amortización del préstamo.", estado: no_implementado}
@@ -76,12 +76,12 @@ controles:
   - {id: C10, familia: caja, nombre: "Fondo de caja inicial distinto del cierre anterior", datos: sincronizar, fuentes: ["pos.session", "pos.order", "pos.payment"], nota: "El punto de venta no se copia; solo aplica a clientes con TPV de Odoo.", estado: no_implementado}
   - {id: R01, familia: clientes, nombre: "Facturas de cliente vencidas con saldo histórico abierto", datos: disponibles, fuentes: ["account.move"], nota: "Antigüedad con el pendiente actual; la reconstrucción a una fecha pasada es parcial.", estado: implementado}
   - {id: R02, familia: clientes, nombre: "Facturas marcadas pagadas sin evidencia bancaria suficiente", datos: parciales, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
-  - {id: R03, familia: clientes, nombre: "Cobros sin asignar a cliente o factura", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
+  - {id: R03, familia: clientes, nombre: "Cobros sin asignar a cliente o factura", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: R04, familia: clientes, nombre: "Clientes con saldo acreedor no explicado", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: R05, familia: clientes, nombre: "Deuda vencida sin evaluación de deterioro", datos: parciales, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
   - {id: R06, familia: clientes, nombre: "Facturas emitidas duplicadas por documento y tercero", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: R07, familia: clientes, nombre: "Entrega/prestación acreditada sin factura o devengo", datos: disponibles, fuentes: ["sale.order.line"], nota: "Entregado frente a facturado.", estado: no_implementado}
-  - {id: R08, familia: clientes, nombre: "Concentración elevada de crédito por grupo económico", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
+  - {id: R08, familia: clientes, nombre: "Concentración elevada de crédito por grupo económico", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: R09, familia: clientes, nombre: "Cobros posteriores no incorporados al seguimiento de riesgo", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
   - {id: R10, familia: clientes, nombre: "Vencimientos incoherentes con condiciones pactadas", datos: parciales, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
   - {id: A01, familia: proveedores, nombre: "Factura proveedor duplicada por NIF, referencia normalizada, tipo y moneda", datos: disponibles, fuentes: ["account.move", "res.partner"], estado: implementado}

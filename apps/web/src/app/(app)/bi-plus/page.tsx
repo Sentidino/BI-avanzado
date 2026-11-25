@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { CoverageTiles } from "@/components/bi-plus/coverage";
@@ -20,7 +21,7 @@ async function Center() {
   const user = await getCurrentUser();
   const loaded = await attempt(Promise.all([getControlCatalog(user.tenantId), getLatestRun(user.tenantId)]));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus" />;
-  const [{ controles, familias, resumen, corte }, { ejecucion }] = loaded.data;
+  const [{ controles, familias, resumen, corte }, { ejecucion, hallazgos }] = loaded.data;
   const results = Object.fromEntries((ejecucion?.resultados ?? []).map((result) => [result.regla, result]));
   const stateOf = (id: string, implemented: string): ControlState => results[id]?.estado ?? (implemented === "implementado" ? "no_probado" : "no_disponible");
   const detail = (id: string) => {
@@ -59,6 +60,16 @@ async function Center() {
           </AlertDescription>
         </Alert>
       )}
+
+      {hallazgos.pendientes > 0 ? (
+        <p className="text-sm">
+          <Link href="/bi-plus/hallazgos" className="font-medium underline underline-offset-4">
+            {hallazgos.pendientes} {hallazgos.pendientes === 1 ? "hallazgo pendiente" : "hallazgos pendientes"}
+          </Link>
+          {hallazgos.vencidos > 0 ? <strong className="font-medium text-destructive"> · {hallazgos.vencidos} {hallazgos.vencidos === 1 ? "vencido" : "vencidos"}</strong> : null}
+          {hallazgos.sin_responsable > 0 ? <span className="text-muted-foreground"> · {hallazgos.sin_responsable} sin responsable</span> : null}
+        </p>
+      ) : null}
 
       {canRun ? <RunAuditButton disabled={corte.sincronizacion_id === null} reason="Sincroniza con Odoo antes de ejecutar la revisión." /> : null}
 

@@ -66,7 +66,11 @@ def run(tenant: TenantId, db: Db, body: RunBody) -> dict[str, Any]:
 
 @router.get("/ejecuciones/ultima")
 def latest(tenant: TenantId, db: Db) -> dict[str, Any]:
-    return {"ejecucion": audit.latest_run(db, tenant), "corte": data_cut(db, tenant)}
+    return {
+        "ejecucion": audit.latest_run(db, tenant),
+        "corte": data_cut(db, tenant),
+        "hallazgos": audit.findings_summary(db, tenant, date.today()),
+    }
 
 
 @router.get("/hallazgos")

@@ -169,6 +169,9 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.getByRole("button", { name: "Ejecutar revisión" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Revisión completada: \d+ controles ejecutados/ })).toBeVisible();
   await expect(page.getByText(/Última revisión: .* sobre la sincronización n\.º \d+/)).toBeVisible();
+  // El resumen cuenta los hallazgos por resolver y los que no tienen responsable.
+  await expect(page.getByRole("link", { name: /\d+ hallazgos? pendientes?/ })).toBeVisible();
+  await expect(page.getByText(/\d+ sin responsable/)).toBeVisible();
   // Repetirla sin datos nuevos no duplica nada: devuelve la misma ejecución.
   await page.getByRole("button", { name: "Ejecutar revisión" }).click();
   await expect(page.getByRole("status").filter({ hasText: "No hay datos nuevos desde la última revisión de hoy" })).toBeVisible();

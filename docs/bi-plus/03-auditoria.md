@@ -96,4 +96,22 @@ Motor: cada control con su caso positivo y su caso que no debe saltar (otra refe
 
 ## Siguiente
 
-03d: los controles de integridad y pérdidas y ganancias que quedan con datos disponibles y las alertas de vencimiento de hallazgos; después, fase 04 (auditoría de negocio).
+# 03d: balance, gasto anual, terceros y avisos
+
+## Qué añade
+
+- **Cuatro controles** (en `rules_balance.py`), con la materialidad del cliente:
+
+| Control | Qué comprueba | Resultado típico |
+| :--- | :--- | :--- |
+| G05 | Activo = pasivo + patrimonio + resultado por empresa, usando la línea de informe de cada cuenta. Si hay cuentas sin línea, lo dice y baja la confianza. | Incidencia |
+| P09 | Cuentas de gasto cuyo importe de 12 meses cae entero en un solo mes, con al menos 6 meses de gasto en la empresa. Se excluye la variación de existencias. Sin 6 meses de gasto, «No probado». | En revisión (leve, confianza baja) |
+| R03 | Apuntes de la cuenta de clientes sin cliente asignado. | En revisión |
+| R08 | Clientes cuyo saldo pendiente supera el 40 % de la cartera pendiente de la empresa. | En revisión (leve) |
+
+- 23 controles implementados de 116.
+- **Avisos**: el Centro de auditoría muestra cuántos hallazgos quedan por resolver, cuántos han vencido y cuántos no tienen responsable, con enlace a Hallazgos; en la lista, el vencimiento pasado sale marcado como «Vencido». Un hallazgo vence solo si no está cerrado ni descartado.
+
+## Verificado
+
+Motor: cada control con su caso positivo y su caso que no debe saltar (libro cuadrado, seis meses sin gasto), resumen de pendientes, vencidos y sin responsable. Web: esquemas y recorrido e2e (el resumen aparece tras ejecutar la revisión).

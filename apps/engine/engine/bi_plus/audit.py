@@ -437,7 +437,11 @@ def list_findings(
 ) -> dict[str, Any]:
     limit_statement_time(db)
     where = ["f.tenant_id = :t"]
-    params: dict[str, Any] = {"t": tenant, "last": _latest_id(db, tenant)}
+    params: dict[str, Any] = {
+        "t": tenant,
+        "last": _latest_id(db, tenant),
+        "pending": list(PENDING_STATES),
+    }
     for column, values, name in (
         ("f.estado", states, "e"),
         ("f.severidad", severities, "s"),
@@ -460,7 +464,8 @@ def list_findings(
             "       f.confianza, f.estado, f.importe_observado, f.impacto_confirmado, "
             "       u.name, f.vence, f.actualizado, "
             "       (r.estado IN ('PASS', 'FAIL', 'REVIEW') "
-            "        AND f.ultima_ejecucion_id IS DISTINCT FROM CAST(:last AS bigint)) "
+            "        AND f.ultima_ejecucion_id IS DISTINCT FROM CAST(:last AS bigint)), "
+            "       (f.vence < CURRENT_DATE AND f.estado = ANY(:pending)) "
             "  FROM audit_findings f "
             "  LEFT JOIN raw.res_company c ON c.tenant_id = f.tenant_id "
             "AND c.odoo_id = f.empresa_id "
@@ -492,6 +497,7 @@ def list_findings(
                 "vence": r[12].isoformat() if r[12] else None,
                 "actualizado": r[13].isoformat(),
                 "no_reaparece": bool(r[14]),
+                "vencido": bool(r[15]),
             }
             for r in rows
         ],
@@ -688,3 +694,25 @@ def assign(
         actor,
     )
     return get_finding(db, tenant, finding_id)
+
+
+PENDING_STATES = (
+    "abierto",
+    "en_revision",
+    "confirmado",
+    "accion_pendiente",
+    "pendiente_verificacion",
+)
+
+
+def findings_summary(db: Session, tenant: uuid.UUID, today: date) -> dict[str, int]:
+    """Hallazgos por resolver, los vencidos y los que no tienen responsable."""
+    row = db.execute(
+        text(
+            "SELECT count(*), count(*) FILTER (WHERE vence < :today), "
+            "       count(*) FILTER (WHERE responsable_id IS NULL) "
+            "  FROM audit_findings WHERE tenant_id = :t AND estado = ANY(:states)"
+        ),
+        {"t": tenant, "today": today, "states": list(PENDING_STATES)},
+    ).one()
+    return {"pendientes": int(row[0]), "vencidos": int(row[1]), "sin_responsable": int(row[2])}
