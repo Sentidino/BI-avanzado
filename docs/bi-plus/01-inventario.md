@@ -113,10 +113,10 @@ Sin errores de consola ni desbordamiento horizontal en las doce combinaciones. N
 | D5 | Lo que ya existe (simulador, informes, asistente) se amplía; no se duplica. El cálculo vive en el motor Python. | Decidida por Sentidiño |
 | D6 | Ejecución de controles por tramos con presupuesto de tiempo, como la sincronización, sin colas nuevas. | Propuesta |
 | D7 | Permisos: módulo nuevo «Sentidiño BI+» en `lib/modules.ts`, activable por rol y usuario. Dentro, el lector ve; el administrador del cliente ejecuta, revisa y gestiona acciones. | Propuesta |
-| D8 | Materialidad y marco contable (PGC o PGC-PYMES) por cliente en Ajustes. Sin materialidad, la severidad sale solo por naturaleza del control. | Pendiente de Sentidiño |
-| D9 | «Ajustes > Auditoría» (registro de accesos) se renombra a «Registro de accesos» para no confundirlo con el centro de auditoría. | Pendiente de Sentidiño |
-| D10 | Copiar `account.bank.statement.line` en la fase 03; el TPV solo cuando un cliente lo use. | Pendiente de Sentidiño |
-| D11 | Las vistas previas comparten la base de producción: las migraciones de BI+ se aplicarían a producción al abrir el PR. Antes de la fase 03 conviene una rama de Neon por vista previa. | Pendiente de Sentidiño |
+| D8 | Materialidad y marco contable (PGC o PGC-PYMES) por cliente en Ajustes. Sin materialidad, la severidad sale solo por naturaleza del control. | Decidida por Sentidiño |
+| D9 | «Ajustes > Auditoría» (registro de accesos) se renombra a «Registro de accesos» para no confundirlo con el centro de auditoría. | Decidida por Sentidiño |
+| D10 | Copiar `account.bank.statement.line` en la fase 03; el TPV solo cuando un cliente lo use. | Decidida por Sentidiño |
+| D11 | Las vistas previas comparten la base de producción: las migraciones de BI+ se aplicarían a producción al abrir el PR. Antes de la fase 03, una rama de Neon por vista previa. | Decidida por Sentidiño; falta activarla en Vercel |
 | D12 | Revisor profesional de las reglas fiscales (fase 05). | Pendiente de Sentidiño |
 | D13 | Los anexos maestros en `referencias/` (maestro financiero, auditor contable, CRM) no se han recibido; se trabaja con los documentos 00 a 08, que incluyen el catálogo de controles y el diccionario de KPIs. | Pendiente de Sentidiño |
 
