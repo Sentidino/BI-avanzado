@@ -83,3 +83,21 @@ export const FRAMEWORK_LABELS: Record<Framework, string> = {
   pgc_pymes: "PGC para pymes",
   niif: "NIIF",
 };
+
+/** Plan de mejora (documento 04): estados, niveles y vocabulario de una acción. */
+export const ACTION_STATES = ["propuesta", "aprobada", "en_curso", "completada", "verificada", "descartada"] as const;
+export type ActionState = (typeof ACTION_STATES)[number];
+
+export const ACTION_STATE_LABELS: Record<ActionState, string> = {
+  propuesta: "Propuesta",
+  aprobada: "Aprobada",
+  en_curso: "En curso",
+  completada: "Completada",
+  verificada: "Verificada",
+  descartada: "Descartada",
+};
+
+export const LEVELS = ["alta", "media", "baja"] as const;
+export const LEVEL_LABELS: Record<(typeof LEVELS)[number], string> = { alta: "Alta", media: "Media", baja: "Baja" };
+export const EFFORTS = ["bajo", "medio", "alto"] as const;
+export const EFFORT_LABELS: Record<(typeof EFFORTS)[number], string> = { bajo: "Bajo", medio: "Medio", alto: "Alto" };

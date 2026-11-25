@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit
+from engine.bi_plus import audit, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.routers.odoo import Db, TenantId
@@ -207,3 +207,109 @@ def diagnostic(
         **diagnostico(db, tenant, date.today(), empresa, days),
         "corte": data_cut(db, tenant),
     }
+
+
+MONEY = r"^\d{1,15}(\.\d{1,2})?$"
+Level3 = Literal["alta", "media", "baja"]
+Effort = Literal["bajo", "medio", "alto"]
+ActionState = Literal["propuesta", "aprobada", "en_curso", "completada", "verificada", "descartada"]
+
+
+class ActionBody(BaseModel):
+    titulo: str = Field(min_length=3, max_length=200)
+    problema: str = Field(min_length=3, max_length=4000)
+    acciones: str = Field(min_length=3, max_length=4000)
+    hipotesis_causal: str | None = Field(default=None, max_length=4000)
+    prioridad: Level3 = "media"
+    esfuerzo: Effort = "medio"
+    confianza: Level3 = "media"
+    # Los importes viajan como cadena decimal: nunca como número de coma flotante.
+    beneficio_bruto_anual: str = Field(default="0", pattern=MONEY)
+    coste_inicial: str = Field(default="0", pattern=MONEY)
+    coste_recurrente_anual: str = Field(default="0", pattern=MONEY)
+    mes_inicio_efecto: int = Field(default=1, ge=1, le=12)
+    grupo_solape: str | None = Field(default=None, max_length=60)
+    metrica_validacion: str | None = Field(default=None, max_length=2000)
+    limitaciones: str | None = Field(default=None, max_length=2000)
+    vence: date | None = None
+    responsable_id: str | None = None
+    hallazgo_id: int | None = Field(default=None, ge=1)
+
+
+def _action_values(body: ActionBody) -> dict[str, Any]:
+    values = body.model_dump()
+    for key in ("beneficio_bruto_anual", "coste_inicial", "coste_recurrente_anual"):
+        values[key] = Decimal(values[key])
+    group = (values["grupo_solape"] or "").strip().lower()
+    values["grupo_solape"] = group or None
+    values["responsable_id"] = uuid.UUID(body.responsable_id) if body.responsable_id else None
+    return values
+
+
+@router.get("/plan")
+def list_plan(
+    tenant: TenantId, db: Db, estado: Annotated[list[ActionState] | None, Query()] = None
+) -> dict[str, Any]:
+    return plan.list_plan(db, tenant, list(estado or []))
+
+
+@router.get("/plan/{action_id}")
+def get_action(tenant: TenantId, db: Db, action_id: int) -> dict[str, Any]:
+    try:
+        return plan.get_action(db, tenant, action_id)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.post("/plan")
+def create_action(tenant: TenantId, db: Db, body: ActionBody) -> dict[str, Any]:
+    try:
+        result = plan.create_action(db, tenant, _action_values(body))
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class ActionUpdate(ActionBody):
+    revision: int = Field(ge=0)
+
+
+@router.put("/plan/{action_id}")
+def update_action(tenant: TenantId, db: Db, action_id: int, body: ActionUpdate) -> dict[str, Any]:
+    try:
+        result = plan.update_action(db, tenant, action_id, _action_values(body), body.revision)
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class ActionStateBody(BaseModel):
+    estado: ActionState
+    revision: int = Field(ge=0)
+    resultado_verificado: str | None = Field(default=None, pattern=MONEY)
+    fecha_verificacion: date | None = None
+
+
+@router.post("/plan/{action_id}/estado")
+def change_action_state(
+    tenant: TenantId, db: Db, action_id: int, body: ActionStateBody
+) -> dict[str, Any]:
+    try:
+        result = plan.change_state(
+            db,
+            tenant,
+            action_id,
+            body.estado,
+            body.revision,
+            Decimal(body.resultado_verificado) if body.resultado_verificado else None,
+            body.fecha_verificacion,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error

@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  actionSchema,
+  planSchema,
   auditSettingsSchema,
   diagnosticSchema,
   controlsSchema,
@@ -10,6 +12,8 @@ import {
   runSchema,
   type AuditRun,
   type AuditSettings,
+  type ImprovementAction,
+  type ImprovementPlan,
   type Diagnostic,
   type ControlCatalog,
   type FindingDetailData,
@@ -121,4 +125,31 @@ export async function getDiagnostic(tenantId: string, query: DiagnosticQuery): P
   const params = new URLSearchParams({ dias_cobro: String(query.dias_cobro), dias_inventario: String(query.dias_inventario), dias_pago: String(query.dias_pago) });
   if (query.empresa !== undefined) params.set("empresa", String(query.empresa));
   return parse(diagnosticSchema, await engineFetch(`/bi-plus/diagnostico?${params}`, { tenantId, timeoutMs: 30_000 }), "el diagnóstico");
+}
+
+export async function getPlan(tenantId: string): Promise<ImprovementPlan> {
+  await requireModuleData("bi_plus");
+  return parse(planSchema, await engineFetch("/bi-plus/plan", { tenantId }), "el plan de mejora");
+}
+
+export async function getAction(tenantId: string, id: number): Promise<ImprovementAction> {
+  await requireModuleData("bi_plus");
+  return parse(actionSchema, await engineFetch(`/bi-plus/plan/${id}`, { tenantId }), "la acción");
+}
+
+export type ActionInput = Record<string, string | number | null>;
+
+export async function createAction(tenantId: string, body: ActionInput): Promise<ImprovementAction> {
+  await requireModuleData("bi_plus");
+  return parse(actionSchema, await engineFetch("/bi-plus/plan", { tenantId, method: "POST", body }), "la acción");
+}
+
+export async function updateAction(tenantId: string, id: number, body: ActionInput): Promise<ImprovementAction> {
+  await requireModuleData("bi_plus");
+  return parse(actionSchema, await engineFetch(`/bi-plus/plan/${id}`, { tenantId, method: "PUT", body }), "la acción");
+}
+
+export async function changeActionState(tenantId: string, id: number, body: ActionInput): Promise<ImprovementAction> {
+  await requireModuleData("bi_plus");
+  return parse(actionSchema, await engineFetch(`/bi-plus/plan/${id}/estado`, { tenantId, method: "POST", body }), "la acción");
 }
