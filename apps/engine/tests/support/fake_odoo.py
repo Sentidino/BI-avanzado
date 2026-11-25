@@ -49,6 +49,7 @@ def default_models() -> dict[str, list[dict[str, Any]]]:
         ],
         "account.account": [],
         "account.journal": [],
+        "account.bank.statement.line": [],
         "account.analytic.account": [],
         "account.analytic.line": [],
         "sale.order": [],

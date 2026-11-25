@@ -30,6 +30,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/ajustes">) {
         <NavLink href="/ajustes/objetivos">Objetivos</NavLink>
         <NavLink href="/ajustes/encaje">Encaje</NavLink>
         <NavLink href="/ajustes/atencion">Atención</NavLink>
+        <NavLink href="/ajustes/auditoria-contable">Auditoría contable</NavLink>
         <Suspense fallback={null}>
           <SentidinoLinks />
         </Suspense>

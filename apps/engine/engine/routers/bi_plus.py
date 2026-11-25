@@ -1,10 +1,14 @@
 """Sentidiño BI+: auditoría contable (controles, ejecuciones y hallazgos)."""
 
+import uuid
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from engine.bi_plus import audit
 from engine.bi_plus.controls import controls_view, data_cut
@@ -42,8 +46,6 @@ class RunBody(BaseModel):
 def run(tenant: TenantId, db: Db, body: RunBody) -> dict[str, Any]:
     """Ejecuta los controles implementados sobre la última sincronización. Repetirla el mismo día
     sin datos nuevos devuelve la misma ejecución."""
-    import uuid
-
     today = date.today()
     try:
         user = uuid.UUID(body.user_id) if body.user_id else None
@@ -107,8 +109,6 @@ class StateBody(BaseModel):
 
 @router.post("/hallazgos/{finding_id}/estado")
 def change_state(tenant: TenantId, db: Db, finding_id: int, body: StateBody) -> dict[str, Any]:
-    import uuid
-
     try:
         actor = uuid.UUID(body.user_id) if body.user_id else None
         result = audit.change_state(
@@ -119,3 +119,49 @@ def change_state(tenant: TenantId, db: Db, finding_id: int, body: StateBody) -> 
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error
+
+
+Framework = Literal["pgc", "pgc_pymes", "niif"]
+
+
+def _settings(db: Session, tenant: uuid.UUID) -> dict[str, Any]:
+    row = db.execute(
+        text("SELECT materialidad, marco, actualizado FROM audit_settings WHERE tenant_id = :t"),
+        {"t": tenant},
+    ).one_or_none()
+    if row is None:
+        return {"materialidad": "0.00", "marco": "pgc", "actualizado": None}
+    return {
+        "materialidad": format(row[0], "f"),
+        "marco": row[1],
+        "actualizado": row[2].isoformat(),
+    }
+
+
+@router.get("/ajustes")
+def get_settings(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Materialidad y marco contable del cliente. Sin guardar, 0 y Plan General Contable."""
+    return _settings(db, tenant)
+
+
+class SettingsBody(BaseModel):
+    # El importe viaja como cadena decimal: nunca como número de coma flotante.
+    materialidad: str = Field(pattern=r"^\d{1,15}(\.\d{1,2})?$")
+    marco: Framework
+    user_id: str | None = None
+
+
+@router.put("/ajustes")
+def save_settings(tenant: TenantId, db: Db, body: SettingsBody) -> dict[str, Any]:
+    actor = uuid.UUID(body.user_id) if body.user_id else None
+    db.execute(
+        text(
+            "INSERT INTO audit_settings (tenant_id, materialidad, marco, actualizado_por) "
+            "VALUES (:t, :m, :f, :u) ON CONFLICT (tenant_id) DO UPDATE SET "
+            " materialidad = EXCLUDED.materialidad, marco = EXCLUDED.marco, "
+            " actualizado = now(), actualizado_por = EXCLUDED.actualizado_por"
+        ),
+        {"t": tenant, "m": Decimal(body.materialidad), "f": body.marco, "u": actor},
+    )
+    db.commit()
+    return _settings(db, tenant)

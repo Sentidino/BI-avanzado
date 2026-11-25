@@ -1,12 +1,14 @@
 import "server-only";
 
 import {
+  auditSettingsSchema,
   controlsSchema,
   findingDetailSchema,
   findingListSchema,
   latestRunSchema,
   runSchema,
   type AuditRun,
+  type AuditSettings,
   type ControlCatalog,
   type FindingDetailData,
   type FindingList,
@@ -93,4 +95,14 @@ export async function changeFindingState(
     }),
     "el hallazgo",
   );
+}
+
+export async function getAuditSettings(tenantId: string): Promise<AuditSettings> {
+  await requireModuleData("bi_plus");
+  return parse(auditSettingsSchema, await engineFetch("/bi-plus/ajustes", { tenantId }), "los ajustes de auditoría");
+}
+
+export async function saveAuditSettings(tenantId: string, userId: string, body: { materialidad: string; marco: string }): Promise<AuditSettings> {
+  await requireModuleData("bi_plus");
+  return parse(auditSettingsSchema, await engineFetch("/bi-plus/ajustes", { tenantId, method: "PUT", body: { ...body, user_id: userId } }), "los ajustes de auditoría");
 }

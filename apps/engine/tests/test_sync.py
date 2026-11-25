@@ -93,6 +93,10 @@ def test_carga_completa(api: TestClient, migrated_db: Engine) -> None:
     assert state["stock.quant"]["status"] == "no_instalado"
 
     assert scalar(migrated_db, "SELECT count(*) FROM raw.account_move") == 6
+    assert state["account.bank.statement.line"]["rows"] == 2
+    assert scalar(
+        migrated_db, "SELECT amount FROM raw.account_bank_statement_line WHERE odoo_id = 900"
+    ) == Decimal("125.5")
     assert scalar(migrated_db, "SELECT count(*) FROM mart.dim_cuenta") == 4
     assert scalar(migrated_db, "SELECT count(*) FROM mart.dim_cliente") == 2
     assert scalar(migrated_db, "SELECT count(*) FROM mart.fact_ventas") == 1, "sin la sección"

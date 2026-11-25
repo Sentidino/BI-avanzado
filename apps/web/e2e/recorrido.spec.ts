@@ -177,13 +177,26 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // Un control sin implementar nunca figura como conforme; uno ejecutado sí tiene su resultado.
   await expect(controls.getByRole("row", { name: /^G02 / })).toContainText("No disponible todavía");
   await expect(controls.getByRole("row", { name: /^G01 / })).not.toContainText("No disponible todavía");
-  expect(await controls.getByRole("cell", { name: "Conforme", exact: true }).count()).toBeLessThanOrEqual(6);
+  expect(await controls.getByRole("cell", { name: "Conforme", exact: true }).count()).toBeLessThanOrEqual(12);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Hallazgos" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hallazgos");
   await expect(page.getByRole("form", { name: "Filtros de hallazgos" })).toBeVisible();
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
+  // Materialidad y marco contable del cliente, en Ajustes.
+  await page.goto("/ajustes/auditoria-contable");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Auditoría contable");
+  await page.getByLabel("Materialidad (€)").fill("1.500,50");
+  await page.getByLabel("Marco contable").selectOption("pgc_pymes");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Ajustes guardados.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Materialidad (€)")).toHaveValue("1.500,50");
+  await expect(page.getByLabel("Marco contable")).toHaveValue("pgc_pymes");
+  await page.getByLabel("Materialidad (€)").fill("1,2,3");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/no es un importe válido/)).toBeVisible();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
   await page.goto("/ajustes/usuarios");

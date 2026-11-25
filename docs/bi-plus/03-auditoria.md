@@ -1,4 +1,4 @@
-# Fase 03a: ejecución de controles y hallazgos
+# Fase 03: auditoría contable (03a ejecución y hallazgos · 03b resultados y bancos)
 
 Primera parte de la auditoría contable de Sentidiño BI+. Reutiliza el motor, la base de datos, los permisos y los componentes actuales; no añade librerías.
 
@@ -47,6 +47,30 @@ Las reglas viven en `apps/engine/engine/bi_plus/rules.py`; `packages/catalog/bi-
 
 Pruebas del motor con un libro cuadrado y un descuadre de 100,01 contra 100,00 (diferencia 0,01), idempotencia, inmutabilidad de la cronología, reapertura, motivos obligatorios, conflicto de revisión, aislamiento por cliente y los endpoints; pruebas de esquemas y de la ficha en la web; recorrido e2e (ejecutar, repetir y abrir Hallazgos).
 
+# 03b: resultados, bancos y ajustes por cliente
+
+## Qué añade
+
+- **Copia de `account.bank.statement.line`** (solo lectura, migración 0032): fecha, importe, referencia del banco, diario, asiento, extracto, identificador de importación y si está conciliado. No se copia el titular ni la cuenta de la contraparte.
+- **Ajustes por cliente** (Ajustes > Auditoría contable, `cliente_admin`): **materialidad** (importe mínimo de un hallazgo; 0 = solo se ignora lo inferior a medio céntimo) y **marco contable** (PGC, PGC pymes o NIIF). Importes `NUMERIC`, como cadena en JSON. Cada cambio queda en el registro de accesos y se aplica desde la siguiente revisión.
+- **Seis controles nuevos** (en `rules_pb.py`), todos con la materialidad del cliente:
+
+| Control | Qué comprueba | Resultado típico |
+| :--- | :--- | :--- |
+| P01 | Cuentas de ventas (tipo «Ingreso» o código 70) con apuntes que no están en la línea de ingresos. | En revisión |
+| P02 | Ingresos con saldo neto deudor o gastos con saldo neto acreedor en 12 meses (se excluye la variación de existencias, 61 y 71). | En revisión |
+| P20 | Ventas de 12 meses que suben más de un 5 % y resultado que baja por encima de la materialidad. Exige 24 meses de historia: sin ella, «No probado». | En revisión |
+| B04 | Mismo diario e identificador de importación repetido: extracto importado dos veces. | Incidencia |
+| B05 | Mismo diario, importe igual, fechas a menos de 3 días y misma referencia normalizada con distinto identificador. | En revisión |
+| B18 | Cuentas de caja y bancos con saldo contable negativo a hoy. | En revisión |
+
+- B04 y B05 dicen «No probado» mientras no haya apuntes de extracto copiados (modelo sin sincronizar o sin permiso de lectura). P01, P02, P20 y B18 no concluyen si el último cuadre con Odoo tiene diferencias.
+- 12 controles implementados de 116. El resto sigue como «No disponible todavía».
+
+## Verificado
+
+Motor: pruebas de cada control con su caso positivo y su caso conforme, el efecto de la materialidad, la sincronización de extractos y los ajustes (validación, aislamiento por cliente). Web: esquemas de ajustes y recorrido e2e (guardar, recargar y rechazar un importe mal escrito).
+
 ## Siguiente
 
-03b: pérdidas y ganancias, bancos (con copia de `account.bank.statement.line`), caja, clientes y proveedores, y los ajustes de materialidad y marco contable por cliente.
+03c: caja, clientes y proveedores (controles C, R y A con datos disponibles) y la asignación de responsable y vencimiento de los hallazgos.
