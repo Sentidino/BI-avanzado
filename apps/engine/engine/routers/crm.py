@@ -11,11 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
+from engine.crm.cierre import cierre
 from engine.crm.decision import decision
 from engine.crm.followup import followups
 from engine.crm.forecast import forecast
+from engine.crm.ganadas import ganadas
 from engine.crm.health import health
 from engine.crm.linkedin import screen
+from engine.crm.origen import origen
 from engine.crm.period_reports import (
     acquisition,
     contracting_report,
@@ -26,6 +29,7 @@ from engine.crm.priority import priority
 from engine.crm.reliability import reliability
 from engine.crm.reports import changes, direction
 from engine.crm.response import response
+from engine.crm.velocidad import velocidad
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/crm", tags=["crm"])
@@ -168,6 +172,9 @@ PERIOD_REPORTS = {
     "contratacion": contracting_report,
     "referidos": referrals_report,
     "atencion": response,
+    "cierre": cierre,
+    "ganadas": ganadas,
+    "origen": origen,
 }
 
 
@@ -226,3 +233,10 @@ def crm_report_priority(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[s
 def crm_report_reliability(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     """Informe 15: previsto en cada corte frente a lo contratado después."""
     return reliability(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+@router.post("/reports/velocidad")
+def crm_report_speed(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Velocidad de ventas, últimos 12 meses frente a los 12 anteriores. Con `comercial`, solo
+    su cartera."""
+    return velocidad(db, tenant, datetime.now(MADRID).date(), payload.comercial)

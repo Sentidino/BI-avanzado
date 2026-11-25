@@ -47,3 +47,43 @@ describe("reportAiSchema", () => {
     expect(reportAiSchema.safeParse({ ...GOOD, tablas: [] }).success).toBe(false);
   });
 });
+
+describe("cifras de los informes de previsión de cierre, ganadas, origen y velocidad", () => {
+  // Nombres de campo y valores como los devuelve el motor: tantos por uno y euros como texto.
+  const data = {
+    tablas: [
+      {
+        id: "resumen",
+        filas: [
+          {
+            periodo: "Este periodo",
+            tasa: "0.3333",
+            tasa_valor: "0.6667",
+            importe_ganado: "10000.00",
+            importe_velocidad_dia: "666.67",
+            ciclo_dias: 30,
+            tasa_24h: "0.8000",
+            probabilidad_historica: "0.7500",
+            a_oportunidad: "0.4500",
+            peso: "0.5000",
+            cobertura: "0.4750",
+          },
+        ],
+      },
+    ],
+  };
+  const check = (resumen: string) => checkReportAi({ ...GOOD, resumen, destacados: [], acciones: [] }, { ...context, data });
+
+  it("acepta las cifras que están en las tablas, cada una en su unidad", () => {
+    expect(check("La tasa de cierre es del 33,33 %, del 66,67 % en importe, con 10.000 € ganados y 30 días de ciclo.")).toEqual([]);
+    expect(check("Entran 666,67 € al día y el 80 % se responde en 24 h; el 45 % pasa a oportunidad.")).toEqual([]);
+    expect(check("La histórica es del 75 %, pesa un 50 % y cubre el 47,5 % del objetivo.")).toEqual([]);
+  });
+
+  it("rechaza una cifra que no está o que está en otra unidad", () => {
+    expect(check("La tasa de cierre es del 40 %.")[0]).toMatch(/40 %/);
+    // 30 son días de ciclo, no un porcentaje; 0,67 es una tasa, no euros.
+    expect(check("El ciclo es del 30 %.")[0]).toMatch(/30 %/);
+    expect(check("La tasa por importe es de 0,67 €.")[0]).toMatch(/0,67 €/);
+  });
+});

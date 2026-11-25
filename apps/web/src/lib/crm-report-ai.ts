@@ -145,6 +145,38 @@ Explica qué consultas esperan dueño o atención y cuánto se tarda, con las ta
 - Una respuesta automática o una tarea creada no son gestión humana.
 - Por canal, usa la mediana, el percentil 90 y el porcentaje dentro de objetivo, con su número de casos evaluables; con pocos casos, dilo.
 - Recomienda acciones dentro de la app; el cambio de responsable se hace en Odoo y corresponde al usuario.`,
+  cierre: `# Informe: previsión de cierre
+Responde cuánto se cerrará en el periodo según cuatro miradas, con la tabla «previsiones»: histórica, Odoo, comerciales y declarada. La declarada es el techo, no una previsión: supone ganar todo lo que tiene cierre previsto.
+- Cita las cuatro previsiones y la cobertura del objetivo si la hay. Sin objetivo, dilo: no lo calcules.
+- Si la histórica y la de los comerciales se separan mucho, explícalo con la tabla «por_comercial» (columna optimismo): quién es más optimista o más prudente que su histórico. No cambies esas etiquetas.
+- Con la tabla «oportunidades», señala las de más importe pendiente cuya probabilidad del comercial supera claramente la histórica, y propón una pregunta para su responsable.
+- La tasa histórica usa la etapa actual de las cerradas, no las etapas por las que pasaron: dilo si afecta a la conclusión, y di cuántas usan la del equipo si las limitaciones lo recogen.
+- No sumes previsiones de métodos distintos ni las compares con el ganado de Odoo: el pendiente ya descuenta lo contratado.
+- En decision, qué revisar antes del cierre del periodo.`,
+  ganadas: `# Informe: ganadas y perdidas
+Explica qué se gana y qué se pierde en el periodo frente al anterior, con las tablas de la app.
+- Empieza por la tasa de cierre (en número y por importe) y su variación frente al periodo anterior, con las cifras de «resumen». Con pocas cerradas, dilo y limita la conclusión.
+- Señala dónde se pierde más: comercial, origen, tramo de importe, etapa y motivo. Cita el número de casos de cada uno.
+- Compara el perfil de las ganadas con el de las perdidas (importe, ciclo, actividades, primera respuesta) solo con lo que traen las tablas; si falta la primera respuesta, «sin señal».
+- Una perdida sin motivo no se puede explicar: usa la tabla «calidad» para pedir que se registre el motivo.
+- No inventes causas. Un motivo de pérdida es lo que anotó el comercial, no una conclusión del cliente.
+- En decision, una acción para el equipo comercial.`,
+  origen: `# Informe: origen de las consultas
+Explica de dónde vienen las consultas y cuáles acaban en venta, con las tablas de origen, medio y campaña.
+- Distingue volumen (creadas) de calidad (a oportunidad, tasa de cierre, importe ganado por consulta). Un origen con mucho volumen y poco importe ganado merece una pregunta, no una conclusión.
+- La cohorte son los últimos 12 meses y las recientes no han tenido tiempo de cerrarse: dilo si baja una tasa. Con pocos casos, di que no es concluyente.
+- Usa la tabla «incompletos»: sin origen o sin contacto no se puede medir. Propón registrar el dato antes que decidir sobre él.
+- Los posibles duplicados son candidatos, no una confirmación: pueden ser la misma persona en dos empresas. No se conocen ni el correo ni el teléfono; no los menciones.
+- «cuando_entran» es por día y franja de creación: úsala solo para sugerir cuándo hay más entrada, no para atribuir causas.
+- En decision, qué origen vigilar o qué dato registrar.`,
+  velocidad: `# Informe: velocidad de ventas
+Explica cuánto tarda en entrar el dinero y qué palanca lo frena, con la tabla «ritmo». La velocidad es lo que entraría al día si el ritmo de los últimos 12 meses se mantuviera: una referencia, no una previsión.
+- Cita la velocidad y sus cuatro palancas (abiertas, tasa de cierre, importe medio ganado y ciclo) frente a los 12 meses anteriores. Una cifra null es «No evaluable»: no la sustituyas.
+- Señala cuál de las cuatro palancas ha cambiado más y qué implica. No calcules nada nuevo.
+- Por comercial, compara solo con muestras razonables; con pocas cerradas, dilo.
+- La primera respuesta sale de los mensajes sincronizados: si falta, «sin señal».
+- La tabla «etapas» es cuánto llevan las abiertas en su etapa actual, no las estancias terminadas; no las presentes como tal.
+- En decision, qué palanca atacar primero.`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.

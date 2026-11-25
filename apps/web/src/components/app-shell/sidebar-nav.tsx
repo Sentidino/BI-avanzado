@@ -3,6 +3,9 @@
 import {
   Activity,
   BarChart3,
+  CalendarCheck,
+  Compass,
+  Gauge,
   FileSearch,
   FileText,
   Handshake,
@@ -18,6 +21,7 @@ import {
   ShoppingCart,
   Sparkles,
   Target,
+  Trophy,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -47,6 +51,10 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   ajustes: Settings,
   auditoria: ShieldCheck,
   hallazgos: FileSearch,
+  cierre: CalendarCheck,
+  ganadas: Trophy,
+  origen: Compass,
+  velocidad: Gauge,
 };
 
 function Item({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {

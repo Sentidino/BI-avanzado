@@ -24,7 +24,11 @@ export type NavIcon =
   | "preguntar"
   | "ajustes"
   | "auditoria"
-  | "hallazgos";
+  | "hallazgos"
+  | "cierre"
+  | "ganadas"
+  | "origen"
+  | "velocidad";
 
 export type NavItem = {
   /** Ruta que marca el enlace como activo (y sus subrutas, salvo `exact`). */
@@ -32,6 +36,8 @@ export type NavItem = {
   /** Destino, si no es la propia ruta. */
   to?: string;
   exact?: boolean;
+  /** Rutas propias que no cuentan como esta entrada, porque tienen la suya en el menú. */
+  except?: string[];
   label: string;
   icon: NavIcon;
 };
@@ -49,10 +55,17 @@ const FINANCE: NavItem[] = [
   { href: "/informes", label: "Informes", icon: "informes" },
 ];
 
+/** Informes comerciales con su propia entrada en el menú: «Informes comerciales» no se marca en ellos. */
+const CRM_OWN_REPORTS = ["/crm/informes/cierre", "/crm/informes/ganadas", "/crm/informes/origen", "/crm/informes/velocidad"];
+
 const CRM: NavItem[] = [
   { href: "/crm/hoy", label: "Acción de hoy", icon: "hoy" },
   { href: "/crm/llamada", label: "Preparar la llamada", icon: "llamada" },
   { href: "/crm", label: "Previsión", icon: "prevision", exact: true },
+  { href: "/crm/informes/cierre", label: "Previsión de cierre", icon: "cierre" },
+  { href: "/crm/informes/ganadas", label: "Ganadas y perdidas", icon: "ganadas" },
+  { href: "/crm/informes/origen", label: "Origen", icon: "origen" },
+  { href: "/crm/informes/velocidad", label: "Velocidad", icon: "velocidad" },
   { href: "/crm/actividad", label: "Actividad", icon: "actividad" },
   { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },
 ];
@@ -68,7 +81,7 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
   if (user.modules.includes("crm")) {
     // Cada informe comprueba el acceso: los comerciales ven los suyos y la administración, todos.
-    groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" }, { href: "/crm/linkedin", label: "LinkedIn", icon: "linkedin" }] });
+    groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes", except: CRM_OWN_REPORTS }, { href: "/crm/linkedin", label: "LinkedIn", icon: "linkedin" }] });
   }
   if (user.modules.includes("bi_plus")) groups.push({ id: "bi_plus", label: "Sentidiño BI+", items: BI_PLUS });
   const tools: NavItem[] = [];
@@ -80,7 +93,8 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
 }
 
 /** Si un enlace corresponde a la página actual. */
-export function isActive(item: Pick<NavItem, "href" | "exact">, pathname: string): boolean {
+export function isActive(item: Pick<NavItem, "href" | "exact" | "except">, pathname: string): boolean {
+  if (item.except?.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return false;
   return pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
 }
 

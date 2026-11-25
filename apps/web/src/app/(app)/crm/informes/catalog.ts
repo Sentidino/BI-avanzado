@@ -13,5 +13,9 @@ export const REPORTS: Record<ReportId, { title: string; lead: string; href: stri
   seguimiento: { href: "/crm/informes/seguimiento", title: "Qué seguimiento corresponde hoy", lead: "A quién escribir o llamar hoy, por qué y por qué canal. Respeta fechas acordadas, respuestas y peticiones de no contacto." },
   prioridad: { href: "/crm/informes/prioridad", title: "A qué leads dedicar tiempo esta semana", lead: "Cola de cuentas por encaje e interés, valorados por separado, con la evidencia y el siguiente paso de cada una." },
   atencion: { href: "/crm/informes/atencion", title: "Reparto de consultas y primera atención", lead: "Qué consultas esperan dueño o atención, cuánto se tarda en horario laborable y a quién conviene asignarlas." },
+  cierre: { href: "/crm/informes/cierre", title: "Previsión de cierre", lead: "Cuánto se cerrará en el periodo según el histórico, según Odoo y según los comerciales, con la declarada como techo y el optimismo de cada comercial." },
+  ganadas: { href: "/crm/informes/ganadas", title: "Ganadas y perdidas", lead: "Tasa de cierre frente al periodo anterior, por comercial, origen e importe; motivos y etapa de pérdida; perfil de las ganadas frente a las perdidas." },
+  origen: { href: "/crm/informes/origen", title: "Origen de las consultas", lead: "De dónde vienen las consultas y cuáles acaban en venta, por origen, medio y campaña; datos incompletos, posibles duplicados y cuándo entran." },
+  velocidad: { href: "/crm/informes/velocidad", title: "Velocidad de ventas", lead: "Cuánto tarda en entrar el dinero: abiertas, tasa de cierre, importe medio y ciclo, de los últimos 12 meses frente a los 12 anteriores." },
   referidos: { href: "/crm/informes/referidos", title: "Referidos y clientes actuales", lead: "¿Cuánto llega por recomendación y qué clientes actuales muestran una señal para ampliar?" },
 };
