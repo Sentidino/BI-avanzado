@@ -3,7 +3,7 @@ import { ReportTables } from "./report-tables";
 
 import type { SavedReportAi } from "@/lib/crm-report-ai";
 import { reportRefs } from "@/lib/crm-report-check";
-import type { ChangesParams, CrmReport } from "@/lib/crm-reports";
+import type { CrmReport, ReportParams } from "@/lib/crm-reports";
 import { formatDate } from "@/lib/format";
 
 function labels(report: CrmReport): Record<string, string> {
@@ -19,10 +19,10 @@ function labels(report: CrmReport): Record<string, string> {
 }
 
 /** Un informe comercial: alcance, lectura de Claude (al pedirla), tablas del motor y límites. */
-export function ReportView({ report, params, saved }: { report: CrmReport; params: ChangesParams | null; saved: SavedReportAi | null }) {
+export function ReportView({ report, params, saved }: { report: CrmReport; params: ReportParams | null; saved: SavedReportAi | null }) {
   const people = Object.fromEntries(report.comerciales.map((person) => [person.id, person.nombre]));
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
       <p className="max-w-[80ch] text-sm text-muted-foreground">
         Datos a {formatDate(report.corte)}. {report.alcance}
       </p>

@@ -201,8 +201,51 @@ Compara dos instantáneas semanales de la cartera para el mismo mes o trimestre 
 - **Prueba del documento.** Una operación de 80.000 € al 50 % pasa del 25 de febrero al 15 de marzo. Febrero pierde 80.000 € de cartera y 40.000 € de ponderado, y el trimestre no cambia.
 - **Sin dos instantáneas.** La comparación es «No evaluable» y no se pide lectura a Claude.
 
+### Quién ve cada informe
+
+| Informe | Administración | Comercial con cartera |
+| :--- | :--- | :--- |
+| 1 · Dirección comercial | Sí | No: compara personas |
+| 9 · Cambios en la previsión | Sí | No: compara personas |
+| 5 · Contratación y margen | Sí | No: enseña márgenes |
+| 3 · Captación, 4 · Conversión, 6 · Referidos | Toda la empresa | Solo su cartera |
+
+La lectura de Claude se guarda por informe, periodo y ámbito: un comercial no ve la lectura de la cartera de otro.
+
+Los informes 3 a 6 se piden por periodo: este mes, este trimestre, este año o los últimos 12 meses (`POST /crm/reports/periodo/<informe>`).
+
+### 3 · Captación y actividad del embudo
+
+- **Embudo del periodo.** Leads, cualificadas, reuniones o demos, con presupuesto y ganadas, cada hito por su fecha.
+  - Objetivo, cumplimiento y pendiente salen como «Sin plan»: no hay plan de actividad aprobado.
+  - Las reuniones son un indicador indirecto: actividades realizadas cuyo tipo es reunión, cita, visita o demo.
+- **Empresas contactadas.** Empresas distintas con lead en el periodo, por contacto vinculado o nombre escrito, y leads sin empresa identificable.
+- **De empresa contactada a oportunidad.** Por canal (origen), sector y zona del contacto vinculado, en la cohorte de leads del periodo y con su n.
+
+### 4 · Conversión, presupuestos y operaciones bloqueadas
+
+- **Éxito y ciclo.** Tasa de éxito, aceptación de presupuestos y ciclo de ganadas y perdidas, con mediana, media y casos.
+- **Presupuestos.** Cada oportunidad cuenta una vez, por su presupuesto más avanzado: preparado, enviado pendiente de decisión, aceptado o enviado y perdido.
+- **Dónde se frena la venta.** Por etapa: abiertas, importe, mediana de días en la etapa y cuántas llevan más de 30 días.
+- **Motivos de pérdida.** Un motivo con un solo caso es «Caso aislado».
+- **Operaciones que requieren seguimiento.** Abiertas sin avance desde hace más de 30 días, con última y próxima actividad y enlace a Odoo.
+
+### 5 · Contratación y margen
+
+- **Por comercial y por línea de servicio** (categoría del producto): contratado sin IVA, pedidos, ticket medio, margen previsto y líneas sin coste. Con líneas sin coste, el margen no se da.
+- **Facturado por línea.** Sale de las cantidades facturadas de cada línea.
+- **Conciliaciones pendientes.** Ganadas sin pedido confirmado y pedidos sin oportunidad.
+- **Preventa y cobrado.** Son «No evaluable»: no hay partes de horas (decisión de Sentidiño) y Odoo no vincula los cobros al pedido.
+
+### 6 · Referidos y desarrollo de clientes actuales
+
+- **Nuevos clientes referidos.** Clientes con su primer pedido en el periodo cuya oportunidad tiene «Referido por» o un origen de recomendación. Se muestran también los de origen desconocido.
+- **Cartera con nueva oportunidad.** Cartera inicial: clientes con pedido en los 12 meses anteriores al periodo.
+- **Venta cruzada y ampliación.** Venta cruzada es una categoría nueva para el cliente; ampliación, una categoría que ya compraba.
+- **Clientes actuales priorizados.** Con la señal registrada o «Sin señal registrada». Claude solo sugiere ERP, BI, IA o automatización si una señal registrada lo respalda.
+
 ### Lo que falta
 
-- **Informes 3 a 6** (captación, conversión, contratación sin preventa y referidos). Salen de Odoo y van en la fase siguiente.
 - **Informes 10 a 14.** Necesitan datos que Odoo no guarda: papeles en la decisión, señales del comprador, secuencias, asignación de consultas. Llegarán con las pantallas para registrarlos en la app.
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
+- **Generador de LinkedIn (16).** Tendrá autores configurables por cliente.

@@ -1,0 +1,11 @@
+import type { ReportId } from "@/lib/crm-reports";
+
+/** Informes comerciales: título y pregunta que responde cada uno. */
+export const REPORTS: Record<ReportId, { title: string; lead: string; href: string }> = {
+  direccion: { href: "/crm/informes/direccion", title: "Dirección comercial", lead: "¿Quién tiene cobertura suficiente y qué decisión necesita dirección esta semana? Previsión por comercial, equipo y total." },
+  cambios: { href: "/crm/informes/cambios", title: "Qué ha cambiado en la previsión", lead: "Entre dos cortes semanales: altas, aplazamientos, ganadas, perdidas y cambios de importe y de probabilidad." },
+  captacion: { href: "/crm/informes/captacion", title: "Captación y actividad del embudo", lead: "¿Qué etapa necesita actividad esta semana? Embudo, empresas contactadas y conversión por canal, sector y zona." },
+  conversion: { href: "/crm/informes/conversion", title: "Conversión y operaciones bloqueadas", lead: "¿Dónde se frena la venta? Éxito, ciclo, presupuestos, etapas, motivos de pérdida y operaciones paradas." },
+  contratacion: { href: "/crm/informes/contratacion", title: "Contratación y margen", lead: "¿Qué se ha contratado y con qué margen? Por comercial y línea de servicio, con las conciliaciones pendientes." },
+  referidos: { href: "/crm/informes/referidos", title: "Referidos y clientes actuales", lead: "¿Cuánto llega por recomendación y qué clientes actuales muestran una señal para ampliar?" },
+};

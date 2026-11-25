@@ -7,7 +7,7 @@ const labels = (groups: ReturnType<typeof navFor>) => groups.map((g) => [g.label
 describe("navFor", () => {
   it("un lector solo con CRM no ve Finanzas ni Ajustes", () => {
     expect(labels(navFor({ modules: ["crm"], role: "lector" }))).toEqual([
-      ["CRM y ventas", ["Acción de hoy", "Preparar la llamada", "Previsión", "Actividad", "Contratación"]],
+      ["CRM y ventas", ["Acción de hoy", "Preparar la llamada", "Previsión", "Actividad", "Contratación", "Informes comerciales"]],
       ["Herramientas", ["Preguntar"]],
     ]);
   });

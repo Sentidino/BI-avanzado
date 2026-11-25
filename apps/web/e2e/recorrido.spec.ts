@@ -236,6 +236,21 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await page.goto("/crm/informes/cambios");
   await expect(page.getByText(/Comparación No evaluable/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Pedir lectura a Claude" })).toHaveCount(0);
+
+  // Informes de un periodo: tablas del motor sin errores; lectura de Claude en uno.
+  for (const [slug, heading] of [
+    ["captacion", "Embudo del periodo"],
+    ["conversion", "Dónde se frena la venta"],
+    ["contratacion", "Por línea de servicio"],
+    ["referidos", "Indicadores del periodo"],
+  ]) {
+    await page.goto(`/crm/informes/${slug}?periodo=anio`);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Pedir lectura a Claude" }).click();
+  await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("99.999 €")).toHaveCount(0);
 });
 
 // Un solo inicio de sesión para las dos pantallas: el recorrido entero cabe en el límite de 15

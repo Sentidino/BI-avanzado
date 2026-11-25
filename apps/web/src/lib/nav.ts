@@ -58,9 +58,8 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   const groups: NavGroup[] = [];
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
   if (user.modules.includes("crm")) {
-    // Los informes de dirección comparan personas: solo la administración.
-    const items = hasRole(user.role, "cliente_admin") ? [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" as const }] : CRM;
-    groups.push({ id: "crm", label: "CRM y ventas", items });
+    // Cada informe comprueba el acceso: los comerciales ven los suyos y la administración, todos.
+    groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" }] });
   }
   const tools: NavItem[] = [];
   if (user.modules.length) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });
