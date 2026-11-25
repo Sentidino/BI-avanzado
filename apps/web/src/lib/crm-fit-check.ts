@@ -47,3 +47,30 @@ export function parseAccountFact(input: { plantilla: string; sector: string; zon
   const clean = (value: string) => value.trim().replace(/\s+/g, " ").slice(0, 120) || null;
   return { ok: true, value: { plantilla: staff, sector: clean(input.sector), zona: clean(input.zona) } };
 }
+
+/** Horario laborable y objetivo de primera atención (informe 13). */
+export type ResponseConfig = { hora_inicio: number; hora_fin: number; objetivo_min: number; objetivos: Record<string, number> };
+export type ResponseConfigInput = { hora_inicio: string; hora_fin: string; objetivo_min: string; objetivos: string };
+
+/** «Web: 60\nFeria: 480» -> objetivo en minutos laborables de cada canal. */
+export function parseResponseConfig(input: ResponseConfigInput): { ok: true; value: ResponseConfig } | { ok: false; errors: string[] } {
+  const errors: string[] = [];
+  const start = whole(input.hora_inicio);
+  const end = whole(input.hora_fin);
+  const target = whole(input.objetivo_min);
+  if (typeof start !== "number" || typeof end !== "number" || start < 0 || end > 24 || start >= end) errors.push("El horario va de una hora a otra posterior, entre 0 y 24.");
+  if (typeof target !== "number" || target < 1 || target > 100000) errors.push("El objetivo general se escribe en minutos laborables, con un número entero mayor que cero.");
+  const channels: Record<string, number> = {};
+  for (const line of input.objetivos.split("\n")) {
+    if (!line.trim()) continue;
+    const match = /^(.+?)\s*[:=]\s*(\d{1,6})\s*$/.exec(line.trim());
+    if (!match || Number(match[2]) < 1) {
+      errors.push(`No entiendo «${line.trim().slice(0, 60)}»: escribe «Canal: minutos».`);
+      continue;
+    }
+    channels[match[1]!.trim().slice(0, 80)] = Number(match[2]);
+  }
+  if (Object.keys(channels).length > 40) errors.push("Demasiados canales: 40 como mucho.");
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { hora_inicio: start as number, hora_fin: end as number, objetivo_min: target as number, objetivos: channels } };
+}
