@@ -20,6 +20,7 @@ export type NavIcon =
   | "actividad"
   | "contratacion"
   | "llamada"
+  | "linkedin"
   | "preguntar"
   | "ajustes";
 
@@ -59,7 +60,7 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
   if (user.modules.includes("crm")) {
     // Cada informe comprueba el acceso: los comerciales ven los suyos y la administración, todos.
-    groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" }] });
+    groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" }, { href: "/crm/linkedin", label: "LinkedIn", icon: "linkedin" }] });
   }
   const tools: NavItem[] = [];
   if (user.modules.length) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });

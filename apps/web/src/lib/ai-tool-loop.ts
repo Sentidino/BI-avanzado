@@ -57,7 +57,7 @@ export async function checkedToolLoop<T>(input: {
   prompt: string;
   model: string;
   call: ToolCall;
-  check: (toolInput: unknown) => Checked<T>;
+  check: (toolInput: unknown) => Checked<T> | Promise<Checked<T>>;
   /** Qué se devuelve al usuario si no hay forma de conseguir algo válido. */
   failure: string;
 }): Promise<LoopResult<T>> {
@@ -71,7 +71,7 @@ export async function checkedToolLoop<T>(input: {
     if (message.stop_reason === "refusal") return { ok: false, message: "Claude no ha podido atender esta petición.", ...done };
     const use = message.content.find((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === "tool_use" && block.name === input.tool);
     if (!use) return { ok: false, message: `${input.failure} Vuelve a intentarlo.`, ...done };
-    const checked = input.check(use.input);
+    const checked = await input.check(use.input);
     if (checked.ok) return { ok: true, value: checked.value, ...done };
     lastErrors = checked.errors;
     messages.push({ role: "assistant", content: message.content });

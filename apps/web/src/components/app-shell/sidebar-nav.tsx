@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
+  Megaphone,
   Package,
   PhoneCall,
   Settings,
@@ -39,6 +40,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   actividad: Activity,
   contratacion: Handshake,
   llamada: PhoneCall,
+  linkedin: Megaphone,
   preguntar: Sparkles,
   ajustes: Settings,
 };

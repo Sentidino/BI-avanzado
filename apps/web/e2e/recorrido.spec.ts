@@ -251,6 +251,29 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await page.getByRole("button", { name: "Pedir lectura a Claude" }).click();
   await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("99.999 €")).toHaveCount(0);
+
+  // LinkedIn: autor del cliente, nombres del CRM bloqueados antes de enviar, tres borradores.
+  await page.goto("/crm/linkedin");
+  await page.getByLabel("Nombre").fill("Eugenia");
+  await page.getByRole("button", { name: "Añadir autor" }).click();
+  await expect(page.getByText("Autor guardado.")).toBeVisible();
+  await page.reload();
+  await page.getByLabel("Público").fill("Gerencia de obradores");
+  await page.getByLabel("Sector").fill("Alimentación");
+  await page.getByLabel("Tema").fill("Lo que aprendimos con Cliente Uno en los pedidos urgentes");
+  await page.getByRole("button", { name: "Generar tres borradores" }).click();
+  await expect(page.getByText(/«Cliente Uno» \(cliente\) en tema/)).toBeVisible();
+  await page.getByLabel("Tema").fill("Pedidos de última hora en un obrador");
+  await page.getByRole("button", { name: "Generar tres borradores" }).click();
+  await page.waitForURL(/\/crm\/linkedin\?id=\d+/, { timeout: 30_000 });
+  await expect(page.locator("article")).toHaveCount(3);
+  // La cifra inventada del primer intento se rechazó: no aparece en ningún borrador.
+  await expect(page.locator("textarea").filter({ hasText: "40 %" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Elegir y copiar" }).first().click();
+  await expect(page.getByText(/Guardado y copiado/)).toBeVisible();
+  await page.getByLabel("Enlace público, después de publicar").fill("https://www.linkedin.com/posts/eugenia-prueba");
+  await page.getByRole("button", { name: "Marcar como publicada" }).click();
+  await expect(page.getByText("Marcada como publicada.")).toBeVisible();
 });
 
 // Un solo inicio de sesión para las dos pantallas: el recorrido entero cabe en el límite de 15

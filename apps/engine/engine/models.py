@@ -292,6 +292,66 @@ class CrmAiReport(Base):
     )
 
 
+class LinkedinAuthor(Base):
+    """Autor de publicaciones de LinkedIn de un cliente: una persona o la página de la empresa,
+    con su voz. Lo configura la administración del cliente."""
+
+    __tablename__ = "linkedin_authors"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    nombre: Mapped[str] = mapped_column(String(120))
+    # persona | empresa
+    tipo: Mapped[str] = mapped_column(String(10))
+    voz: Mapped[str] = mapped_column(Text, server_default="")
+    activo: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("tipo IN ('persona', 'empresa')", name="ck_linkedin_authors_tipo"),
+    )
+
+
+class LinkedinDraft(Base):
+    """Tres borradores generados por Claude para un autor y un tema, y lo que pasa después:
+    el elegido, su texto editado, versión, estado y, si se publica, enlace y campaña."""
+
+    __tablename__ = "linkedin_drafts"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    author_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("linkedin_authors.id", ondelete="SET NULL")
+    )
+    entrada: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    salida: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # borrador | elegido | publicado | descartado
+    estado: Mapped[str] = mapped_column(String(12), server_default="borrador")
+    elegido: Mapped[int | None] = mapped_column(SmallInteger)
+    texto_final: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    enlace: Mapped[str | None] = mapped_column(String(500))
+    campana: Mapped[str | None] = mapped_column(String(120))
+    model: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('borrador', 'elegido', 'publicado', 'descartado')",
+            name="ck_linkedin_drafts_estado",
+        ),
+        Index("ix_linkedin_drafts_tenant", "tenant_id", "created_at"),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
