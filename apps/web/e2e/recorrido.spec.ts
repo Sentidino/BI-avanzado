@@ -222,6 +222,20 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   }
+
+  // Informes comerciales (administración): tablas del motor y lectura de Claude comprobada.
+  await page.goto("/crm/informes/direccion");
+  await expect(page.getByRole("heading", { name: "Dirección comercial", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Este mes/ })).toBeVisible();
+  await page.getByRole("button", { name: "Pedir lectura a Claude" }).click();
+  await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
+  // La primera lectura traía una cifra calculada por Claude: se rechazó y no se ve.
+  await expect(page.getByText("99.999 €")).toHaveCount(0);
+  await expect(page.getByText("Decisión propuesta:")).toBeVisible();
+  // Con una sola instantánea semanal, la comparación no es evaluable y no se inventa.
+  await page.goto("/crm/informes/cambios");
+  await expect(page.getByText(/Comparación No evaluable/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pedir lectura a Claude" })).toHaveCount(0);
 });
 
 // Un solo inicio de sesión para las dos pantallas: el recorrido entero cabe en el límite de 15

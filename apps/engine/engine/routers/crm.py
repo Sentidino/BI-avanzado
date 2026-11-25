@@ -12,6 +12,7 @@ from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
 from engine.crm.forecast import forecast
+from engine.crm.reports import changes, direction
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/crm", tags=["crm"])
@@ -117,3 +118,32 @@ def crm_call(payload: CallIn, tenant: TenantId, db: Db) -> dict[str, Any]:
         db, tenant, payload.oportunidad, datetime.now(MADRID).date(), payload.comercial
     )
     return {"encontrada": result is not None, "llamada": result}
+
+
+@router.post("/reports/direccion")
+def crm_report_direction(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 1: previsión por comercial, equipo y total. La interfaz solo lo pide para la
+    administración."""
+    return direction(db, tenant, datetime.now(MADRID).date())
+
+
+class ChangesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ventana: str = Field(default="mes", pattern="^(mes|trimestre)$")
+    semana_a: date | None = None
+    semana_b: date | None = None
+
+
+@router.post("/reports/cambios")
+def crm_report_changes(payload: ChangesIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 9: qué ha cambiado en la previsión entre dos instantáneas semanales."""
+    if payload.semana_a and payload.semana_b and payload.semana_a >= payload.semana_b:
+        raise HTTPException(status_code=422, detail="El primer corte debe ser anterior al segundo.")
+    return changes(
+        db,
+        tenant,
+        datetime.now(MADRID).date(),
+        payload.ventana,
+        payload.semana_a,
+        payload.semana_b,
+    )

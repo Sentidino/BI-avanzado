@@ -63,6 +63,21 @@ function proposedReport(corrected) {
   };
 }
 
+/** Lectura de un informe que solo cita referencias reales (salvo el primer intento). */
+function reportComment(data, corrected) {
+  const next = new Date(`${data.contexto.corte}T12:00:00Z`);
+  do next.setUTCDate(next.getUTCDate() + 1);
+  while ([0, 6].includes(next.getUTCDay()));
+  const person = data.comerciales[0];
+  return {
+    resumen: corrected ? "La cobertura del mes depende de pocas operaciones. Conviene confirmar sus fechas." : "Al equipo le faltan 99.999 € para el objetivo.",
+    destacados: [{ texto: "La previsión se concentra en las mayores operaciones.", evidencias: [data.referencias[0]] }],
+    acciones: [{ accion: "Confirmar con el comprador la fecha de las mayores operaciones.", responsable_id: person ? person.id : null, fecha_propuesta: next.toISOString().slice(0, 10), resultado_buscado: "Fechas de decisión confirmadas.", evidencias: [data.referencias[0]] }],
+    decision: "Revisar el viernes las operaciones que concentran la previsión.",
+    limitaciones: [],
+  };
+}
+
 /** Guion de llamada con solo cifras de los datos recibidos (salvo el primer intento). */
 function callScript(data, corrected) {
   const ficha = data.oportunidad_seleccionada;
@@ -97,6 +112,13 @@ function answer(body, res) {
     const informe = proposedReport(results.length > 0);
     const explicacion = "Ingresos y EBITDA arriba, y debajo los clientes que más aportan.";
     return reply(res, [{ type: "tool_use", name: "proponer_informe", input: { informe, explicacion } }], "tool_use");
+  }
+
+  if (body.tools?.[0]?.name === "entregar_informe") {
+    // Primero con una cifra calculada (el servidor la rechaza); después, sin cifras propias.
+    const first = body.messages[0].content;
+    const data = JSON.parse(first.slice(first.indexOf("{")));
+    return reply(res, [{ type: "tool_use", name: "entregar_informe", input: reportComment(data, results.length > 0) }], "tool_use");
   }
 
   if (body.tools?.[0]?.name === "preparar_llamada") {

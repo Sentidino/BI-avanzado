@@ -266,6 +266,32 @@ class CrmCallPrep(Base):
     )
 
 
+class CrmAiReport(Base):
+    """Comentario de Claude sobre un informe comercial (resumen, destacados, acciones y
+    decisión). Las tablas no se guardan: las recalcula el motor. Se borra a los 24 meses."""
+
+    __tablename__ = "crm_ai_reports"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    informe: Mapped[str] = mapped_column(String(40))
+    # Parámetros del informe (cortes, ventana) en forma canónica, para encontrar el último.
+    parametros: Mapped[str] = mapped_column(String(200))
+    corte: Mapped[date] = mapped_column(Date)
+    contenido: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    model: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        Index("ix_crm_ai_reports_informe", "tenant_id", "informe", "parametros", "created_at"),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 
