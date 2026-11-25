@@ -114,6 +114,23 @@ function answer(body, res) {
     return reply(res, [{ type: "tool_use", name: "proponer_informe", input: { informe, explicacion } }], "tool_use");
   }
 
+  if (body.tools?.[0]?.name === "entregar_borradores") {
+    // Primero con una cifra que no está en los hechos (se rechaza); después, sin cifras.
+    const first = body.messages[0].content;
+    const data = JSON.parse(first.slice(first.indexOf("{")));
+    const draft = (enfoque, opening, question) => ({ enfoque, texto_publicable: `${opening}\n\n${question}`, formato: "Texto", pregunta_final: question, hechos_utilizados: [] });
+    const extra = results.length > 0 ? "" : " Así bajamos un 40 % las segundas visitas.";
+    return reply(res, [{ type: "tool_use", name: "entregar_borradores", input: {
+      autor: data.autor.nombre, publico: data.publico, objetivo: data.objetivo,
+      borradores: [
+        draft("pregunta_operativa", `Cuando entra un pedido de última hora, alguien tiene que juntar tres respuestas.${extra}`, "¿Qué dato os cuesta más conseguir?"),
+        draft("criterio_practico", "Para revisar una propuesta, pregunto qué tiene que pasar en casa del cliente para que diga que sí.", "¿Qué os ayuda a distinguir una propuesta que avanza?"),
+        draft("abrir_conversacion", "Una ruta puede entregar todos los pedidos y aun así dejar poco margen.", "¿Registráis el motivo de la segunda visita?"),
+      ],
+      indice_recomendado: 0, motivo: "Abre con una situación reconocible.", metrica_de_resultado: "Conversaciones comerciales iniciadas.",
+    } }], "tool_use");
+  }
+
   if (body.tools?.[0]?.name === "entregar_informe") {
     // Primero con una cifra calculada (el servidor la rechaza); después, sin cifras propias.
     const first = body.messages[0].content;

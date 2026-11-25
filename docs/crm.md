@@ -248,4 +248,40 @@ Los informes 3 a 6 se piden por periodo: este mes, este trimestre, este año o l
 
 - **Informes 10 a 14.** Necesitan datos que Odoo no guarda: papeles en la decisión, señales del comprador, secuencias, asignación de consultas. Llegarán con las pantallas para registrarlos en la app.
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
-- **Generador de LinkedIn (16).** Tendrá autores configurables por cliente.
+
+## Publicaciones de LinkedIn
+
+En **CRM > LinkedIn**, para cualquier usuario con el módulo CRM. La app prepara y guarda borradores; **nunca publica**: se copian y se publican desde LinkedIn.
+
+**Autores por cliente** (decisión de Sentidiño). La administración añade los autores de su empresa: personas, que escriben en primera persona y con tono conversacional, o la página de la empresa, que escribe con voz de equipo. Cada autor lleva una descripción de su voz. Sentidiño lo usa como un cliente más, con Eugenia y la página de Sentidiño como autores.
+
+**Encargo.**
+
+- Autor, público, sector, objetivo y tema.
+- Opcional: una pregunta real del mercado.
+- Opcional: hechos o materiales autorizados para difusión, con casilla de confirmación.
+- Longitud máxima: 700, 1.300 o 2.000 caracteres.
+
+**Antes de enviar nada a Claude:**
+
+- **Nombres del CRM.** El motor busca en el encargo el nombre de cualquier cliente, empresa o contacto del CRM (`POST /crm/linkedin/screen`). Lo hace sin tildes ni formas jurídicas y con un mínimo de 4 letras. Si encuentra alguno, se pide generalizarlo y no se envía.
+- **Cifras.** Importes y porcentajes solo pueden ir en los hechos autorizados.
+
+**Tres borradores** (prompt 16): una pregunta operativa, un criterio práctico de dirección y una idea para abrir conversación. Antes de enseñarlos se comprueba lo siguiente; si algo falla, se devuelve a Claude, hasta tres intentos:
+
+- tienen enfoques distintos y no pasan de la longitud elegida;
+- la pregunta final forma parte del texto;
+- no abren con una introducción genérica sobre digitalización;
+- no traen cifras que no estén en los hechos autorizados;
+- no nombran a nadie del CRM, con la misma búsqueda de nombres de antes.
+
+**Lo que se guarda** (`linkedin_authors` y `linkedin_drafts`, migración 0024):
+
+- **Borradores.** Los tres, editables. «Elegir y copiar» guarda el texto final y lo copia al portapapeles; cada cambio de texto sube la versión.
+- **Estado.** Borrador, elegido, publicado o descartado.
+- **Tras publicar.** Enlace público (solo `https://…linkedin.com`) y campaña.
+- **Notas internas.** El motivo de la recomendación y la métrica que conviene medir se quedan en la app y no se publican.
+
+Cuenta contra el límite diario del asistente y queda en la auditoría (`crm.linkedin`). Entra en la exportación y el borrado de datos del cliente.
+
+**Pendiente.** El informe de resultados por autor, tema y publicación: impresiones, conversaciones, reuniones y oportunidades con vínculo explícito. Necesita datos manuales con su fuente o una integración con LinkedIn.

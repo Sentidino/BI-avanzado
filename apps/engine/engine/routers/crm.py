@@ -12,6 +12,7 @@ from engine.crm.activity import contracting, conversion, funnel
 from engine.crm.alerts import change_state, list_cards
 from engine.crm.call import call_context, call_options
 from engine.crm.forecast import forecast
+from engine.crm.linkedin import screen
 from engine.crm.period_reports import (
     acquisition,
     contracting_report,
@@ -171,3 +172,20 @@ def crm_period_report(informe: str, payload: PeriodIn, tenant: TenantId, db: Db)
         raise HTTPException(status_code=404, detail="Informe desconocido.")
     today = datetime.now(MADRID).date()
     return build(db, tenant, today, payload.desde, payload.hasta, payload.comercial)
+
+
+class ScreenIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    textos: dict[str, str] = Field(max_length=12)
+
+    @model_validator(mode="after")
+    def _size(self) -> "ScreenIn":
+        if any(len(key) > 40 or len(value) > 8000 for key, value in self.textos.items()):
+            raise ValueError("Textos demasiado largos.")
+        return self
+
+
+@router.post("/linkedin/screen")
+def crm_linkedin_screen(payload: ScreenIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Nombres de clientes, empresas o contactos del CRM que aparecen en los textos."""
+    return {"coincidencias": screen(db, tenant, payload.textos)}
