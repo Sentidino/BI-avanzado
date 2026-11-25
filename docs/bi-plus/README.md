@@ -1,0 +1,22 @@
+# Sentidiño BI+
+
+Sección de Sentidiño BI para auditoría interna contable, financiera y operativa, diagnóstico de negocio y simulación de decisiones. No es otra aplicación: reutiliza el menú, el tema, los permisos, el catálogo, el editor de informes, el asistente y el motor existentes.
+
+- **Especificación**: `especificacion/00` a `08`, tal como la entregó Sentidiño (25/11/2026). Los nombres de entidades y rutas que contiene son contratos lógicos; la equivalencia real está en el inventario.
+- **Inventario y decisiones**: [`01-inventario.md`](01-inventario.md).
+- **Catálogo de controles y equivalencias de KPIs**: `packages/catalog/bi-plus/`. Lo vigila `apps/engine/tests/test_bi_plus_catalog.py`.
+
+## Fases
+
+Una rama y un pull request por fase, con vista previa y aprobación antes de pasar a la siguiente.
+
+| Fase | Entrega | Estado |
+| :--- | :--- | :--- |
+| 01 | Inventario y contratos | En revisión |
+| 02 | UX/UI | Pendiente |
+| 03 | Auditoría contable | Pendiente |
+| 04 | Auditoría de negocio | Pendiente |
+| 05 | Fiscalidad | Pendiente |
+| 06 | Escenarios (sin empresas ficticias) | Pendiente |
+| 07 | Informes y Claude | Pendiente |
+| 08 | Calidad, seguridad y entrega | Pendiente |
