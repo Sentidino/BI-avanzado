@@ -101,3 +101,32 @@ export const LEVELS = ["alta", "media", "baja"] as const;
 export const LEVEL_LABELS: Record<(typeof LEVELS)[number], string> = { alta: "Alta", media: "Media", baja: "Baja" };
 export const EFFORTS = ["bajo", "medio", "alto"] as const;
 export const EFFORT_LABELS: Record<(typeof EFFORTS)[number], string> = { bajo: "Bajo", medio: "Medio", alto: "Alto" };
+
+/** Territorio fiscal del cliente: decide qué ramas de reglas pueden aplicarse. */
+export const TERRITORIES = ["peninsula_baleares", "canarias", "ceuta_melilla", "alava", "bizkaia", "gipuzkoa", "navarra"] as const;
+export type Territory = (typeof TERRITORIES)[number];
+
+export const TERRITORY_LABELS: Record<Territory, string> = {
+  peninsula_baleares: "Península y Baleares",
+  canarias: "Canarias",
+  ceuta_melilla: "Ceuta y Melilla",
+  alava: "Álava (régimen foral)",
+  bizkaia: "Bizkaia (régimen foral)",
+  gipuzkoa: "Gipuzkoa (régimen foral)",
+  navarra: "Navarra (régimen foral)",
+};
+
+export const TAXES = ["iva", "is", "retenciones", "irpf", "otros"] as const;
+export type Tax = (typeof TAXES)[number];
+export const TAX_LABELS: Record<Tax, string> = { iva: "IVA", is: "Impuesto sobre sociedades", retenciones: "Retenciones", irpf: "IRPF", otros: "Otros" };
+
+export const OBLIGATION_STATE_LABELS = {
+  pendiente: "Pendiente de configurar",
+  no_aplica_regla_estatal: "No aplica regla estatal",
+  sin_regla_verificada: "Sin regla verificada",
+  aplicable: "Regla verificada y vigente",
+} as const;
+export type ObligationState = keyof typeof OBLIGATION_STATE_LABELS;
+
+export const RULE_STATUS_LABELS = { draft: "Borrador", verified: "Verificada", retired: "Retirada" } as const;
+export type RuleStatus = keyof typeof RULE_STATUS_LABELS;

@@ -1102,3 +1102,95 @@ class ImprovementAction(Base):
     actualizado: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+TERRITORIOS = (
+    "peninsula_baleares",
+    "canarias",
+    "ceuta_melilla",
+    "alava",
+    "bizkaia",
+    "gipuzkoa",
+    "navarra",
+)
+_TERRITORIES_SQL = ", ".join(f"'{t}'" for t in TERRITORIOS)
+
+
+class TaxSettings(Base):
+    """Territorio y régimen fiscal de cada cliente. Sin indicar (NULL) nunca se supone nada."""
+
+    __tablename__ = "tax_settings"
+    __table_args__ = (
+        CheckConstraint(
+            f"territorio IS NULL OR territorio IN ({_TERRITORIES_SQL})",
+            name="ck_tax_settings_territorio",
+        ),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    territorio: Mapped[str | None] = mapped_column(String(24))
+    criterio_caja: Mapped[bool | None] = mapped_column(Boolean)
+    sii: Mapped[bool | None] = mapped_column(Boolean)
+    prorrata: Mapped[bool | None] = mapped_column(Boolean)
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class TaxRule(Base):
+    """Regla normativa versionada. Solo `verified`, con revisor y fecha, activa cálculo jurídico."""
+
+    __tablename__ = "tax_rules"
+    __table_args__ = (
+        CheckConstraint(f"jurisdiction IN ({_TERRITORIES_SQL})", name="ck_tax_rules_jurisdiction"),
+        CheckConstraint(
+            "tax IN ('iva', 'is', 'retenciones', 'irpf', 'otros')", name="ck_tax_rules_tax"
+        ),
+        CheckConstraint("status IN ('draft', 'verified', 'retired')", name="ck_tax_rules_status"),
+        CheckConstraint("version >= 1", name="ck_tax_rules_version"),
+        CheckConstraint(
+            "effective_to IS NULL OR effective_from IS NULL OR effective_to >= effective_from",
+            name="ck_tax_rules_vigencia",
+        ),
+        CheckConstraint(
+            "status <> 'verified' OR (legal_basis IS NOT NULL AND official_url IS NOT NULL "
+            "AND article IS NOT NULL AND effective_from IS NOT NULL AND reviewer IS NOT NULL "
+            "AND approved_at IS NOT NULL)",
+            name="ck_tax_rules_verificada_completa",
+        ),
+        Index("uq_tax_rules_version", "tenant_id", "rule_id", "version", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    rule_id: Mapped[str] = mapped_column(String(40))
+    version: Mapped[int] = mapped_column(Integer)
+    jurisdiction: Mapped[str] = mapped_column(String(24))
+    tax: Mapped[str] = mapped_column(String(16))
+    legal_basis: Mapped[str | None] = mapped_column(Text)
+    official_url: Mapped[str | None] = mapped_column(Text)
+    article: Mapped[str | None] = mapped_column(Text)
+    publication_date: Mapped[date | None] = mapped_column(Date)
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    entity_conditions: Mapped[str | None] = mapped_column(Text)
+    exceptions: Mapped[str | None] = mapped_column(Text)
+    transition_rules: Mapped[str | None] = mapped_column(Text)
+    evidence_requirements: Mapped[str | None] = mapped_column(Text)
+    reviewer: Mapped[str | None] = mapped_column(String(200))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(10), server_default="draft")
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

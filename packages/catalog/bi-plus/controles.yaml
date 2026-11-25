@@ -94,7 +94,7 @@ controles:
   - {id: A08, familia: proveedores, nombre: "Pasivo vencido sin planificación de pago", datos: disponibles, fuentes: ["account.move", "res.partner"], estado: no_implementado}
   - {id: A09, familia: proveedores, nombre: "Facturas de proveedor con NIF o IBAN incoherente", datos: parciales, fuentes: ["res.partner"], nota: "NIF sí; la cuenta bancaria (IBAN) no se copia.", estado: no_implementado}
   - {id: A10, familia: proveedores, nombre: "Proveedores duplicados en maestro", datos: disponibles, fuentes: ["account.move", "res.partner"], estado: implementado}
-  - {id: F01, familia: fiscal, nombre: "IVA repercutido no reconcilia con bases y etiquetas fiscales", datos: sincronizar, fuentes: ["account.move.line", "account.tax", "account.account.tag"], nota: "Faltan impuestos y etiquetas fiscales.", estado: no_implementado}
+  - {id: F01, familia: fiscal, nombre: "IVA repercutido no reconcilia con bases y etiquetas fiscales", datos: parciales, fuentes: ["account.move", "account.move.line"], nota: "Compara la cuota del documento con lo contabilizado en las cuentas 477. Sin los impuestos ni las etiquetas fiscales de Odoo no puede comprobar tipos ni bases.", estado: implementado}
   - {id: F02, familia: fiscal, nombre: "IVA soportado tratado íntegramente como deducible sin soporte", datos: parciales, fuentes: ["account.move.line"], estado: no_implementado}
   - {id: F03, familia: fiscal, nombre: "Facturas incluidas en periodo fiscal distinto del aplicable", datos: parciales, fuentes: ["account.move.line"], estado: no_implementado}
   - {id: F04, familia: fiscal, nombre: "Libro IVA distinto de declaración presentada", datos: externos, fuentes: ["declaración presentada / respuesta AEAT"], estado: no_implementado}

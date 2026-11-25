@@ -19,6 +19,10 @@ from sqlalchemy import CursorResult, text
 from sqlalchemy.orm import Session
 
 from engine.bi_plus.controls import data_cut, load_controls
+from engine.bi_plus.errors import AuditError as AuditError
+from engine.bi_plus.errors import Conflict as Conflict
+from engine.bi_plus.errors import NoSnapshot as NoSnapshot
+from engine.bi_plus.errors import NotFound as NotFound
 from engine.bi_plus.rules import (
     MAX_CASES,
     RULES,
@@ -57,24 +61,6 @@ ORDERS = {
     "importe": "f.importe_observado DESC NULLS LAST, f.id",
     "actualizado": "f.actualizado DESC, f.id",
 }
-
-
-class AuditError(Exception):
-    """Un error que el usuario puede entender y arreglar."""
-
-    status = 422
-
-
-class NoSnapshot(AuditError):
-    status = 409
-
-
-class Conflict(AuditError):
-    status = 409
-
-
-class NotFound(AuditError):
-    status = 404
 
 
 def _result_state(outcome: Outcome) -> str:

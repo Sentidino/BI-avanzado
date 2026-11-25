@@ -1,6 +1,9 @@
 import "server-only";
 
 import {
+  fiscalSchema,
+  taxRuleSchema,
+  taxSettingsSchema,
   actionSchema,
   planSchema,
   auditSettingsSchema,
@@ -12,6 +15,9 @@ import {
   runSchema,
   type AuditRun,
   type AuditSettings,
+  type FiscalOverview,
+  type TaxRule,
+  type TaxSettings,
   type ImprovementAction,
   type ImprovementPlan,
   type Diagnostic,
@@ -152,4 +158,34 @@ export async function updateAction(tenantId: string, id: number, body: ActionInp
 export async function changeActionState(tenantId: string, id: number, body: ActionInput): Promise<ImprovementAction> {
   await requireModuleData("bi_plus");
   return parse(actionSchema, await engineFetch(`/bi-plus/plan/${id}/estado`, { tenantId, method: "POST", body }), "la acción");
+}
+
+export async function getFiscal(tenantId: string): Promise<FiscalOverview> {
+  await requireModuleData("bi_plus");
+  return parse(fiscalSchema, await engineFetch("/bi-plus/fiscal", { tenantId }), "la situación fiscal");
+}
+
+export async function getTaxSettings(tenantId: string): Promise<TaxSettings> {
+  await requireModuleData("bi_plus");
+  return parse(taxSettingsSchema, await engineFetch("/bi-plus/fiscal/ajustes", { tenantId }), "los ajustes fiscales");
+}
+
+export async function saveTaxSettings(tenantId: string, userId: string, body: { territorio: string | null; criterio_caja: boolean | null; sii: boolean | null; prorrata: boolean | null }): Promise<TaxSettings> {
+  await requireModuleData("bi_plus");
+  return parse(taxSettingsSchema, await engineFetch("/bi-plus/fiscal/ajustes", { tenantId, method: "PUT", body: { ...body, user_id: userId } }), "los ajustes fiscales");
+}
+
+export async function createTaxRule(tenantId: string, body: ActionInput): Promise<TaxRule> {
+  await requireModuleData("bi_plus");
+  return parse(taxRuleSchema, await engineFetch("/bi-plus/fiscal/reglas", { tenantId, method: "POST", body }), "la regla");
+}
+
+export async function verifyTaxRule(tenantId: string, userId: string, id: number, reviewer: string): Promise<TaxRule> {
+  await requireModuleData("bi_plus");
+  return parse(taxRuleSchema, await engineFetch(`/bi-plus/fiscal/reglas/${id}/verificar`, { tenantId, method: "POST", body: { revisor: reviewer, user_id: userId } }), "la regla");
+}
+
+export async function retireTaxRule(tenantId: string, id: number): Promise<TaxRule> {
+  await requireModuleData("bi_plus");
+  return parse(taxRuleSchema, await engineFetch(`/bi-plus/fiscal/reglas/${id}/retirar`, { tenantId, method: "POST" }), "la regla");
 }

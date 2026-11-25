@@ -254,6 +254,32 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.getByRole("link", { name: "Renegociar proveedor" }).first().click();
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Acción pasada a «Aprobada».")).toBeVisible();
+  // Fiscalidad: sin territorio no se evalúa nada; una regla solo se activa verificada y con revisor.
+  await page.goto("/ajustes/fiscalidad");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
+  await page.getByLabel(/^Territorio fiscal/).selectOption("peninsula_baleares");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/Ajustes fiscales guardados/)).toBeVisible();
+  await page.goto("/bi-plus");
+  await adminNav.getByRole("link", { name: "Fiscalidad" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
+  const iva = page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ });
+  await expect(iva).toContainText("Sin regla verificada");
+  await expect(iva).toContainText("No verificada"); // sin fecha límite inventada
+  await page.getByLabel(/^Identificador/).fill("iva-e2e");
+  await page.getByLabel(/^Base legal/).fill("Ley 37/1992 del IVA");
+  await page.getByLabel(/^Fuente oficial/).fill("https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740");
+  await page.getByLabel(/^Artículo/).fill("Artículo 88");
+  await page.getByLabel(/^En vigor desde/).fill("2020-01-01");
+  await page.getByRole("button", { name: "Crear en borrador" }).click();
+  await expect(page.getByText("Regla iva-e2e v1 creada en borrador.")).toBeVisible();
+  await page.getByLabel("Revisor profesional").fill("Ana Asesora");
+  await page.getByRole("button", { name: "Verificar" }).click();
+  // Al verificarla, el formulario desaparece y la regla pasa a «Verificada» con su revisor.
+  await expect(page.getByText(/Revisor: Ana Asesora/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ })).toContainText("Regla verificada y vigente");
+  await expect(page.getByText("Revisor: Ana Asesora")).toBeVisible();
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
