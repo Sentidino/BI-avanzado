@@ -151,6 +151,15 @@ export const auditSettingsSchema = z.object({
 export type AuditSettings = z.infer<typeof auditSettingsSchema>;
 
 const bridgeStep = z.object({ id: z.string(), nombre: z.string(), tipo: z.enum(["inicio", "paso", "subtotal", "total"]), valor: decimal });
+const marginRow = z.object({
+  id: z.number().nullable(),
+  nombre: z.string(),
+  ventas: decimal,
+  coste: decimal.nullable(),
+  margen: decimal.nullable(),
+  margen_pct: z.string().nullable(),
+  con_coste: z.boolean(),
+});
 const workingCapitalLine = z.object({ dias: z.number(), base: decimal, liberacion: decimal });
 
 /** Diagnóstico de negocio: puente de ventas, circulante y equilibrio por empresa, tal como lo da el motor. */
@@ -184,6 +193,12 @@ export const diagnosticSchema = z.object({
           efecto_precio: decimal,
         }),
       ),
+      rentabilidad: z.object({
+        productos: z.array(marginRow),
+        clientes: z.array(marginRow),
+        cobertura: z.object({ ventas_empresa: decimal, ventas_con_coste: decimal, porcentaje: z.string().nullable() }),
+        notas: z.array(z.string()),
+      }),
       circulante: z.object({ base_dias: z.number(), cobro: workingCapitalLine, inventario: workingCapitalLine, pago: workingCapitalLine, notas: z.array(z.string()) }),
       equilibrio: z.object({
         punto_equilibrio: decimal.nullable(),

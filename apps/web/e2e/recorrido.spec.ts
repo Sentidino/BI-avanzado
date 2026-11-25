@@ -219,6 +219,8 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await adminNav.getByRole("link", { name: "Diagnóstico de negocio" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diagnóstico de negocio");
   await expect(page.getByRole("form", { name: "Días de la estimación de circulante" })).toBeVisible();
+  // La rentabilidad muestra la cobertura de costes y nunca un margen sin coste vinculado.
+  await expect(page.getByText(/de las ventas \(.* de .*\) tiene un coste de ventas vinculado/)).toBeVisible();
   await page.getByLabel("Días de cobro ganados").fill("20");
   await page.getByRole("button", { name: "Recalcular" }).click();
   await expect(page).toHaveURL(/dias_cobro=20/);

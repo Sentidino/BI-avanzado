@@ -53,4 +53,25 @@ Motor: ejemplo de la especificación, coste recurrente prorrateado, cartera con 
 
 ### Siguiente
 
-04c: puente de margen (coste unitario), cobertura de costes por cliente y producto, y el árbol de causas.
+## 04c: rentabilidad y cobertura de costes
+
+### Qué hace
+
+- En **Diagnóstico de negocio**, una sección por empresa con el **margen por producto y por cliente** de los últimos 12 meses: ventas, coste de ventas vinculado, margen y margen %.
+- **Sin coste vinculado no hay margen**: un producto o cliente sin ningún apunte de coste de ventas muestra «Sin coste» y «No evaluable», nunca un margen del 100 %. Un margen negativo se muestra tal cual y, con ventas nulas, el porcentaje es «No evaluable».
+- **Cobertura de costes**: qué parte de las ventas de la empresa (en euros y en %) pertenece a productos con coste vinculado.
+- Todo se calcula en el motor con `Decimal` y viaja como cadenas decimales; la interfaz solo dibuja. El margen es ventas menos coste de ventas del mismo producto o cliente.
+
+### Límites conocidos
+
+- El coste de ventas de Odoo no siempre lleva cliente: el margen por cliente solo cubre los clientes con coste contabilizado a su nombre.
+- Si el coste vinculado es solo una parte del real, el margen sale sobrestimado: se muestra tal cual se contabiliza, sin completarlo. La cobertura ayuda a ver ese riesgo.
+- No hay todavía puente de margen por coste unitario ni árbol de causas.
+
+### Verificado
+
+Motor: producto sin coste sin margen ficticio, cobertura de 1.000 de 1.800 (55,56 %), margen negativo y ventas nulas, y el endpoint con coste vinculado a producto y cliente. Web: esquemas (cliente sin coste con margen nulo) y recorrido e2e (aparece la cobertura de costes).
+
+### Siguiente
+
+Puente de margen por coste unitario y árbol de causas; después, la fase 05 (fiscalidad).

@@ -255,6 +255,74 @@ def break_even(sales: Decimal, cost_of_sales: Decimal, fixed: Decimal) -> dict[s
     return {**base, "punto_equilibrio": money(fixed / rate), "motivo": None}
 
 
+@dataclass
+class Margin:
+    """Ventas y coste vinculados de un producto o de un cliente en el periodo."""
+
+    id: int | None
+    name: str
+    sales: Decimal = ZERO
+    cost: Decimal = ZERO
+    cost_lines: int = 0
+
+
+def profitability(
+    products: list[Margin], clients: list[Margin], company_sales: Decimal
+) -> dict[str, Any]:
+    """Margen solo donde hay coste vinculado. Sin coste no hay margen: «no evaluable».
+
+    Un producto o un cliente sin ningún apunte de coste de ventas no recibe un margen del 100 %
+    ficticio. La cobertura dice qué parte de las ventas de la empresa tiene un coste vinculado.
+    """
+
+    def rows(items: list[Margin]) -> list[dict[str, Any]]:
+        out = []
+        for item in items:
+            covered = item.cost_lines > 0
+            margin = item.sales - item.cost if covered else None
+            pct = (
+                (margin / item.sales).quantize(Decimal("0.0001"))
+                if margin is not None and item.sales > 0
+                else None
+            )
+            out.append(
+                {
+                    "id": item.id,
+                    "nombre": item.name,
+                    "ventas": money(item.sales),
+                    "coste": money(item.cost) if covered else None,
+                    "margen": None if margin is None else money(margin),
+                    "margen_pct": None if pct is None else format(pct, "f"),
+                    "con_coste": covered,
+                }
+            )
+        out.sort(key=lambda r: -abs(Decimal(str(r["ventas"]))))
+        return out[:MAX_PRODUCTS]
+
+    covered_sales = sum((p.sales for p in products if p.cost_lines > 0), ZERO)
+    coverage = (
+        (covered_sales / company_sales).quantize(Decimal("0.0001")) if company_sales > 0 else None
+    )
+    return {
+        "productos": rows(products),
+        "clientes": rows(clients),
+        "cobertura": {
+            "ventas_empresa": money(company_sales),
+            "ventas_con_coste": money(covered_sales),
+            "porcentaje": None if coverage is None else format(coverage, "f"),
+        },
+        "notas": [
+            "El margen es ventas menos el coste de ventas vinculado al mismo producto o cliente.",
+            "Sin coste vinculado el margen es «No evaluable»: nunca se muestra un margen del"
+            " 100 %.",
+            "El coste de ventas de Odoo no siempre lleva cliente: el margen por cliente solo cubre"
+            " los clientes con coste contabilizado a su nombre.",
+            "Si el coste vinculado es solo una parte del real, el margen sale sobrestimado: se"
+            " muestra tal cual se contabiliza, sin completarlo.",
+        ],
+    }
+
+
 def _window(today: date) -> tuple[date, date]:
     return today - timedelta(days=WINDOW_DAYS), today - timedelta(days=2 * WINDOW_DAYS)
 
@@ -300,10 +368,30 @@ def diagnostico(
         ),
         params,
     ).all()
+    margin_rows = db.execute(
+        text(
+            "SELECT l.company_id, l.product_id, COALESCE(p.commercial_partner_id, l.partner_id), "
+            "       al.linea, sum(l.balance), count(*) "
+            "  FROM raw.account_move_line l "
+            "  JOIN account_lines al ON al.tenant_id = l.tenant_id "
+            "   AND al.cuenta_id = l.account_id AND al.linea IN ('ingresos', 'coste_ventas') "
+            "  LEFT JOIN raw.res_partner p ON p.tenant_id = l.tenant_id "
+            "   AND p.odoo_id = l.partner_id "
+            " WHERE l.tenant_id = :t AND l.parent_state = 'posted' "
+            "   AND l.date > :cur AND l.date <= :today "
+            " GROUP BY l.company_id, l.product_id, 3, al.linea"
+        ),
+        params,
+    ).all()
     names: dict[int | None, str] = dict(
         db.execute(
             text("SELECT odoo_id, name FROM raw.product_product WHERE tenant_id = :t"),
             {"t": tenant},
+        ).all()
+    )
+    partner_names: dict[int | None, str] = dict(
+        db.execute(
+            text("SELECT odoo_id, name FROM raw.res_partner WHERE tenant_id = :t"), {"t": tenant}
         ).all()
     )
     companies = {
@@ -331,6 +419,24 @@ def diagnostico(
         else:
             entry.sales_before += Decimal(revenue)
             entry.qty_before += Decimal(quantity)
+    by_product: dict[int | None, dict[int | None, Margin]] = defaultdict(dict)
+    by_client: dict[int | None, dict[int | None, Margin]] = defaultdict(dict)
+    for comp, product, client, line, balance, count in margin_rows:
+        if company is not None and comp != company:
+            continue
+        amount = Decimal(balance)
+        for table, key, label in (
+            (by_product, product, names.get(product) if product else None),
+            (by_client, client, partner_names.get(client) if client else None),
+        ):
+            if key is None:
+                continue
+            item = table[comp].setdefault(key, Margin(key, label or f"Sin nombre ({key})"))
+            if line == "ingresos":
+                item.sales += -amount
+            else:
+                item.cost += amount
+                item.cost_lines += int(count)
     sums: dict[int | None, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
     for comp, line, balance in line_rows:
         sums[comp][line or "sin_asignar"] += Decimal(balance)
@@ -351,6 +457,9 @@ def diagnostico(
                 **sales_bridge(list(products.values())),
                 "circulante": working_capital(sales, cost, days),
                 "equilibrio": break_even(sales, cost, fixed),
+                "rentabilidad": profitability(
+                    list(by_product[comp].values()), list(by_client[comp].values()), sales
+                ),
             }
         )
     return {

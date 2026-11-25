@@ -161,6 +161,12 @@ describe("diagnóstico de negocio que llega del motor", () => {
     productos: [
       { producto_id: 1, producto: "A", ventas_anterior: "1000.00", ventas_actual: "1180.00", cantidad_anterior: "100", cantidad_actual: "100", efecto_volumen: "0.00", efecto_mezcla: "0.00", efecto_precio: "180.00" },
     ],
+    rentabilidad: {
+      productos: [{ id: 1, nombre: "A", ventas: "1000.00", coste: "600.00", margen: "400.00", margen_pct: "0.4000", con_coste: true }],
+      clientes: [{ id: 9, nombre: "Cliente sin coste", ventas: "800.00", coste: null, margen: null, margen_pct: null, con_coste: false }],
+      cobertura: { ventas_empresa: "1800.00", ventas_con_coste: "1000.00", porcentaje: "0.5556" },
+      notas: ["Sin coste vinculado el margen es No evaluable."],
+    },
     circulante: { base_dias: 365, cobro: line, inventario: line, pago: line, notas: ["No es beneficio."] },
     equilibrio: { punto_equilibrio: null, motivo: "La tasa de contribución no es positiva." },
   };
@@ -179,6 +185,12 @@ describe("diagnóstico de negocio que llega del motor", () => {
   it("rechaza un importe que no sea una cadena decimal exacta", () => {
     expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, ventas_actual: 2520 }] }).success).toBe(false);
     expect(diagnosticSchema.safeParse({ ...body, empresas: [{ ...company, residuo: "NaN" }] }).success).toBe(false);
+  });
+
+  it("acepta un cliente sin coste con margen nulo y rechaza un margen en cadena no decimal", () => {
+    expect(diagnosticSchema.safeParse(body).success).toBe(true);
+    const bad = { ...company, rentabilidad: { ...company.rentabilidad, productos: [{ ...company.rentabilidad.productos[0], margen: "mucho" }] } };
+    expect(diagnosticSchema.safeParse({ ...body, empresas: [bad] }).success).toBe(false);
   });
 
   it("rechaza un paso del puente de un tipo desconocido", () => {
