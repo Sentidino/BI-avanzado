@@ -261,6 +261,22 @@ def test_margen_por_producto_y_categoria(api: TestClient) -> None:
     }  # fmt: skip
 
 
+def test_pedidos_de_compra_por_producto_y_categoria(api: TestClient) -> None:
+    """Lo que más se compra: pedidos de compra confirmados; el borrador no cuenta."""
+    assert one(api, "importe_pedidos_compra", JAN, filtros=C1) == D("400")
+    by_product = ask(api, ["importe_pedidos_compra"], JAN, dimensiones=["producto"])["filas"]
+    assert {
+        r["dimensiones"]["producto"]["nombre"]: r["valores"]["importe_pedidos_compra"]
+        for r in by_product
+    } == {"Tornillo X": "300", "Montaje Y": "100"}
+    by_category = ask(api, ["importe_pedidos_compra"], JAN, dimensiones=["categoria"])["filas"]
+    assert {
+        r["dimensiones"]["categoria"]["nombre"]: r["valores"]["importe_pedidos_compra"]
+        for r in by_category
+    } == {"Tornillería": "300", "Servicios": "100"}
+    assert one(api, "importe_pedidos_compra", FEB, filtros=C1) == D("0")
+
+
 def test_concentracion_en_los_mayores_clientes(
     api: TestClient, ledger_db: tuple[Engine, str], tmp_path: Path
 ) -> None:

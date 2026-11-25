@@ -21,6 +21,7 @@ export function BarsCard({
   clears = [],
   hash,
   totalLabel = "Sobre lo mostrado",
+  toolbar,
 }: {
   title: string;
   description: string;
@@ -36,6 +37,7 @@ export function BarsCard({
   clears?: CrossKey[];
   hash?: string;
   totalLabel?: string;
+  toolbar?: React.ReactNode;
 }) {
   const active = cross ? state.cross[cross] : undefined;
   const bars: HBarRow[] = rows.map((row) => ({
@@ -58,6 +60,7 @@ export function BarsCard({
     <ChartCard
       title={title}
       description={description}
+      toolbar={toolbar}
       table={{ columns: [column, "Importe"], rows: rows.map((row) => [row.nombre, formatEurosExact(row.valor)]) }}
     >
       {bars.length ? (

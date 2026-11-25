@@ -33,6 +33,7 @@ export function ChartCard({
   description,
   legend,
   table,
+  toolbar,
   children,
   className,
 }: {
@@ -40,6 +41,8 @@ export function ChartCard({
   description?: React.ReactNode;
   legend?: React.ReactNode;
   table: TableData;
+  /** Controles propios de la tarjeta, a la izquierda de Gráfica y Tabla. */
+  toolbar?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -55,7 +58,8 @@ export function ChartCard({
           </h2>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+          {toolbar}
           {assistant ? (
             <button
               type="button"

@@ -111,6 +111,22 @@ const barsChart = z
     columna_valor: short.default("Importe"),
     total: short.default("Sobre lo mostrado"),
     vacio: text.default("No hay datos en el periodo."),
+    /**
+     * Segunda forma de ver la misma métrica (por producto además de por categoría), con un
+     * selector en la tarjeta. Sus barras no filtran: es para ver el ranking completo.
+     */
+    alternativa: z
+      .object({
+        dimension,
+        /** Texto del selector para la vista principal y para esta. */
+        etiqueta_principal: short,
+        etiqueta: short,
+        descripcion: text.optional(),
+        columna: short.default("Concepto"),
+        limite: z.number().int().min(1).max(50).default(15),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((el) => Boolean(el.metrica) !== el.metrica_de_partida, "Indica una métrica o que es la de la partida.");
@@ -275,6 +291,7 @@ export function referencedMetrics(report: ReportConfig): MetricUse[] {
       if (element.forma === "evolucion") for (const id of element.metricas) used.push({ metric: id, element: element.id, applies });
       if (element.forma === "barras" && element.metrica) {
         used.push({ metric: element.metrica, dimension: element.dimension, element: element.id, applies });
+        if (element.alternativa) used.push({ metric: element.metrica, dimension: element.alternativa.dimension, element: element.id, applies });
       }
       if (element.forma === "antiguedad") used.push({ metric: element.metrica, dimension: "antiguedad", element: element.id, applies });
     }

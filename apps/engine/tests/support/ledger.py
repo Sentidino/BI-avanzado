@@ -420,6 +420,25 @@ def load_ledger(engine: Engine, tenant: str) -> None:
                 },
             ],
         )
+        # --- Pedidos de compra: uno confirmado en enero y un borrador que no cuenta ---
+        run(
+            "INSERT INTO raw.purchase_order (tenant_id, odoo_id, name, state, date_order, "
+            "partner_id, company_id, currency_rate) VALUES (:t, :id, :name, :state, :day, 3, 1, 1)",
+            [
+                {"id": 1, "name": "P0001", "state": "purchase", "day": "2026-01-12"},
+                {"id": 2, "name": "P0002", "state": "draft", "day": "2026-01-20"},
+            ],
+        )
+        run(
+            "INSERT INTO raw.purchase_order_line (tenant_id, odoo_id, order_id, company_id, "
+            "product_id, product_qty, price_subtotal, price_total) "
+            "VALUES (:t, :id, :o, 1, :prod, :qty, :base, :base)",
+            [
+                {"id": 1, "o": 1, "prod": 1, "qty": 30, "base": 300},
+                {"id": 2, "o": 1, "prod": 2, "qty": 1, "base": 100},
+                {"id": 3, "o": 2, "prod": 1, "qty": 99, "base": 999},
+            ],
+        )
         run(
             "INSERT INTO raw.stock_quant (tenant_id, odoo_id, company_id, product_id, quantity, value) "
             "VALUES (:t, :id, 1, :prod, :qty, :value)",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChartCard, LegendItem } from "@/components/cashflow/chart-card";
 import { BridgeChart, HBarChart, type HBarRow } from "@/components/cashflow/charts";
 import { SEVERITY } from "@/components/cashflow/decisions";
+import { BarsSwitch, SwitchButtons } from "@/components/dashboard/bars-switch";
 import { AgingCard, BarsCard, TrendCard } from "@/components/dashboard/blocks";
 import { EntriesTable } from "@/components/dashboard/entries-table";
 import { DataFooter, FilterBar, type CrossLabel } from "@/components/dashboard/filter-bar";
@@ -133,7 +134,7 @@ function viewState(report: ReportConfig, raw: Raw, today: string): FilterState {
 type Loaded =
   | { tipo: "kpi"; kpis: Kpi[]; meta: DashboardMeta }
   | { tipo: "evolucion"; puntos: SeriesPoint[]; ids: string[]; nombres: Record<string, string>; unidad: Unit }
-  | { tipo: "filas"; filas: BreakdownRow[] }
+  | { tipo: "filas"; filas: BreakdownRow[]; alternativa?: BreakdownRow[] }
   | { tipo: "apuntes"; inicial: Entries; filtros: Record<string, (number | string)[]> }
   | { tipo: "facturas"; inicial: Invoices; filtros: Record<string, number[]> }
   /** El usuario no puede ver este elemento: por su cartera comercial o por su módulo. */
@@ -194,11 +195,12 @@ async function loadElement(tenantId: string, element: ReportElement, state: Filt
         if (element.requiere && !state.cross[element.requiere]) return { tipo: "filas", filas: [] };
         const metric = element.metrica_de_partida ? line?.metric : element.metrica;
         if (!metric) return { tipo: "filas", filas: [] };
-        const filas = await getBreakdown(tenantId, metric, element.dimension, state, {
-          cross: scopeOf(state, element.aplica).cross,
-          limit: element.limite,
-        });
-        return { tipo: "filas", filas };
+        const cross = scopeOf(state, element.aplica).cross;
+        const [filas, alternativa] = await Promise.all([
+          getBreakdown(tenantId, metric, element.dimension, state, { cross, limit: element.limite }),
+          element.alternativa ? getBreakdown(tenantId, metric, element.alternativa.dimension, state, { cross, limit: element.alternativa.limite }) : undefined,
+        ]);
+        return { tipo: "filas", filas, alternativa };
       }
       if (element.forma === "antiguedad") {
         const filas = await getBreakdown(tenantId, element.metrica, "antiguedad", state, {
@@ -341,8 +343,26 @@ function Trend({ element, data, context }: { element: TrendElement; data: Extrac
   );
 }
 
-function Bars({ element, rows, context }: { element: BarsElement; rows: BreakdownRow[]; context: Context }) {
+function Bars({ element, rows, alternative, context }: { element: BarsElement; rows: BreakdownRow[]; alternative?: BreakdownRow[]; context: Context }) {
   const texts = textsOf(element, context);
+  if (!element.destino && element.alternativa && alternative) {
+    // Dos vistas de la misma métrica, ya calculadas: el selector no pide nada al cambiar.
+    const alt = element.alternativa;
+    const common = { title: texts.title, empty: texts.empty, path: context.path, state: context.state, totalLabel: element.total, toolbar: <SwitchButtons /> };
+    return (
+      <BarsSwitch
+        label={`Ver ${texts.title.toLowerCase()}`}
+        options={[
+          { id: "principal", label: alt.etiqueta_principal },
+          { id: "alternativa", label: alt.etiqueta },
+        ]}
+        views={{
+          principal: <BarsCard {...common} description={texts.description} rows={rows} column={element.columna} cross={element.filtra} clears={element.limpia} hash={element.salto} />,
+          alternativa: <BarsCard {...common} description={alt.descripcion ?? texts.description} rows={alternative} column={alt.columna} />,
+        }}
+      />
+    );
+  }
   if (!element.destino) {
     return (
       <BarsCard
@@ -561,7 +581,7 @@ function Element({ element, data, context }: { element: ReportElement; data: Loa
       return data.tipo === "kpi" ? <Kpis element={element} data={data.kpis} context={context} /> : null;
     case "grafica":
       if (element.forma === "evolucion") return data.tipo === "evolucion" ? <Trend element={element} data={data} context={context} /> : null;
-      if (element.forma === "barras") return data.tipo === "filas" ? <Bars element={element} rows={data.filas} context={context} /> : null;
+      if (element.forma === "barras") return data.tipo === "filas" ? <Bars element={element} rows={data.filas} alternative={data.alternativa} context={context} /> : null;
       if (element.forma === "antiguedad") return data.tipo === "filas" ? <Aging element={element} rows={data.filas} context={context} /> : null;
       if (element.forma === "partidas") return <Lines element={element} context={context} />;
       return <Bridge element={element} context={context} />;
