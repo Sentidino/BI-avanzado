@@ -8,20 +8,20 @@
 
 version: 1
 controles:
-  - {id: G01, familia: integridad, nombre: "Integridad de asientos", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
+  - {id: G01, familia: integridad, nombre: "Integridad de asientos", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: G02, familia: integridad, nombre: "IDs repetidos en extracción: count(*) > 1 por modelo, compañía e ID", datos: disponibles, fuentes: ["sincronización"], nota: "Las claves de raw ya impiden filas repetidas: el control compara recuentos de Odoo y de la copia.", estado: no_implementado}
-  - {id: G03, familia: integridad, nombre: "Apuntes huérfanos sin asiento, cuenta o diario accesible", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
-  - {id: G04, familia: integridad, nombre: "Balance de comprobación no coincide con mayor al mismo corte", datos: disponibles, fuentes: ["account.move.line", "reconciliations"], nota: "Equivale a la prueba de cuadre al céntimo que ya hace cada sincronización.", estado: no_implementado}
+  - {id: G03, familia: integridad, nombre: "Apuntes huérfanos sin asiento, cuenta o diario accesible", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
+  - {id: G04, familia: integridad, nombre: "Balance de comprobación no coincide con mayor al mismo corte", datos: disponibles, fuentes: ["account.move.line", "reconciliations"], nota: "Equivale a la prueba de cuadre al céntimo que ya hace cada sincronización.", estado: implementado}
   - {id: G05, familia: integridad, nombre: "Activo distinto de pasivo + patrimonio con resultado incluido", datos: disponibles, fuentes: ["account.move.line", "account_lines"], nota: "Usa la asignación de cuentas a líneas (Plan de cuentas).", estado: no_implementado}
   - {id: G06, familia: integridad, nombre: "PyG nativa distinta de PyG calculada", datos: parciales, fuentes: ["account.move.line"], nota: "La cuenta de resultados nativa de Odoo no se copia; solo se contrasta con la calculada por la app.", estado: no_implementado}
-  - {id: G07, familia: integridad, nombre: "Cuentas sin clasificación o con clasificación inconsistente", datos: disponibles, fuentes: ["account.account", "account_lines"], estado: no_implementado}
+  - {id: G07, familia: integridad, nombre: "Cuentas sin clasificación o con clasificación inconsistente", datos: disponibles, fuentes: ["account.account", "account_lines"], estado: implementado}
   - {id: G08, familia: integridad, nombre: "Asientos borrador antiguos con documentos recibidos", datos: parciales, fuentes: ["account.move"], nota: "Los borradores se copian; que el documento se haya recibido no consta.", estado: no_implementado}
   - {id: G09, familia: integridad, nombre: "Asientos publicados con fecha en periodo cerrado o modificación posterior al cierre", datos: sincronizar, fuentes: ["account.move", "res.company"], nota: "Faltan las fechas de bloqueo de res.company.", estado: no_implementado}
   - {id: G10, familia: integridad, nombre: "Saltos o duplicidades de numeración por serie y periodo", datos: disponibles, fuentes: ["account.move"], nota: "Numeración leída del nombre del asiento por diario.", estado: no_implementado}
-  - {id: G11, familia: integridad, nombre: "Reversiones sin original identificable o repetidas", datos: disponibles, fuentes: ["account.move"], nota: "Usa reversed_entry_id.", estado: no_implementado}
+  - {id: G11, familia: integridad, nombre: "Reversiones sin original identificable o repetidas", datos: disponibles, fuentes: ["account.move"], nota: "Usa reversed_entry_id.", estado: implementado}
   - {id: G12, familia: integridad, nombre: "Asientos manuales relevantes en ingresos, bancos o impuestos", datos: parciales, fuentes: ["account.move", "account.move.line"], nota: "No se copia el autor ni la aprobación del asiento: solo se identifica el asiento manual.", estado: no_implementado}
   - {id: G13, familia: integridad, nombre: "Saldos iniciales diferentes de cierre anterior", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
-  - {id: G14, familia: integridad, nombre: "Apuntes de fecha futura en estado publicado", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
+  - {id: G14, familia: integridad, nombre: "Apuntes de fecha futura en estado publicado", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: implementado}
   - {id: G15, familia: integridad, nombre: "Mezcla de empresas en apuntes, diarios o informes", datos: disponibles, fuentes: ["account.move", "account.move.line"], estado: no_implementado}
   - {id: G16, familia: integridad, nombre: "Importe en moneda extranjera incompatible con cambio registrado", datos: disponibles, fuentes: ["account.move.line", "res.currency.rate"], estado: no_implementado}
   - {id: P01, familia: pyg, nombre: "Ventas contabilizadas en cuentas ajenas al mapping de ingresos", datos: disponibles, fuentes: ["account.move", "account.move.line", "account_lines"], estado: no_implementado}

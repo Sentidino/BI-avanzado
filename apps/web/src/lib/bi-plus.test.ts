@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { controlsSchema } from "@/lib/bi-plus-schema";
+import { controlsSchema, findingDetailSchema, runSchema } from "@/lib/bi-plus-schema";
+import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
 describe("laboratorio de Sentidiño BI+", () => {
@@ -44,7 +45,77 @@ describe("catálogo de controles que llega del motor", () => {
     expect(controlsSchema.safeParse(body).success).toBe(true);
   });
 
-  it("rechaza un control que se diga implementado: aún no hay ninguno", () => {
+  it("rechaza un estado de control que no existe", () => {
     expect(controlsSchema.safeParse({ ...body, controles: [{ ...body.controles[0], estado: "conforme" }] }).success).toBe(false);
+  });
+});
+
+describe("hallazgos que llegan del motor", () => {
+  const detail = {
+    id: 3,
+    regla: "G01",
+    regla_nombre: "Integridad de asientos",
+    titulo: "1 asiento publicado descuadrado",
+    empresa: null,
+    naturaleza: "tecnica",
+    severidad: "critica",
+    confianza: "alta",
+    estado: "abierto",
+    importe_observado: "0.01",
+    impacto_confirmado: null,
+    responsable: null,
+    vence: null,
+    hechos: ["La suma no es cero."],
+    hipotesis: [],
+    falta_evidencia: [],
+    impacto: [{ dimension: "Balance", importe: "0.01", nota: "Diferencia sin cuadrar." }],
+    propuesta: "Comprobar en Odoo.",
+    prueba_cierre: "G01 sin descuadres.",
+    revision: 0,
+    no_reaparece: false,
+    evidencia: [{ modelo: "account.move", registro_id: 9000, referencia: null, fecha: null, importe: "0.01" }],
+    cronologia: [
+      { fecha: "2026-11-25T10:00:00+00:00", quien: "Motor de controles", tipo: "detectado", estado_anterior: null, estado_nuevo: "abierto", motivo: null },
+      { fecha: "2026-11-26T10:00:00+00:00", quien: "Ana", tipo: "estado", estado_anterior: "abierto", estado_nuevo: "en_revision", motivo: "Lo reviso hoy." },
+    ],
+    transiciones: ["en_revision"],
+  };
+
+  it("acepta una ficha con evidencia sin referencia ni fecha", () => {
+    expect(findingDetailSchema.safeParse(detail).success).toBe(true);
+  });
+
+  it("rechaza un importe que no sea decimal exacto", () => {
+    expect(findingDetailSchema.safeParse({ ...detail, importe_observado: "1e3" }).success).toBe(false);
+  });
+
+  it("rechaza un estado que no existe", () => {
+    expect(findingDetailSchema.safeParse({ ...detail, estado: "resuelto" }).success).toBe(false);
+  });
+
+  it("cuenta la cronología con frases y sin perder los importes como cadena", () => {
+    const finding = toFinding(findingDetailSchema.parse(detail));
+    expect(finding.importeObservado).toBe("0.01");
+    expect(finding.empresa).toBe("Sin empresa");
+    expect(finding.cronologia.map((event) => event.que)).toEqual(["Detectado por los controles.", "Pasa de «Abierto» a «En revisión»: Lo reviso hoy."]);
+  });
+});
+
+describe("ejecución de los controles", () => {
+  it("acepta el resultado con la cobertura", () => {
+    const run = {
+      id: 1,
+      estado: "completa",
+      corte: "2026-11-25",
+      sincronizacion_id: 7,
+      version_catalogo: 1,
+      version_reglas: "2026-11-25.1",
+      iniciado: "2026-11-25T10:00:00+00:00",
+      finalizado: null,
+      resultados: [{ regla: "G01", nombre: "Integridad de asientos", estado: "conforme", poblacion: 10, evaluados: 10, excepciones: 0, motivo: null }],
+      cobertura: { total: 116, ejecutados: 1, conformes: 1, incidencias: 0, revision: 0, sin_resultado: 115 },
+    };
+    expect(runSchema.safeParse(run).success).toBe(true);
+    expect(runSchema.safeParse({ ...run, resultados: [{ ...run.resultados[0], estado: "no_disponible" }] }).success).toBe(false);
   });
 });

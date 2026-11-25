@@ -1,6 +1,6 @@
 import { NatureBadge, SeverityBadge } from "@/components/bi-plus/badges";
 import { CONFIDENCE_LABELS, FINDING_STATUS_LABELS, type Confidence, type FindingStatus, type Nature, type Severity } from "@/lib/bi-plus-labels";
-import { formatDate, formatEurosExact } from "@/lib/format";
+import { formatDate, formatDateTime, formatEurosExact } from "@/lib/format";
 
 /** Hallazgo tal como lo devolverá el motor (fase 03). Importes como cadena decimal exacta. */
 export type Finding = {
@@ -21,7 +21,7 @@ export type Finding = {
   hechos: string[];
   hipotesis: string[];
   faltaEvidencia: string[];
-  evidencia: { modelo: string; referencia: string; fecha: string; importe: string | null }[];
+  evidencia: { modelo: string; referencia: string | null; fecha: string | null; importe: string | null }[];
   impacto: { dimension: "Resultado" | "Balance" | "Caja" | "Impuestos"; importe: string | null; nota: string }[];
   propuesta: string;
   pruebaCierre: string;
@@ -111,11 +111,11 @@ export function FindingDetail({ finding }: { finding: Finding }) {
               </tr>
             </thead>
             <tbody>
-              {finding.evidencia.map((item) => (
-                <tr key={`${item.modelo}-${item.referencia}`} className="border-b last:border-0">
+              {finding.evidencia.map((item, index) => (
+                <tr key={`${item.modelo}-${item.referencia}-${index}`} className="border-b last:border-0">
                   <td className="py-2 pr-4">{item.modelo}</td>
-                  <td className="py-2 pr-4">{item.referencia}</td>
-                  <td className="py-2 pr-4">{formatDate(item.fecha)}</td>
+                  <td className="py-2 pr-4">{item.referencia ?? "—"}</td>
+                  <td className="py-2 pr-4">{item.fecha ? formatDate(item.fecha) : "—"}</td>
                   <td className="py-2 text-right tabular-nums">{money(item.importe)}</td>
                 </tr>
               ))}
@@ -151,9 +151,9 @@ export function FindingDetail({ finding }: { finding: Finding }) {
 
       <Block title="Cronología">
         <ol className="grid gap-2 text-sm">
-          {finding.cronologia.map((event) => (
-            <li key={`${event.fecha}-${event.que}`} className="flex flex-wrap gap-x-3">
-              <span className="text-muted-foreground tabular-nums">{formatDate(event.fecha)}</span>
+          {finding.cronologia.map((event, index) => (
+            <li key={`${event.fecha}-${index}`} className="flex flex-wrap gap-x-3">
+              <span className="text-muted-foreground tabular-nums">{formatDateTime(event.fecha)}</span>
               <span className="font-medium">{event.quien}</span>
               <span>{event.que}</span>
             </li>
