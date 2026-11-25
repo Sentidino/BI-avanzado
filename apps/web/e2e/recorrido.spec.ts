@@ -275,7 +275,8 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByText("Regla iva-e2e v1 creada en borrador.")).toBeVisible();
   await page.getByLabel("Revisor profesional").fill("Ana Asesora");
   await page.getByRole("button", { name: "Verificar" }).click();
-  await expect(page.getByText("Regla verificada.")).toBeVisible();
+  // Al verificarla, el formulario desaparece y la regla pasa a «Verificada» con su revisor.
+  await expect(page.getByText(/Revisor: Ana Asesora/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ })).toContainText("Regla verificada y vigente");
   await expect(page.getByText("Revisor: Ana Asesora")).toBeVisible();
