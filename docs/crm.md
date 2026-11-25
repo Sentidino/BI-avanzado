@@ -393,7 +393,6 @@ Solo la administración. Cada instantánea semanal es un corte congelado; cuando
 - **Reglas de reparto.** Especialidad, disponibilidad, capacidad declarada y rotación para sugerir responsable; hoy solo se usa la continuidad de cuenta.
 - **Interés por otros canales.** Las peticiones de demo o de propuesta que no pasan por el correo de Odoo no se ven como señal de interés.
 - **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
-- **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.
 
 ## Publicaciones de LinkedIn
 
