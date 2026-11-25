@@ -24,7 +24,7 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 | :--- | :--- | :--- |
 | 1 | Menú lateral plegable, cabecera, tokens y pantalla piloto (Resumen) | Hecho |
 | 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Hecho |
-| 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Pendiente |
+| 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Hecho |
 | 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Pendiente |
 | 5 | Dashboards personalizables. Necesita guardar preferencias por usuario en el servidor: se plantea antes de tocar la arquitectura | Pendiente |
 
@@ -66,4 +66,17 @@ Esta fase añade lo que faltaba:
 | Contratación | ¿Quién ha contratado más? | Ranking horizontal que separa lo vendido con y sin oportunidad en el CRM |
 
 - **Móvil.** Etiquetas cortas y todas visibles («Mes», «Trimestre», «90 días», «180 días»).
+
+## Fase 3: filtros cruzados y profundización
+
+Ya existía la base: el estado de los filtros vive en la URL (periodo, comparación, empresa, detalle y filtros cruzados). Un clic en una gráfica navega a la vista filtrada, así que un enlace reproduce la vista y «Atrás» funciona. El motor filtra en el servidor: nunca se descargan datos de otras empresas para filtrarlos en el navegador.
+
+Esta fase añade:
+
+- **Subir de nivel.** Tras profundizar, la barra ofrece «Subir a…» el nivel anterior: de un mes a su trimestre (por meses) y de un trimestre a su año (por trimestres). El cálculo está en `lib/filters.ts` (`parentPeriod`), con tests.
+- **Restablecer.** Si la vista se aparta de la inicial, un enlace vuelve a «Este año» sin filtros.
+- **Quitar todos.** Con más de un filtro cruzado activo, se quitan todos de una vez (añadido en la fase 1).
+- **Alternativa con teclado.** En la vista de tabla de las gráficas que profundizan, la primera columna es un enlace a la misma vista que un clic en la gráfica: evolución por periodos, barras, partidas de gasto y la cascada de ingresos a resultado.
+
+**Conciliación comprobada.** La tarjeta de Ingresos del segundo trimestre de 2026 (160.080 €) es la suma de abril, mayo y junio en la tabla de la gráfica (58.117 + 49.904 + 52.059 €). Con el EBITDA pasa lo mismo: 13.449 €.
 

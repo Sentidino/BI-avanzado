@@ -1,9 +1,9 @@
-import { CalendarRange, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, CalendarRange, ChevronDown, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 
 import { PrintButton } from "@/components/dashboard/print-button";
 import { Button } from "@/components/ui/button";
-import { COMPARISONS, CROSS_KEYS, filterHref, type CrossKey, type FilterState } from "@/lib/filters";
+import { COMPARISONS, CROSS_KEYS, filterHref, isCustomized, parentPeriod, type CrossKey, type FilterState } from "@/lib/filters";
 import { formatDate } from "@/lib/format";
 import { PRESETS } from "@/lib/periods";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,7 @@ export function FilterBar({
   companies: { id: number; nombre: string }[];
   crossLabels?: CrossLabel[];
 }) {
+  const parent = parentPeriod(state);
   const clearAll = filterHref(path, state, {
     cross: Object.fromEntries(crossLabels.flatMap((item) => [item.key, ...(item.also ?? [])]).map((key) => [key, null])),
   });
@@ -133,12 +134,33 @@ export function FilterBar({
             <span className="sr-only">Quitar filtro</span>
           </Link>
         ))}
+        {parent ? (
+          <Link
+            href={filterHref(path, state, { range: parent.range, grain: parent.grain })}
+            scroll={false}
+            className="inline-flex h-7 items-center gap-1 rounded-full border bg-card px-2.5 text-[13px] font-medium text-foreground shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <ArrowUp aria-hidden className="size-3.5" />
+            Subir a {parent.label}
+          </Link>
+        ) : null}
         {crossLabels.length > 1 ? (
           <Link href={clearAll} scroll={false} className="rounded-sm text-[13px] font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
             Quitar todos
           </Link>
         ) : null}
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {isCustomized(state) ? (
+            <Link
+              href={path}
+              scroll={false}
+              title="Vuelve a la vista inicial: este año, sin filtros"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <RotateCcw aria-hidden className="size-3.5" />
+              Restablecer
+            </Link>
+          ) : null}
           <PrintButton />
         </div>
       </div>

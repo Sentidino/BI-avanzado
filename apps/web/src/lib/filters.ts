@@ -1,4 +1,4 @@
-import { parsePeriod, type PeriodRange, type PresetId } from "@/lib/periods";
+import { DEFAULT_PRESET, parsePeriod, type PeriodRange, type PresetId } from "@/lib/periods";
 
 /** Estado de los filtros de un dashboard. Vive entero en la URL: un enlace reproduce la vista. */
 export const COMPARISONS = [
@@ -105,4 +105,40 @@ export function engineFilters(
     if (value) filters[key] = [TEXT_KEYS.has(key) ? value : Number(value)];
   }
   return filters;
+}
+
+const QUARTER_NAMES = ["primer", "segundo", "tercer", "cuarto"] as const;
+const MONTH_LAST = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/**
+ * Nivel superior al periodo actual, para «subir» después de profundizar: de un mes a su
+ * trimestre (por meses) y de un trimestre a su año (por trimestres). Sin nivel superior, null.
+ */
+export function parentPeriod(state: FilterState): { range: PeriodRange; grain: Grain; label: string } | null {
+  const { desde, hasta } = state.range;
+  const [y, m, d] = desde.split("-").map(Number) as [number, number, number];
+  if (d !== 1 || hasta.slice(0, 4) !== desde.slice(0, 4)) return null;
+  const endMonth = Number(hasta.slice(5, 7));
+  if (Number(hasta.slice(8, 10)) !== MONTH_LAST(y, endMonth)) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (endMonth === m) {
+    const start = m - ((m - 1) % 3);
+    const q = (start - 1) / 3;
+    return { range: { desde: `${y}-${pad(start)}-01`, hasta: `${y}-${pad(start + 2)}-${MONTH_LAST(y, start + 2)}` }, grain: "mes", label: `${QUARTER_NAMES[q]} trimestre de ${y}` };
+  }
+  if (endMonth === m + 2 && (m - 1) % 3 === 0) {
+    return { range: { desde: `${y}-01-01`, hasta: `${y}-12-31` }, grain: "trimestre", label: String(y) };
+  }
+  return null;
+}
+
+/** Si la vista se aparta de la inicial: otro periodo, comparación, empresa, detalle o filtros. */
+export function isCustomized(state: FilterState): boolean {
+  return (
+    state.preset !== DEFAULT_PRESET ||
+    state.comparison !== "periodo_anterior" ||
+    state.company !== null ||
+    state.grain !== "mes" ||
+    Object.keys(state.cross).length > 0
+  );
 }

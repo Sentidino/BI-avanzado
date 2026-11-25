@@ -112,6 +112,7 @@ export function TrendCard({
             formatPeriodLong(point.periodo, state.grain),
             ...series.map((s) => formatValue(point.valores[s.id] ?? null, unit)),
           ]),
+          links: linked.map((point) => point.href),
         }}
       >
         <nav aria-label="Detalle temporal" className="mb-4 inline-flex rounded-lg border p-0.5">
