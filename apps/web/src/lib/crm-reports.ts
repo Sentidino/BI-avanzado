@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion", "fiabilidad"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -53,12 +53,12 @@ export const isPeriodReport = (value: string): value is PeriodReportId => (PERIO
 
 /**
  * Quién ve cada informe.
- * - Dirección (1), cambios en la previsión (9) y contratación con margen (5): comparan personas o
- *   enseñan márgenes, solo la administración.
+ * - Dirección (1), cambios en la previsión (9), contratación con margen (5) y fiabilidad del
+ *   forecast (15): comparan personas, enseñan márgenes o juzgan el método; solo la administración.
  * - Captación (3), conversión (4), referidos (6), seguimientos (11), mapa de decisión (12) y salud (14): la
  *   administración, todo; un comercial con cartera, solo lo suyo.
  */
-const ADMIN_ONLY: ReadonlySet<ReportId> = new Set(["direccion", "cambios", "contratacion"]);
+const ADMIN_ONLY: ReadonlySet<ReportId> = new Set(["direccion", "cambios", "contratacion", "fiabilidad"]);
 
 export type ReportAccess = { ok: true; comercial: number | null } | { ok: false; message: string };
 
@@ -69,7 +69,7 @@ export async function reportAccess(informe: ReportId): Promise<ReportAccess> {
   return {
     ok: false,
     message: ADMIN_ONLY.has(informe)
-      ? "Este informe compara a las personas del equipo o enseña márgenes: es para la administración."
+      ? "Este informe compara a las personas del equipo, enseña márgenes o evalúa el método de previsión: es para la administración."
       : "Este informe es para la administración y para los comerciales con cartera. Un administrador puede vincular tu usuario a un comercial.",
   };
 }
@@ -92,6 +92,7 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
   if (informe === "cambios") return parse(await engineFetch("/crm/reports/cambios", { method: "POST", tenantId, body: params ?? { ventana: "mes" } }));
   if (informe === "prioridad") return parse(await engineFetch("/crm/reports/prioridad", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "seguimiento") return parse(await engineFetch("/crm/reports/seguimiento", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
+  if (informe === "fiabilidad") return parse(await engineFetch("/crm/reports/fiabilidad", { method: "POST", tenantId, body: {} }));
   if (informe === "salud") return parse(await engineFetch("/crm/reports/salud", { method: "POST", tenantId, body: { comercial: access.comercial ?? undefined } }));
   if (informe === "decision") {
     if (!params || !("oportunidad" in params)) throw new EngineError("invalid", "Falta la oportunidad del informe.");
@@ -108,6 +109,7 @@ export async function getCrmReport(tenantId: string, informe: ReportId, params?:
 export function paramsKey(report: CrmReport): string {
   if (report.informe === "cambios") return `${report.ventana ?? "mes"}|${report.semana_a ?? ""}|${report.semana_b ?? ""}`;
   if (report.informe === "direccion") return "";
+  if (report.informe === "fiabilidad") return report.corte;
   if (report.informe === "decision") return `${report.oportunidad ?? ""}`;
   if (report.informe === "salud" || report.informe === "seguimiento" || report.informe === "prioridad") return `${report.corte}|${report.comercial ?? "todos"}`;
   return `${report.desde ?? ""}|${report.hasta ?? ""}|${report.comercial ?? "todos"}`;

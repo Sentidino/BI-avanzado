@@ -96,6 +96,15 @@ Explica qué se ha contratado, con qué margen y qué desviación pide una decis
 - Si hay líneas sin coste, el margen no es fiable: dilo.
 - Cita las líneas de servicio o comerciales que explican la desviación y las conciliaciones pendientes.
 - En decision, la decisión a tomar.`,
+  fiabilidad: `# Informe: cuánto podemos confiar en el forecast
+Compara lo previsto en cada corte con lo contratado después, a 90 y 180 días, con las cifras de las tablas.
+- Cita importe previsto, real, error firmado (previsto menos real), error absoluto medio y número de ventanas evaluables de cada horizonte. No sumes ni promedies ventanas por tu cuenta.
+- Di de dónde viene el error con la tabla «causas»: fechas desplazadas, pérdidas, variación de importe o contratación no visible al corte. La causa principal es la marcada.
+- Con la tabla «bandas», compara la probabilidad media asignada con la proporción contratada a tiempo, citando el número de casos de cada banda.
+- La recomendación (conservar, revisar o seguir observando) es la de la tabla «recomendacion», con su motivo. No la cambies.
+- Si un horizonte figura como pendiente de maduración, dilo y no lo evalúes.
+- Solo hay un método evaluable: no compares métodos.
+- En decision, qué hace dirección con el método de previsión.`,
   salud: `# Informe: salud de las propuestas y revisión con dirección
 Para cada operación abierta prioritaria usa el último avance de cada parte (comprador y comercial), el compromiso vigente, los días hasta el hito y la causa del aviso.
 - Si el comprador pidió esperar hasta una fecha futura (espera acordada), respeta el acuerdo: no propongas insistir antes.
