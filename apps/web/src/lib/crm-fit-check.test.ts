@@ -31,3 +31,18 @@ describe("parseAccountFact", () => {
     expect(parseAccountFact({ plantilla: "unos 50", sector: "", zona: "" }).ok).toBe(false);
   });
 });
+
+import { parseResponseConfig } from "./crm-fit-check";
+
+describe("parseResponseConfig", () => {
+  const base = { hora_inicio: "9", hora_fin: "18", objetivo_min: "240", objetivos: "Web: 60\nFeria = 480\n" };
+  it("lee el horario, el objetivo general y los de cada canal", () => {
+    expect(parseResponseConfig(base)).toEqual({ ok: true, value: { hora_inicio: 9, hora_fin: 18, objetivo_min: 240, objetivos: { Web: 60, Feria: 480 } } });
+  });
+  it("rechaza horarios al revés, objetivos vacíos y líneas que no se entienden", () => {
+    expect(parseResponseConfig({ ...base, hora_inicio: "18", hora_fin: "9" }).ok).toBe(false);
+    expect(parseResponseConfig({ ...base, objetivo_min: "" }).ok).toBe(false);
+    const bad = parseResponseConfig({ ...base, objetivos: "Web una hora" });
+    expect(!bad.ok && bad.errors[0]).toContain("Canal: minutos");
+  });
+});

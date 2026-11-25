@@ -353,9 +353,32 @@ Dentro de cada grupo van primero los compromisos con fecha. **La prioridad orden
 
 **Para evaluar la regla.** Una tabla da, por grupo, cuántas cuentas hay, cuántas han respondido alguna vez y cuántas tienen alguna reunión.
 
+### 13 · Reparto de consultas y tiempo de primera atención
+
+Sobre los leads y oportunidades que entran en el periodo elegido. Lo ven la administración (todas las consultas) y cada comercial con cartera (las que tiene asignadas).
+
+**Qué se mide, en minutos laborables:**
+
+- **De la entrada a la asignación.** Usa la fecha de asignación de Odoo.
+- **De la asignación a la primera gestión humana.** Vale el primer mensaje de un usuario interno que no sea una nota, o la primera actividad realizada. Si no hay ninguno, vale la conversión del lead en oportunidad o su primer presupuesto.
+- **No cuentan** las respuestas automáticas, las tareas creadas ni las notas internas.
+
+**Horario y objetivo.** Cada cliente los define en **Ajustes > Atención** (`crm_response_config`, migración 0029): jornada de lunes a viernes, objetivo general y objetivo por canal. Por defecto, de 9 a 18 h y 240 minutos. No se conocen los festivos.
+
+**Tablas:**
+
+- **Consultas que esperan.** Primero las que no tienen dueño; después, las asignadas sin gestión humana. Cada una lleva su espera y si ya está fuera de objetivo.
+- **Atendidas fuera de objetivo.** Con el tiempo hasta asignar y el tiempo de asignar a atender.
+- **Por canal de entrada.** Mediana, percentil 90 y porcentaje dentro de objetivo. El porcentaje solo cuenta los casos evaluables: los atendidos y los pendientes que ya han superado su plazo.
+- **Carga abierta por comercial.** Es un dato para la revisión del equipo, no una regla de reparto.
+
+**Responsable sugerido.** Solo por continuidad de cuenta: el comercial del cliente en Odoo o el titular de otra oportunidad abierta de la misma empresa. Sin ese dato, la consulta queda para «Revisión de equipo»: no hay especialidad, disponibilidad ni capacidad declaradas. El cambio de responsable se hace en Odoo.
+
+**Límite importante.** Una consulta atendida solo por teléfono, sin registrarlo en Odoo, sale como pendiente.
+
 ### Lo que falta
 
-- **Informe 13.** Reparto de consultas y tiempo de primera atención: necesita registrar la entrada, la asignación y la primera gestión de cada consulta.
+- **Reglas de reparto.** Especialidad, disponibilidad, capacidad declarada y rotación para sugerir responsable; hoy solo se usa la continuidad de cuenta.
 - **Interés por otros canales.** Las peticiones de demo o de propuesta que no pasan por el correo de Odoo no se ven como señal de interés.
 - **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
 - **Informe 15.** Necesita instantáneas que ya hayan madurado 90 y 180 días.

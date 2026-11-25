@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -47,7 +47,7 @@ export type DecisionParams = { oportunidad: number };
 export type ReportParams = ChangesParams | PeriodParams | DecisionParams;
 
 /** Informes de un periodo (3 a 6): `POST /crm/reports/periodo/<informe>`. */
-export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos"] as const;
+export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos", "atencion"] as const;
 export type PeriodReportId = (typeof PERIOD_REPORTS)[number];
 export const isPeriodReport = (value: string): value is PeriodReportId => (PERIOD_REPORTS as readonly string[]).includes(value);
 

@@ -128,6 +128,14 @@ La tabla «cola» ya viene ordenada por la app, con encaje e interés valorados 
 - Un contacto nuestro mide esfuerzo comercial, no interés del comprador.
 - Con la tabla «cohortes», di si hay muestra para evaluar la regla; con pocas cuentas, dilo.
 - Si no hay criterios de encaje configurados, dilo en limitaciones.`,
+  atencion: `# Informe: reparto de consultas y tiempo de primera atención
+Explica qué consultas esperan dueño o atención y cuánto se tarda, con las tablas de la app. Los tiempos son minutos laborables: cópialos, no los conviertas ni los sumes.
+- Empieza por las consultas sin dueño y por las que ya están fuera de objetivo.
+- Para cada consulta prioritaria: cuánto lleva esperando, canal, responsable sugerido y evidencia. Si hay continuidad de cuenta, respétala. Si el sugerido es «Revisión de equipo», no propongas una persona: propón que el equipo la asigne.
+- Distingue el tiempo hasta asignar del tiempo de asignar a atender: di en cuál se pierde más, si las tablas lo muestran.
+- Una respuesta automática o una tarea creada no son gestión humana.
+- Por canal, usa la mediana, el percentil 90 y el porcentaje dentro de objetivo, con su número de casos evaluables; con pocos casos, dilo.
+- Recomienda acciones dentro de la app; el cambio de responsable se hace en Odoo y corresponde al usuario.`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.

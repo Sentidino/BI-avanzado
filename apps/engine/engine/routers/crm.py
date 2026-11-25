@@ -24,6 +24,7 @@ from engine.crm.period_reports import (
 )
 from engine.crm.priority import priority
 from engine.crm.reports import changes, direction
+from engine.crm.response import response
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/crm", tags=["crm"])
@@ -165,6 +166,7 @@ PERIOD_REPORTS = {
     "conversion": conversion_report,
     "contratacion": contracting_report,
     "referidos": referrals_report,
+    "atencion": response,
 }
 
 
