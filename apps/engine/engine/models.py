@@ -418,6 +418,31 @@ class CrmDealMap(Base):
     )
 
 
+class CrmFollowupPref(Base):
+    """Preferencia de contacto de una oportunidad, registrada en la app: petición de no contacto
+    y canal permitido. Con «no contactar», los recordatorios de seguimiento se suprimen."""
+
+    __tablename__ = "crm_followup_prefs"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    oportunidad_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    no_contactar: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # cualquiera | correo | telefono
+    canal: Mapped[str] = mapped_column(String(10), server_default="cualquiera")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "canal IN ('cualquiera', 'correo', 'telefono')", name="ck_crm_followup_prefs_canal"
+        ),
+    )
+
+
 class ErrorLog(Base):
     """Errores del servidor: tipo y lugar. No guarda mensajes, que pueden llevar datos."""
 

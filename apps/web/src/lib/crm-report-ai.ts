@@ -111,6 +111,14 @@ Con el mapa de decisión de la oportunidad, di qué pidió el cliente, quién ev
 - En acciones, un plan breve: hito, responsable (el comercial, o null si es del cliente), fecha propuesta y evidencia de cumplimiento en resultado_buscado.
 - Si la necesidad no está confirmada o el cliente aún explora alternativas, propone un paso de cualificación acorde con esa fase, no de cierre.
 - En decision, el siguiente paso con el cliente; la app enlaza al guion de llamada.`,
+  seguimiento: `# Informe: qué seguimiento corresponde hoy
+La tabla «hoy» trae una fila por seguimiento pendiente, con lo que toca según las reglas de la app. No cambies lo que toca ni la fecha.
+- En acciones, para los seguimientos de hoy más importantes (cinco como mucho): un texto sugerido de dos frases para ese contacto, natural y sin presión, precedido del nombre de la oportunidad. Cita su referencia.
+- Si toca «Atender la respuesta», el texto responde al cliente; no es un recordatorio. Si toca «Preparar la reunión», no escribas un seguimiento: propón preparar la reunión.
+- Si toca «Revisar canal o interlocutor», no propongas otro mensaje igual: propón otro canal de los disponibles u otro interlocutor.
+- Usa solo el canal disponible de cada fila. Si no hay canal, dilo.
+- No inventes lo que dijo el cliente: de sus mensajes solo se conoce la fecha.
+- En limitaciones, di si faltan mensajes sincronizados y conviene revisar antes de insistir.`,
   referidos: `# Informe: referidos y desarrollo de clientes actuales
 Explica cuánto negocio llega por recomendación y qué clientes actuales muestran una señal registrada para ampliar.
 - Por cada cuenta priorizada: relación actual, señal observada y una pregunta para validar la necesidad.
