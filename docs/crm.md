@@ -14,8 +14,8 @@ Se construye por partes:
 | 1b | Datos de CRM de Odoo, objetivos de contratación e instantáneas semanales | Hecho |
 | 1c | Tableros: dirección y forecast, captación, conversión, contratación | Hecho |
 | 2a | «Acción de hoy»: motor de reglas y avisos con estado | Hecho |
-| 2b | Preparar la llamada con Claude | Pendiente |
-| 3 en adelante | Informes redactados por Claude, seguimiento, fiabilidad del forecast, LinkedIn | Pendiente |
+| 2b | Preparar la llamada con Claude | Hecho |
+| 3 en adelante | Informes redactados por Claude (1, 3 a 6 y 9 a 15) y LinkedIn | Hecho |
 
 ## Decisiones de negocio
 
@@ -375,6 +375,18 @@ Sobre los leads y oportunidades que entran en el periodo elegido. Lo ven la admi
 **Responsable sugerido.** Solo por continuidad de cuenta: el comercial del cliente en Odoo o el titular de otra oportunidad abierta de la misma empresa. Sin ese dato, la consulta queda para «Revisión de equipo»: no hay especialidad, disponibilidad ni capacidad declaradas. El cambio de responsable se hace en Odoo.
 
 **Límite importante.** Una consulta atendida solo por teléfono, sin registrarlo en Odoo, sale como pendiente.
+
+### 15 · Cuánto podemos confiar en el forecast
+
+Solo la administración. Cada instantánea semanal es un corte congelado; cuando vence su horizonte (90 o 180 días), lo previsto ese día se compara con lo contratado después.
+
+- **Previsto en el corte.** Oportunidades abiertas con cierre previsto dentro de la ventana: importe pendiente por la probabilidad de Odoo. El pendiente descuenta los pedidos confirmados hasta el día del corte.
+- **Real.** Base de los pedidos confirmados dentro de la ventana, separando lo que viene de oportunidades conocidas al corte de lo que no era visible ese día (oportunidades posteriores o pedidos sin oportunidad).
+- **Error firmado** = previsto menos real. Se reparte sin resto entre sus causas: fechas desplazadas, pérdidas, ganadas sin pedido, diferencia entre lo ponderado y lo contratado, contratación de operaciones sin fecha en la ventana y contratación no visible al corte.
+- **Calibración.** Por banda de probabilidad: casos, probabilidad media asignada y proporción contratada a tiempo.
+- **Recomendación** con criterio fijo: menos de 4 ventanas, seguir observando; desviación acumulada de hasta el 15 % de lo contratado, conservar; si no, revisar.
+
+**Límites.** Mientras ninguna instantánea tenga 90 días, el informe sale «Pendiente de maduración» y dice desde qué fecha será evaluable: el pasado no se reconstruye con datos de hoy. Solo hay un método (probabilidad de Odoo), así que no se comparan métodos. Las ventanas semanales se solapan.
 
 ### Lo que falta
 

@@ -265,6 +265,12 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "10 feb 2026" }).first()).toBeVisible();
 
+  // Fiabilidad del forecast: sin instantáneas maduras lo dice y no inventa una comparación.
+  await page.goto("/crm/informes/fiabilidad");
+  await expect(page.getByRole("heading", { name: "Qué se puede evaluar ya" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "Pendiente de maduración" }).first()).toBeVisible();
+
   // Encaje: la administración define el criterio y un dato de la cuenta lo hace evaluable.
   await page.goto("/ajustes/encaje");
   await page.getByLabel("Plantilla mínima").fill("200");

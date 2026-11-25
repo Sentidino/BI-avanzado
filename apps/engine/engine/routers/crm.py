@@ -23,6 +23,7 @@ from engine.crm.period_reports import (
     referrals_report,
 )
 from engine.crm.priority import priority
+from engine.crm.reliability import reliability
 from engine.crm.reports import changes, direction
 from engine.crm.response import response
 from engine.routers.odoo import Db, TenantId
@@ -219,3 +220,9 @@ def crm_report_followups(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[
 def crm_report_priority(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
     """Informe 10: a qué leads dedicar tiempo. Con `comercial`, solo su cartera."""
     return priority(db, tenant, datetime.now(MADRID).date(), payload.comercial)
+
+
+@router.post("/reports/fiabilidad")
+def crm_report_reliability(payload: ForecastIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Informe 15: previsto en cada corte frente a lo contratado después."""
+    return reliability(db, tenant, datetime.now(MADRID).date(), payload.comercial)
