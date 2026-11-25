@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { StageChart } from "@/components/crm/charts";
 import { count, isPreset, many, money, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
@@ -34,11 +35,19 @@ async function Activity({ searchParams }: { searchParams: Promise<Raw> }) {
 
       <section aria-labelledby="embudo" className="grid gap-3">
         <SectionTitle id="embudo" title="Embudo del periodo" lead={`Del ${formatDate(funnel.periodo.desde)} al ${formatDate(funnel.periodo.hasta)}. Cada hito se cuenta por su propia fecha: no es la conversión de una misma cohorte.`} />
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {funnel.etapas.map((stage) => (
-            <Tile key={stage.id} label={stage.nombre} value={count(stage.real)} note={stage.nota} />
-          ))}
-        </dl>
+<div className="grid gap-4 rounded-xl border bg-card p-5 shadow-xs lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <StageChart stages={funnel.etapas.map((stage) => ({ nombre: stage.nombre, real: stage.real }))} />
+          <dl className="grid content-start gap-3 text-sm">
+            {funnel.etapas.map((stage) => (
+              <div key={stage.id}>
+                <dt className="font-medium">
+                  {stage.nombre}: <span className="tabular">{count(stage.real)}</span>
+                </dt>
+                <dd className="text-muted-foreground">{stage.nota}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
         <p className="text-sm text-muted-foreground">Reuniones realizadas: {funnel.reuniones_motivo} No hay objetivos por etapa: el cumplimiento por etapa es «No evaluable».</p>
       </section>
 

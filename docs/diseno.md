@@ -22,8 +22,8 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 
 | Fase | Contenido | Estado |
 | :--- | :--- | :--- |
-| 1 | Menú lateral plegable, cabecera, tokens y pantalla piloto (Resumen) | En curso |
-| 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Pendiente |
+| 1 | Menú lateral plegable, cabecera, tokens y pantalla piloto (Resumen) | Hecho |
+| 2 | Gráficas: leyenda seleccionable, zoom donde aporte, tipo de gráfica según la pregunta, CRM con gráficas | Hecho |
 | 3 | Filtros cruzados: etiquetas, quitar todos, volver al nivel anterior y detalle conciliable | Pendiente |
 | 4 | Tablas con TanStack Table: orden, búsqueda, columnas, paginación y exportación | Pendiente |
 | 5 | Dashboards personalizables. Necesita guardar preferencias por usuario en el servidor: se plantea antes de tocar la arquitectura | Pendiente |
@@ -45,3 +45,25 @@ Medido el 25 nov 2026 con la app en local, con 17 pantallas en escritorio (1440 
 **Sin dependencias nuevas.** Todo sale de `radix-ui` y `lucide-react`, que ya estaban instalados.
 
 **Vuelta atrás:** revertir el PR. No hay cambios en el motor ni en la base de datos.
+
+## Fase 2: gráficas
+
+El componente `EChart` ya cubría lo que piden las instrucciones:
+- Se adapta al contenedor (ResizeObserver) y libera la instancia y los listeners al desmontarse.
+- Sigue el tema, con tonos validados para claro y oscuro.
+- Formatea en es-ES y EUR, con leyenda que oculta series, cursor compartido entre gráficas y selección tipada para el filtro cruzado.
+- Carga diferida (solo se dibuja al acercarse a la vista) y zoom temporal en las series largas.
+
+Esta fase añade lo que faltaba:
+
+- **Superficie de carga.** Mientras una gráfica no se ha dibujado se ve una superficie suave, no un hueco en blanco.
+- **Gráficas del CRM**, elegidas según la pregunta que responden:
+
+| Pantalla | Pregunta | Gráfica |
+| :--- | :--- | :--- |
+| Previsión | ¿Llegamos al objetivo en cada ventana? | Barras apiladas: contratado y cartera ponderada. El objetivo es un contorno discontinuo y solo se dibuja si hay uno comparable; sin objetivo no se inventa ninguna meta |
+| Actividad | ¿Cuánto ha entrado en cada hito? | Barras horizontales. No es un embudo: cada hito se cuenta por su propia fecha y no son la misma cohorte, así que un embudo sugeriría una conversión que no lo es |
+| Contratación | ¿Quién ha contratado más? | Ranking horizontal que separa lo vendido con y sin oportunidad en el CRM |
+
+- **Móvil.** Etiquetas cortas y todas visibles («Mes», «Trimestre», «90 días», «180 días»).
+
