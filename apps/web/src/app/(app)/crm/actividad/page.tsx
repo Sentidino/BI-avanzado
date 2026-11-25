@@ -1,9 +1,9 @@
-import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { StageChart } from "@/components/crm/charts";
-import { count, isPreset, many, money, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
+import { DataTable } from "@/components/data-table/data-table";
+import { count, isPreset, many, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
 import { getCrmConversion, getCrmFunnel } from "@/lib/crm";
@@ -56,31 +56,19 @@ async function Activity({ searchParams }: { searchParams: Promise<Raw> }) {
         {funnel.por_origen.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No hay leads en el periodo.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[560px] text-sm">
-              <caption className="sr-only">Conversión por origen de los leads del periodo</caption>
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-2.5 font-medium">Origen</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Leads (n)</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Cualificadas</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Ganadas</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Conversión</th>
-                </tr>
-              </thead>
-              <tbody>
-                {funnel.por_origen.map((row) => (
-                  <tr key={row.origen} className="border-b last:border-0">
-                    <th scope="row" className="px-4 py-2 text-left font-medium">{row.origen}</th>
-                    <td className="tabular px-4 py-2 text-right">{count(row.leads)}</td>
-                    <td className="tabular px-4 py-2 text-right">{count(row.cualificadas)}</td>
-                    <td className="tabular px-4 py-2 text-right">{count(row.ganadas)}</td>
-                    <td className="tabular px-4 py-2 text-right">{percent(row.conversion)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Conversión por origen de los leads del periodo"
+            rowKey="origen"
+            defaultSort={{ id: "leads", desc: true }}
+            columns={[
+              { id: "origen", label: "Origen", kind: "text", hideable: false },
+              { id: "leads", label: "Leads (n)", kind: "int" },
+              { id: "cualificadas", label: "Cualificadas", kind: "int" },
+              { id: "ganadas", label: "Ganadas", kind: "int" },
+              { id: "conversion", label: "Conversión", kind: "percent" },
+            ]}
+            rows={funnel.por_origen.map((row) => ({ ...row }))}
+          />
         )}
       </section>
 
@@ -99,51 +87,36 @@ async function Activity({ searchParams }: { searchParams: Promise<Raw> }) {
         {stalled.operaciones.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">Ninguna oportunidad abierta lleva más de {stalled.umbral_dias} días sin avanzar.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[900px] text-sm">
-              <caption className="sr-only">Oportunidades estancadas</caption>
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-2.5 font-medium">Oportunidad</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Etapa</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Comercial</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Importe</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Días sin avance</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Actividad</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Canales</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stalled.operaciones.map((row) => (
-                  <tr key={row.id} className="border-b align-top last:border-0">
-                    <th scope="row" className="px-4 py-2 text-left font-medium">
-                      {row.url_odoo ? (
-                        <a href={row.url_odoo} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
-                          {row.nombre ?? `n.º ${row.id}`}
-                          <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                          <span className="sr-only">(abre en Odoo)</span>
-                        </a>
-                      ) : (
-                        (row.nombre ?? `n.º ${row.id}`)
-                      )}
-                    </th>
-                    <td className="px-4 py-2">{row.etapa ?? "—"}</td>
-                    <td className="px-4 py-2">{row.comercial ?? "Sin asignar"}</td>
-                    <td className="tabular px-4 py-2 text-right">{money(row.importe)}</td>
-                    <td className="tabular px-4 py-2 text-right">{count(row.dias_sin_avance)}</td>
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {row.actividades_vencidas > 0 ? <span className="font-medium text-destructive">{row.actividades_vencidas} vencida{row.actividades_vencidas > 1 ? "s" : ""}. </span> : null}
-                      {row.proxima_actividad ? `Primera pendiente: ${formatDate(row.proxima_actividad)}. ` : "Sin próximo paso. "}
-                      {row.ultima_actividad_realizada ? `Última hecha: ${formatDate(row.ultima_actividad_realizada)}.` : "Sin actividad realizada registrada en el historial disponible."}
-                    </td>
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {[row.tiene_correo ? "Correo" : null, row.tiene_telefono ? "Teléfono" : null].filter(Boolean).join(" y ") || "Ninguno registrado"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Oportunidades estancadas"
+            rowKey="id"
+            search="Buscar oportunidad, etapa o comercial"
+            exportName="oportunidades-estancadas"
+            defaultSort={{ id: "importe", desc: true }}
+            columns={[
+              { id: "oportunidad", label: "Oportunidad", kind: "link", hideable: false },
+              { id: "etapa", label: "Etapa", kind: "text" },
+              { id: "comercial", label: "Comercial", kind: "text" },
+              { id: "importe", label: "Importe", kind: "money" },
+              { id: "dias", label: "Días sin avance", kind: "int" },
+              { id: "vencidas", label: "Tareas vencidas", kind: "int" },
+              { id: "proxima", label: "Primera pendiente", kind: "date" },
+              { id: "ultima", label: "Última hecha", kind: "date", hidden: true },
+              { id: "canales", label: "Canales", kind: "text" },
+            ]}
+            rows={stalled.operaciones.map((row) => ({
+              id: row.id,
+              oportunidad: { text: row.nombre ?? `n.º ${row.id}`, href: row.url_odoo },
+              etapa: row.etapa,
+              comercial: row.comercial ?? "Sin asignar",
+              importe: row.importe,
+              dias: row.dias_sin_avance,
+              vencidas: row.actividades_vencidas,
+              proxima: row.proxima_actividad,
+              ultima: row.ultima_actividad_realizada,
+              canales: [row.tiene_correo ? "Correo" : null, row.tiene_telefono ? "Teléfono" : null].filter(Boolean).join(" y ") || "Ninguno registrado",
+            }))}
+          />
         )}
       </section>
     </div>

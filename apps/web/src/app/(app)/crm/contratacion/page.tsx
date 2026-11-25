@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { SellerChart } from "@/components/crm/charts";
-import { count, isPreset, money, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
+import { DataTable } from "@/components/data-table/data-table";
+import { count, isPreset, money, PeriodLinks, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
 import { getCrmContracting } from "@/lib/crm";
@@ -42,34 +43,37 @@ async function Contracting({ searchParams }: { searchParams: Promise<Record<stri
           <div className="rounded-xl border bg-card p-5 shadow-xs">
             <SellerChart rows={data.comerciales.map((row) => ({ comercial: row.comercial, contratado: row.contratado, sin_oportunidad: row.sin_oportunidad }))} />
           </div>
-          <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[820px] text-sm">
-              <caption className="sr-only">Contratación por comercial</caption>
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-2.5 font-medium">Comercial</th>
-                  {["Contratado", "Pedidos", "Ticket medio", "Margen", "Margen %", "Sin oportunidad"].map((column) => (
-                    <th key={column} scope="col" className="px-4 py-2.5 text-right font-medium">{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.comerciales.map((row) => (
-                  <tr key={row.comercial_id ?? "sin"} className="border-b last:border-0">
-                    <th scope="row" className="px-4 py-2 text-left font-medium">{row.comercial}</th>
-                    <td className="tabular px-4 py-2 text-right">{money(row.contratado)}</td>
-                    <td className="tabular px-4 py-2 text-right">{count(row.pedidos)}</td>
-                    <td className="tabular px-4 py-2 text-right">{money(row.ticket_medio)}</td>
-                    <td className={`tabular px-4 py-2 text-right ${row.margen === null ? "text-muted-foreground" : ""}`} title={row.lineas_sin_coste ? `${row.lineas_sin_coste} líneas sin coste en Odoo` : undefined}>
-                      {row.margen === null ? NOT_EVALUABLE : money(row.margen)}
-                    </td>
-                    <td className="tabular px-4 py-2 text-right">{percent(row.margen_pct)}</td>
-                    <td className="tabular px-4 py-2 text-right">{money(row.sin_oportunidad)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Contratación por comercial"
+            rowKey="comercial"
+            exportName="contratacion-por-comercial"
+            defaultSort={{ id: "contratado", desc: true }}
+            columns={[
+              { id: "comercial", label: "Comercial", kind: "text", hideable: false },
+              { id: "contratado", label: "Contratado", kind: "money" },
+              { id: "pedidos", label: "Pedidos", kind: "int" },
+              { id: "ticket_medio", label: "Ticket medio", kind: "money" },
+              { id: "margen", label: "Margen", kind: "money" },
+              { id: "margen_pct", label: "Margen %", kind: "percent" },
+              { id: "sin_oportunidad", label: "Sin oportunidad", kind: "money" },
+            ]}
+            rows={data.comerciales.map((row) => ({
+              comercial: row.comercial,
+              contratado: row.contratado,
+              pedidos: row.pedidos,
+              ticket_medio: row.ticket_medio,
+              margen: row.margen,
+              margen_pct: row.margen_pct,
+              sin_oportunidad: row.sin_oportunidad,
+            }))}
+            footer={{
+              comercial: "Total",
+              contratado: data.total.contratado,
+              pedidos: data.total.pedidos,
+              ticket_medio: data.total.ticket_medio,
+              sin_oportunidad: data.total.sin_oportunidad,
+            }}
+          />
           <p className="text-sm text-muted-foreground">El margen sale «No evaluable» cuando alguna línea del pedido no tiene coste en Odoo: sumarlo daría una cifra engañosa.</p>
         </section>
       ) : null}

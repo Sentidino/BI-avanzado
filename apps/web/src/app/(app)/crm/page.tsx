@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ForecastChart } from "@/components/crm/charts";
+import { DataTable } from "@/components/data-table/data-table";
 import { count, many, money, NOT_EVALUABLE, percent, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
@@ -42,35 +43,32 @@ function WindowTiles({ window }: { window: Window }) {
 
 function PeopleTable({ window }: { window: Window }) {
   if (window.comerciales.length === 0) return null;
-  const columns = ["Objetivo", "Contratado", "Cumplimiento", "Cartera ponderada", "Previsión", "Cobertura", "Déficit"];
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full min-w-[860px] text-sm">
-        <caption className="sr-only">Previsión por comercial · {window.nombre}</caption>
-        <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            <th scope="col" className="px-4 py-2.5 font-medium">Comercial</th>
-            {columns.map((column) => (
-              <th key={column} scope="col" className="px-4 py-2.5 text-right font-medium">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {window.comerciales.map((row) => (
-            <tr key={row.comercial_id} className="border-b last:border-0">
-              <th scope="row" className="px-4 py-2 text-left font-medium">{row.comercial}</th>
-              {[money(row.objetivo), money(row.contratado), percent(row.cumplimiento), money(row.ponderado), money(row.prevision), percent(row.cobertura), money(row.deficit)].map((value, index) => (
-                <td key={columns[index]} className={`tabular px-4 py-2 text-right ${value === NOT_EVALUABLE ? "text-muted-foreground" : ""}`}>
-                  {value}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      caption={`Previsión por comercial · ${window.nombre}`}
+      rowKey="comercial"
+      defaultSort={{ id: "prevision", desc: true }}
+      columns={[
+        { id: "comercial", label: "Comercial", kind: "text", hideable: false },
+        { id: "objetivo", label: "Objetivo", kind: "money" },
+        { id: "contratado", label: "Contratado", kind: "money" },
+        { id: "cumplimiento", label: "Cumplimiento", kind: "percent" },
+        { id: "ponderado", label: "Cartera ponderada", kind: "money" },
+        { id: "prevision", label: "Previsión", kind: "money" },
+        { id: "cobertura", label: "Cobertura", kind: "percent" },
+        { id: "deficit", label: "Déficit", kind: "money" },
+      ]}
+      rows={window.comerciales.map((row) => ({
+        comercial: row.comercial,
+        objetivo: row.objetivo,
+        contratado: row.contratado,
+        cumplimiento: row.cumplimiento,
+        ponderado: row.ponderado,
+        prevision: row.prevision,
+        cobertura: row.cobertura,
+        deficit: row.deficit,
+      }))}
+    />
   );
 }
 
