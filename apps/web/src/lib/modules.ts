@@ -4,17 +4,22 @@ import { hasRole, type Role } from "@/lib/roles";
  * Módulos de la app. Un administrador decide cuáles ve cada rol y, si hace falta, cada usuario.
  * Sin datos de un módulo no se ve ni su menú ni sus cifras, tampoco a través del asistente.
  */
-export const MODULES = ["finanzas", "crm"] as const;
+export const MODULES = ["finanzas", "crm", "bi_plus"] as const;
 export type Module = (typeof MODULES)[number];
+
+/** Módulos con métricas en el catálogo: los únicos que dan cifras al asistente y a las consultas. */
+export const DATA_MODULES = ["finanzas", "crm"] as const satisfies readonly Module[];
 
 export const MODULE_LABELS: Record<Module, string> = {
   finanzas: "Finanzas",
   crm: "CRM",
+  bi_plus: "Sentidiño BI+",
 };
 
 export const MODULE_DESCRIPTIONS: Record<Module, string> = {
   finanzas: "Resumen, resultados, tesorería, clientes, ventas, compras, informes y previsiones.",
   crm: "Oportunidades, cartera, previsión de contratación y actividad comercial.",
+  bi_plus: "Centro de auditoría contable y hallazgos. Las demás áreas se irán añadiendo.",
 };
 
 /** Sin configurar nada, cada rol ve lo que veía antes de existir los módulos. */

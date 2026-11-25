@@ -4,7 +4,7 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { EngineError, engineFetch } from "@/lib/engine";
-import { moduleDenied, moduleOfCategory, MODULES, type Module } from "@/lib/modules";
+import { DATA_MODULES, moduleDenied, moduleOfCategory, type Module } from "@/lib/modules";
 import { currentModules, currentScope, scopedFilters } from "@/lib/scope";
 
 /** Valor de una métrica: texto decimal exacto, o null si no se puede calcular. */
@@ -111,8 +111,8 @@ export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Ma
 export async function queryMetrics(tenantId: string, query: MetricQuery): Promise<QueryResult> {
   // Primero el módulo: quien no ve Finanzas no recibe ni una cifra contable, tampoco por el asistente.
   const allowed = await currentModules();
-  // Con todos los módulos no hace falta mirar a cuál pertenece cada métrica.
-  if (MODULES.some((module) => !allowed.includes(module))) {
+  // Con todos los módulos que tienen métricas no hace falta mirar a cuál pertenece cada una.
+  if (DATA_MODULES.some((module) => !allowed.includes(module))) {
     const { modules } = await catalogInfo(tenantId);
     for (const metric of query.metricas) {
       const owner = modules.get(metric) ?? "finanzas";

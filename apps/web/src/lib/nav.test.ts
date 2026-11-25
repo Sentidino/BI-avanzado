@@ -21,6 +21,15 @@ describe("navFor", () => {
   it("sin módulos no hay nada que preguntar", () => {
     expect(navFor({ modules: [], role: "lector" })).toEqual([]);
   });
+
+  it("Sentidiño BI+ es un grupo propio, solo con su módulo, y enseña solo lo que ya funciona", () => {
+    expect(navFor({ modules: ["finanzas"], role: "cliente_admin" }).map((g) => g.id)).not.toContain("bi_plus");
+    const groups = navFor({ modules: ["finanzas", "bi_plus"], role: "lector" });
+    expect(labels(groups)).toContainEqual(["Sentidiño BI+", ["Centro de auditoría", "Hallazgos"]]);
+    expect(groups.map((g) => g.id)).toEqual(["finanzas", "bi_plus", "herramientas"]);
+    // Solo con BI+ no hay asistente: no tiene métricas que consultar.
+    expect(labels(navFor({ modules: ["bi_plus"], role: "lector" }))).toEqual([["Sentidiño BI+", ["Centro de auditoría", "Hallazgos"]]]);
+  });
 });
 
 describe("isActive", () => {

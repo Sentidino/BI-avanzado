@@ -18,7 +18,7 @@ Así nada sale a Internet ni cuesta dinero, y el resultado no depende de servici
 | Dashboard | Las seis páginas cargan con cifras, sin errores en pantalla ni en la consola. Compras, sin datos en el Odoo simulado, muestra su estado vacío |
 | Asistente | Responde a partir de una consulta al motor. Una cifra inventada se rechaza y no llega al usuario |
 | Informe nuevo | La IA propone un informe con una métrica inexistente, se corrige sola, se guarda y se abre con datos |
-| Auditoría | Todo lo anterior queda registrado en Ajustes > Auditoría |
+| Auditoría | Todo lo anterior queda registrado en Ajustes > Registro de accesos |
 | Operación y privacidad | El panel de Sentidiño muestra la sincronización. Los contactos de privacidad se guardan y la página `/privacidad` se lee sin entrar, con la lista de datos de Odoo |
 | Datos del cliente | La exportación no lleva contraseñas ni la clave de Odoo. El borrado exige el nombre exacto y, después, nadie puede entrar |
 

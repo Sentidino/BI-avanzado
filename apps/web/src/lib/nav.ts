@@ -2,7 +2,7 @@
  * Menú principal: grupos y enlaces según los módulos y el rol del usuario. Las páginas y el motor
  * vuelven a comprobar el acceso; esto solo decide qué se enseña. Sin acceso a datos, para probarlo.
  */
-import type { Module } from "@/lib/modules";
+import { DATA_MODULES, type Module } from "@/lib/modules";
 import { hasRole, type Role } from "@/lib/roles";
 
 /** Nombre del icono (Lucide). El componente cliente lo traduce: las funciones no viajan al cliente. */
@@ -22,7 +22,9 @@ export type NavIcon =
   | "llamada"
   | "linkedin"
   | "preguntar"
-  | "ajustes";
+  | "ajustes"
+  | "auditoria"
+  | "hallazgos";
 
 export type NavItem = {
   /** Ruta que marca el enlace como activo (y sus subrutas, salvo `exact`). */
@@ -55,6 +57,12 @@ const CRM: NavItem[] = [
   { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },
 ];
 
+/** Sentidiño BI+: solo lo que ya funciona. Las demás áreas aparecen cuando se construyan. */
+const BI_PLUS: NavItem[] = [
+  { href: "/bi-plus", label: "Centro de auditoría", icon: "auditoria", exact: true },
+  { href: "/bi-plus/hallazgos", label: "Hallazgos", icon: "hallazgos" },
+];
+
 export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   const groups: NavGroup[] = [];
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
@@ -62,8 +70,10 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
     // Cada informe comprueba el acceso: los comerciales ven los suyos y la administración, todos.
     groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes" }, { href: "/crm/linkedin", label: "LinkedIn", icon: "linkedin" }] });
   }
+  if (user.modules.includes("bi_plus")) groups.push({ id: "bi_plus", label: "Sentidiño BI+", items: BI_PLUS });
   const tools: NavItem[] = [];
-  if (user.modules.length) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });
+  // El asistente responde con métricas del catálogo: sin Finanzas ni CRM no tiene nada que contestar.
+  if (DATA_MODULES.some((module) => user.modules.includes(module))) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });
   if (hasRole(user.role, "cliente_admin")) tools.push({ href: "/ajustes", to: "/ajustes/datos", label: "Ajustes", icon: "ajustes" });
   if (tools.length) groups.push({ id: "herramientas", label: "Herramientas", items: tools });
   return groups;

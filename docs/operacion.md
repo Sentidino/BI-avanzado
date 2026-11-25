@@ -44,7 +44,7 @@ Cámbialo en Vercel y vuelve a desplegar.
 
 **API key de Odoo:** la rota el cliente. Crea una nueva en Odoo, la escribe en Ajustes > Conexión y revoca la anterior en Odoo.
 
-Si una clave se ha filtrado, rótala de inmediato y revisa en Ajustes > Auditoría los accesos y cambios desde la fecha de la filtración.
+Si una clave se ha filtrado, rótala de inmediato y revisa en Ajustes > Registro de accesos los accesos y cambios desde la fecha de la filtración.
 
 ## Si el cuadre falla
 

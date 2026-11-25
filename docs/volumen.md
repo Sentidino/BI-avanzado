@@ -25,7 +25,7 @@ Tiempo desde que se pide la página hasta que termina de pintarse: sin esqueleto
 | Flujo de caja libre | 454 ms | 449 ms |
 | Facturas pendientes | 354 ms | 396 ms |
 | Previsiones | 385 ms | 420 ms |
-| Ajustes > Auditoría | 88 ms | 380 ms |
+| Ajustes > Registro de accesos | 88 ms | 380 ms |
 
 Las tablas de detalle se cargan aparte, dentro de la página:
 

@@ -11,7 +11,7 @@ import { formatDateTime, formatInteger } from "@/lib/format";
 import { requireRole } from "@/lib/session";
 import { listUsers } from "@/lib/users";
 
-export const metadata: Metadata = { title: "Auditoría" };
+export const metadata: Metadata = { title: "Registro de accesos" };
 
 type Raw = Record<string, string | string[] | undefined>;
 
@@ -164,7 +164,7 @@ export default function Page({ searchParams }: PageProps<"/ajustes/auditoria">) 
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-[-0.025em]">Auditoría</h1>
+        <h1 className="text-3xl font-semibold tracking-[-0.025em]">Registro de accesos</h1>
         <p className="mt-2 max-w-[68ch] text-muted-foreground">
           Quién ha entrado, qué informes y detalles ha consultado o exportado, y qué se ha cambiado en la conexión, el plan de
           cuentas, los informes y los usuarios. Las líneas no se pueden editar ni borrar desde la app.

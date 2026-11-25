@@ -16,12 +16,13 @@ describe("módulos por rol y usuario", () => {
   });
 
   it("Sentidiño lo ve todo, configure lo que configure el cliente", () => {
-    expect(effectiveModules("sentidino_admin", [], [])).toEqual(["finanzas", "crm"]);
+    expect(effectiveModules("sentidino_admin", [], [])).toEqual(["finanzas", "crm", "bi_plus"]);
   });
 
   it("ignora módulos desconocidos y no repite", () => {
     expect(parseModules(["crm", "inventado", "crm", "finanzas"])).toEqual(["finanzas", "crm"]);
     expect(parseModules("finanzas")).toBeNull();
+    expect(parseModules(["bi_plus", "finanzas"])).toEqual(["finanzas", "bi_plus"]);
   });
 
   it("las métricas comerciales son del CRM y el resto de Finanzas", () => {
