@@ -66,6 +66,7 @@ Opcionales, para ajustar el conector de Odoo: `ODOO_REQUESTS_PER_SECOND` (5), `O
 | `ANTHROPIC_API_KEY` | Clave de la API de Claude (fase 6) |
 | `CLAUDE_MODEL` | Modelo del asistente, por ejemplo `claude-sonnet-5-5` (fase 6) |
 | `SETUP_TOKEN` | Temporal, solo para crear el primer administrador (paso 5) |
+| `BI_PLUS_LAB` | Opcional, solo en *Preview*: `1` activa el laboratorio de diseño de Sentidiño BI+ con datos de ejemplo. En producción no tiene efecto |
 
 Para generar un secreto:
 

@@ -55,7 +55,7 @@ Las ventanas son fijas: en el cambio de ventana pueden pasar, como mucho, el dob
 
 ## Registro de auditoría
 
-Se consulta en **Ajustes > Auditoría** (solo administradores) con filtros por tipo, usuario y fechas. Las líneas no se editan ni se borran desde la app.
+Se consulta en **Ajustes > Registro de accesos** (solo administradores) con filtros por tipo, usuario y fechas. Las líneas no se editan ni se borran desde la app.
 
 | Grupo | Qué recoge |
 | :--- | :--- |

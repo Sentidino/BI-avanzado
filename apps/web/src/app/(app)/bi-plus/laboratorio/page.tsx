@@ -1,26 +1,28 @@
 import { FlaskConical } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { ControlStateBadge, DataNeedBadge, NatureBadge, SeverityBadge } from "@/components/bi-plus/badges";
 import { CoverageTiles } from "@/components/bi-plus/coverage";
 import { FindingDetail } from "@/components/bi-plus/finding-detail";
 import { LAB_ACTIONS, LAB_COVERAGE, LAB_FINDINGS, LAB_TAX } from "@/components/bi-plus/lab-fixtures";
-import { PageHeader, SectionTitle } from "@/components/dashboard/states";
+import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { DataTable } from "@/components/data-table/data-table";
 import { labEnabled } from "@/lib/bi-plus-lab";
 import { CONFIDENCE_LABELS, CONTROL_STATES, DATA_NEEDS, FINDING_STATUS_LABELS, NATURE_LABELS, NATURES, SEVERITIES, SEVERITY_LABELS } from "@/lib/bi-plus-labels";
+import { attempt } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 
 export const metadata: Metadata = { title: "Laboratorio de Sentidiño BI+" };
 
 /**
  * Laboratorio de diseño (documento 02): las pantallas de BI+ con datos de ejemplo, para revisarlas
- * antes de que el motor las alimente. No existe en producción ni sin BI_PLUS_LAB=1.
+ * antes de que el motor las alimente. Se decide al compilar: en producción, o sin BI_PLUS_LAB=1,
+ * la página es un 404 estático.
  */
-export default async function Page() {
+export default function Page() {
   if (!labEnabled()) notFound();
-  await requireModuleData("bi_plus").catch(() => notFound());
   return (
     <div className="grid gap-8 [&>*]:min-w-0">
       <div role="note" className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-lg border border-status-warning/60 bg-status-warning/15 px-3 py-2 text-sm font-medium">
@@ -29,6 +31,19 @@ export default async function Page() {
       </div>
 
       <PageHeader title="Laboratorio de Sentidiño BI+" lead="Las piezas del Centro de auditoría y de los hallazgos, con los casos ficticios de la especificación." />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <Lab />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Los mismos permisos que el resto de BI+: sin el módulo, ni los ejemplos. */
+async function Lab() {
+  const allowed = await attempt(requireModuleData("bi_plus"));
+  if (!allowed.ok) return <DashboardError message={allowed.error} retryHref="/bi-plus/laboratorio" />;
+  return (
+    <div className="grid gap-8 [&>*]:min-w-0">
 
       <section aria-labelledby="etiquetas" className="grid gap-3">
         <SectionTitle id="etiquetas" title="Etiquetas" lead="Icono y texto siempre juntos: el color solo refuerza." />

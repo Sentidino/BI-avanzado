@@ -158,6 +158,20 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // Sin configurar, un lector ve Finanzas y no el CRM.
   await expect(page.getByLabel("Lector ve Finanzas")).toBeChecked();
   await expect(page.getByLabel("Lector ve CRM")).not.toBeChecked();
+  await expect(page.getByLabel("Lector ve Sentidiño BI+")).not.toBeChecked();
+
+  // Sentidiño BI+: el catálogo de controles, sin ninguno dado por conforme.
+  const adminNav = page.getByRole("navigation", { name: "Principal" });
+  await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Centro de auditoría");
+  await expect(page.getByText("Los controles todavía no se ejecutan")).toBeVisible();
+  const controls = page.getByRole("table", { name: "Catálogo de controles de la auditoría contable" });
+  await expect(controls.getByRole("rowheader", { name: "G01", exact: true })).toBeVisible();
+  await expect(controls.getByRole("cell", { name: "Conforme", exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // El laboratorio con datos de ejemplo no existe sin su interruptor.
+  expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
+  await page.goto("/ajustes/usuarios");
 
   const form = page.locator("section[aria-labelledby=nuevo] form");
   await form.locator("input[name=nombre]").fill("Carla Comercial");
@@ -179,6 +193,10 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   const nav = carla.getByRole("navigation", { name: "Principal" });
   await expect(nav.getByRole("link", { name: "Preguntar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Resultados" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Centro de auditoría" })).toHaveCount(0);
+  await carla.goto("/bi-plus");
+  await expect(carla.getByText("Tu usuario no tiene acceso a Sentidiño BI+").first()).toBeVisible();
+  await expect(carla.getByRole("table", { name: /Catálogo de controles/ })).toHaveCount(0);
   // Entrando por la dirección tampoco ve cifras de Finanzas: el motor ni se las da.
   await carla.goto("/resultados?periodo=anio");
   await carla.locator("main footer").waitFor();
