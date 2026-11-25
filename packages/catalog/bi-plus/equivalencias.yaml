@@ -1,0 +1,117 @@
+# Equivalencias entre el diccionario de KPIs de Sentidiño BI+ (F001-F108, documento 01) y el
+# catálogo de métricas existente (packages/catalog/metricas.yaml). El catálogo es la autoridad
+# sobre los identificadores efectivos.
+#   igual      misma definición
+#   variante   existe con otra definición: la diferencia va en la nota
+#   no_existe  no hay métrica; se crea solo si una fase la necesita
+
+version: 1
+kpis:
+  - {id: F001, nombre: "Ventas netas", metrica: ingresos, relacion: variante, nota: "Ingresos de explotación por la línea «ingresos» del plan de cuentas; incluye abonos y devoluciones contabilizados."}
+  - {id: F002, nombre: "Crecimiento ventas", metrica: null, relacion: no_existe, nota: "No es una métrica: el motor ya devuelve la comparación con el periodo anterior en cada consulta (variación absoluta y porcentual)."}
+  - {id: F003, nombre: "Margen bruto", metrica: margen_bruto, relacion: igual}
+  - {id: F004, nombre: "Margen bruto %", metrica: margen_bruto_pct, relacion: igual}
+  - {id: F005, nombre: "Margen contribución", metrica: null, relacion: no_existe}
+  - {id: F006, nombre: "Tasa contribución", metrica: null, relacion: no_existe}
+  - {id: F007, nombre: "EBITDA", metrica: ebitda, relacion: variante, nota: "Resultado de explotación sin amortizaciones y deterioros: suma los deterioros que F007 pide no sumar sin justificar."}
+  - {id: F008, nombre: "Margen EBITDA", metrica: ebitda_pct, relacion: igual}
+  - {id: F009, nombre: "EBITDA ajustado", metrica: null, relacion: no_existe}
+  - {id: F010, nombre: "EBIT", metrica: resultado_explotacion, relacion: igual}
+  - {id: F011, nombre: "Margen EBIT", metrica: null, relacion: no_existe}
+  - {id: F012, nombre: "Resultado antes impuestos", metrica: resultado_antes_impuestos, relacion: igual}
+  - {id: F013, nombre: "Resultado neto", metrica: resultado_neto, relacion: igual}
+  - {id: F014, nombre: "Margen neto", metrica: null, relacion: no_existe}
+  - {id: F015, nombre: "ROA", metrica: null, relacion: no_existe}
+  - {id: F016, nombre: "ROE", metrica: null, relacion: no_existe}
+  - {id: F017, nombre: "ROIC", metrica: null, relacion: no_existe}
+  - {id: F018, nombre: "ROCE", metrica: null, relacion: no_existe}
+  - {id: F019, nombre: "Rotación activo", metrica: null, relacion: no_existe}
+  - {id: F020, nombre: "EVA", metrica: null, relacion: no_existe}
+  - {id: F021, nombre: "DuPont", metrica: null, relacion: no_existe}
+  - {id: F022, nombre: "Punto equilibrio", metrica: null, relacion: no_existe}
+  - {id: F023, nombre: "Margen seguridad", metrica: null, relacion: no_existe}
+  - {id: F024, nombre: "Apalancamiento operativo", metrica: null, relacion: no_existe}
+  - {id: F025, nombre: "Fondo maniobra", metrica: fondo_maniobra, relacion: igual}
+  - {id: F026, nombre: "Liquidez corriente", metrica: null, relacion: no_existe}
+  - {id: F027, nombre: "Prueba ácida", metrica: null, relacion: no_existe}
+  - {id: F028, nombre: "Ratio caja", metrica: null, relacion: no_existe}
+  - {id: F029, nombre: "NOF", metrica: null, relacion: no_existe}
+  - {id: F030, nombre: "Exceso fondo maniobra", metrica: null, relacion: no_existe}
+  - {id: F031, nombre: "DSO", metrica: periodo_medio_cobro, relacion: variante, nota: "Saldo final de clientes (no medio) entre ingresos sin IVA: bases fiscales no homogéneas."}
+  - {id: F032, nombre: "DPO", metrica: periodo_medio_pago, relacion: variante, nota: "Saldo final de proveedores entre coste de ventas y otros gastos, no entre compras a crédito."}
+  - {id: F033, nombre: "DIO", metrica: null, relacion: no_existe}
+  - {id: F034, nombre: "Ciclo caja", metrica: null, relacion: no_existe}
+  - {id: F035, nombre: "Rotación inventario", metrica: rotacion_inventario, relacion: variante, nota: "Existencias a fin de periodo, no inventario medio."}
+  - {id: F036, nombre: "Clientes vencidos", metrica: pendiente_cobro, relacion: variante, nota: "Pendiente actual de facturas de venta, con desglose por antigüedad; no reconstruido a la fecha de corte."}
+  - {id: F037, nombre: "Morosidad", metrica: null, relacion: no_existe}
+  - {id: F038, nombre: "Vencido >90 días", metrica: null, relacion: no_existe}
+  - {id: F039, nombre: "Cobertura deterioro", metrica: null, relacion: no_existe}
+  - {id: F040, nombre: "Concentración cobros", metrica: null, relacion: no_existe}
+  - {id: F041, nombre: "Inventario lento", metrica: null, relacion: no_existe}
+  - {id: F042, nombre: "Capital liberable por DSO", metrica: null, relacion: no_existe}
+  - {id: F043, nombre: "Capital liberable por DIO", metrica: null, relacion: no_existe}
+  - {id: F044, nombre: "Caja disponible", metrica: tesoreria, relacion: variante, nota: "Saldo contable de caja y bancos; no separa lo no conciliado ni lo restringido."}
+  - {id: F045, nombre: "CFO", metrica: flujo_caja_operativo, relacion: variante, nota: "Método indirecto desde el EBITDA, no cobros menos pagos."}
+  - {id: F046, nombre: "CFI", metrica: null, relacion: no_existe}
+  - {id: F047, nombre: "CFF", metrica: null, relacion: no_existe}
+  - {id: F048, nombre: "Variación caja", metrica: variacion_tesoreria, relacion: igual}
+  - {id: F049, nombre: "Flujo libre", metrica: flujo_caja_libre, relacion: variante, nota: "Flujo operativo menos inversiones contables (variación del inmovilizado), no CAPEX pagado."}
+  - {id: F050, nombre: "Conversión caja", metrica: conversion_caja, relacion: variante, nota: "Flujo de caja libre entre EBITDA, no flujo operativo entre EBITDA."}
+  - {id: F051, nombre: "Burn rate neto", metrica: null, relacion: no_existe}
+  - {id: F052, nombre: "Runway", metrica: null, relacion: no_existe}
+  - {id: F053, nombre: "Cobertura pagos 30d", metrica: null, relacion: no_existe}
+  - {id: F054, nombre: "Caja mínima proyectada", metrica: null, relacion: no_existe, nota: "La previsión de tesorería a 13 semanas existe en Previsiones (motor engine/forecast/treasury.py); la caja mínima proyectada no es todavía una métrica del catálogo."}
+  - {id: F055, nombre: "Brecha financiación", metrica: null, relacion: no_existe}
+  - {id: F056, nombre: "Disponibilidad líneas", metrica: null, relacion: no_existe}
+  - {id: F057, nombre: "Error previsión caja", metrica: null, relacion: no_existe}
+  - {id: F058, nombre: "Deuda bruta", metrica: null, relacion: no_existe}
+  - {id: F059, nombre: "Deuda neta", metrica: null, relacion: no_existe}
+  - {id: F060, nombre: "Deuda neta / EBITDA LTM", metrica: null, relacion: no_existe}
+  - {id: F061, nombre: "Deuda / PN", metrica: null, relacion: no_existe}
+  - {id: F062, nombre: "Endeudamiento total", metrica: null, relacion: no_existe}
+  - {id: F063, nombre: "Autonomía financiera", metrica: null, relacion: no_existe}
+  - {id: F064, nombre: "Cobertura intereses", metrica: null, relacion: no_existe}
+  - {id: F065, nombre: "DSCR", metrica: null, relacion: no_existe}
+  - {id: F066, nombre: "Coste deuda", metrica: null, relacion: no_existe}
+  - {id: F067, nombre: "Deuda corto plazo", metrica: null, relacion: no_existe}
+  - {id: F068, nombre: "Holgura covenant", metrica: null, relacion: no_existe}
+  - {id: F069, nombre: "Desviación ventas", metrica: null, relacion: no_existe}
+  - {id: F070, nombre: "Desviación costes", metrica: null, relacion: no_existe}
+  - {id: F071, nombre: "Desviación EBITDA", metrica: null, relacion: no_existe}
+  - {id: F072, nombre: "Cumplimiento objetivo", metrica: null, relacion: no_existe}
+  - {id: F073, nombre: "Forecast cierre", metrica: null, relacion: no_existe}
+  - {id: F074, nombre: "WAPE", metrica: null, relacion: no_existe}
+  - {id: F075, nombre: "Sesgo forecast", metrica: null, relacion: no_existe}
+  - {id: F076, nombre: "Coste comprometido", metrica: null, relacion: no_existe}
+  - {id: F077, nombre: "Ticket medio", metrica: ticket_medio, relacion: variante, nota: "Por factura, no por pedido."}
+  - {id: F078, nombre: "Concentración top 10", metrica: concentracion_clientes, relacion: igual, nota: "Sin agrupar por grupo económico."}
+  - {id: F079, nombre: "Margen cliente", metrica: null, relacion: no_existe}
+  - {id: F080, nombre: "Ventas recurrentes", metrica: null, relacion: no_existe}
+  - {id: F081, nombre: "Tasa devoluciones", metrica: null, relacion: no_existe}
+  - {id: F082, nombre: "Descuento efectivo", metrica: null, relacion: no_existe}
+  - {id: F083, nombre: "Coste servir", metrica: null, relacion: no_existe}
+  - {id: F084, nombre: "Ventas por FTE", metrica: null, relacion: no_existe}
+  - {id: F085, nombre: "Valor añadido por FTE", metrica: null, relacion: no_existe}
+  - {id: F086, nombre: "Coste laboral sobre ventas", metrica: null, relacion: no_existe}
+  - {id: F087, nombre: "Coste hora productiva", metrica: null, relacion: no_existe}
+  - {id: F088, nombre: "Utilización", metrica: null, relacion: no_existe}
+  - {id: F089, nombre: "Facturabilidad", metrica: null, relacion: no_existe}
+  - {id: F090, nombre: "EBITDA por FTE", metrica: null, relacion: no_existe}
+  - {id: F091, nombre: "Margen proyecto real", metrica: null, relacion: no_existe}
+  - {id: F092, nombre: "EAC coste", metrica: null, relacion: no_existe}
+  - {id: F093, nombre: "Margen final previsto", metrica: null, relacion: no_existe}
+  - {id: F094, nombre: "CPI", metrica: null, relacion: no_existe}
+  - {id: F095, nombre: "SPI", metrica: null, relacion: no_existe}
+  - {id: F096, nombre: "Coste unitario fabricación", metrica: null, relacion: no_existe}
+  - {id: F097, nombre: "Desviación coste fabricación", metrica: null, relacion: no_existe}
+  - {id: F098, nombre: "Merma", metrica: null, relacion: no_existe}
+  - {id: F099, nombre: "Coste no calidad", metrica: null, relacion: no_existe}
+  - {id: F100, nombre: "Rentabilidad SKU", metrica: null, relacion: no_existe}
+  - {id: F101, nombre: "Tipo efectivo contable", metrica: null, relacion: no_existe}
+  - {id: F102, nombre: "Tipo efectivo corriente", metrica: null, relacion: no_existe}
+  - {id: F103, nombre: "IVA neto contable", metrica: null, relacion: no_existe}
+  - {id: F104, nombre: "Brecha fiscal", metrica: null, relacion: no_existe}
+  - {id: F105, nombre: "Cobertura conciliación", metrica: null, relacion: no_existe}
+  - {id: F106, nombre: "Asientos manuales", metrica: null, relacion: no_existe}
+  - {id: F107, nombre: "Partidas sin analítica", metrica: null, relacion: no_existe}
+  - {id: F108, nombre: "Diferencia submayor", metrica: null, relacion: no_existe}
