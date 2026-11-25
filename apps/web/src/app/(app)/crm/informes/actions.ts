@@ -23,6 +23,7 @@ function cleanParams(informe: ReportId, params: ReportParams | null): ReportPara
     };
   }
   const raw = (params ?? {}) as Record<string, unknown>;
+  if (informe === "decision") return typeof raw.oportunidad === "number" && Number.isInteger(raw.oportunidad) && raw.oportunidad > 0 ? { oportunidad: raw.oportunidad } : "invalid";
   if (!isDate(raw.desde) || !isDate(raw.hasta) || raw.desde > raw.hasta) return "invalid";
   return { desde: raw.desde, hasta: raw.hasta };
 }
@@ -37,7 +38,7 @@ const isDate = (value: unknown): value is string => typeof value === "string" &&
  */
 export async function analyzeReportAction(informe: ReportId, params: ReportParams | null): Promise<ReportAiResult> {
   const user = await getCurrentUser();
-  if (informe !== "direccion" && informe !== "cambios" && informe !== "salud" && !isPeriodReport(informe)) return { ok: false, message: "Informe desconocido." };
+  if (informe !== "direccion" && informe !== "cambios" && informe !== "salud" && informe !== "decision" && !isPeriodReport(informe)) return { ok: false, message: "Informe desconocido." };
   const access = await reportAccess(informe);
   if (!access.ok) return { ok: false, message: access.message };
   if (!process.env.ANTHROPIC_API_KEY || !process.env.CLAUDE_MODEL?.trim()) {
@@ -47,12 +48,12 @@ export async function analyzeReportAction(informe: ReportId, params: ReportParam
   if ((await questionsToday(user.tenantId, user.id)) >= limit) return { ok: false, message: `Has llegado al límite de ${limit} peticiones al asistente por día.` };
 
   const clean = cleanParams(informe, params);
-  if (clean === "invalid") return { ok: false, message: "El periodo del informe no es válido." };
+  if (clean === "invalid") return { ok: false, message: "Los parámetros del informe no son válidos." };
   const started = Date.now();
   const question = `[informe ${informe}]`;
   try {
     const report = await getCrmReport(user.tenantId, informe, clean);
-    if (report.evaluable === false) return { ok: false, message: "Con estos cortes la comparación no es evaluable: no hay nada que comentar." };
+    if (report.evaluable === false) return { ok: false, message: "Este informe no es evaluable con estos datos: no hay nada que comentar." };
     const { call, model } = reportCall(informe);
     const result = await analyzeReport({ report, model, call });
     await logQuestion({ tenantId: user.tenantId, userId: user.id, question, model, usage: result.usage, costUsd: result.costUsd, toolCalls: result.intentos, outcome: result.ok ? "ok" : "rechazada", durationMs: Date.now() - started });
