@@ -154,3 +154,25 @@ Una declaración presentada es un dato externo a Odoo que carga la empresa o su 
 
 **Verificado:** 10 pruebas del motor con cifras a mano (original; sustitutiva que reemplaza; incremental que suma 1.000 + 300 y 210 - 10,50 exactos; complementaria completa posterior; reglas de la cadena; 12 validaciones de entrada; anulación con vuelta al original y periodo sin versión; no anular la base de una incremental; matriz y huella; suma 0,10 + 0,20 + 0,30 = 0,60 sin coma flotante); esquema en la interfaz; y en el recorrido de extremo a extremo se carga un original de 1.000, una sustitutiva de 1.200 (vale 1.200, no 2.200) y se anula.
 
+## 05b-7 · Fábrica de casos fiscales para pruebas (hecho)
+
+`apps/engine/tests/support/fiscal_cases.py`: tres casos numéricos de la guía de auditoría fiscal, con datos ficticios y sus cifras esperadas escritas a mano. Son el oráculo contra el que se probarán los controles reales.
+
+| Caso | Qué reproduce | Cifras esperadas |
+| :--- | :--- | :--- |
+| A | Distribuidora alimentaria, IVA repercutido del tercer trimestre | Libro 12.810,00; declarado 12.600,00; residuo **210,00**, que coincide con la factura V-184 |
+| B | Ingeniería, Impuesto sobre Sociedades | Resultado 80.000,00 + sanción no deducible 2.000,00 = base 82.000,00; cuota al 25 % 20.500,00; menos 6.000,00 de pagos fraccionados y 500,00 de retenciones, **14.000,00** a ingresar |
+| D | Empresa de servicios, deuda y pagos | Declarado 3.200,00; pagos de 2.000,00 y 1.200,00: pendiente **0,00**; con solo el primero, 1.200,00 pendientes de acreditar |
+
+- El caso A carga facturas con su cuota en la cuenta 477 y el modelo 303 por la API de declaraciones (así también se prueba la versión eficaz); lo declarado sale de esa versión, no de una constante del test.
+- Los casos B y D son simulaciones en `Decimal` (`simulate_corporate_tax`, `settle_debt`); los controles de 05b-9 a 05b-12 se compararán con ellas. El 25 % es un parámetro del ejemplo, no un valor verificado del producto.
+- La casilla del caso A se llama `CUOTA-DEV`, ficticia a propósito: el número oficial de cada casilla lo fijará la regla verificada de cada control.
+
+**Decisión D12, hecha cumplir con pruebas:**
+
+- La fábrica se niega a escribir en una base que no sea local (`NotATestDatabase`).
+- Ningún módulo de `engine/` importa código de `tests/` (se comprueba recorriendo el árbol de sintaxis).
+- El producto no contiene modo demo ni datos ficticios: se busca en `engine/` cualquier referencia a la fábrica o a un modo demo.
+
+Verificado: 9 pruebas; incluyen un tipo con decimales (1.000,10 al 17 % da 170,02, sin coma flotante), la sustitutiva que cierra el residuo (vale 12.810, no 12.600 + 12.810) y que sin declaración el residuo no existe (ni cero ni 12.810).
+
