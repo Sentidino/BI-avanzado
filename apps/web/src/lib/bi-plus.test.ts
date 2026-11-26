@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { boxMapsSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -403,5 +403,18 @@ describe("declaraciones que llegan del motor", () => {
   it("rechaza importes numéricos y tipos desconocidos", () => {
     expect(declarationsSchema.safeParse({ ...body, periodos: [{ ...body.periodos[0], vigente: { ...current, casillas: [{ casilla: "07", importe: 1000 }] } }] }).success).toBe(false);
     expect(declarationsSchema.safeParse({ ...body, periodos: [{ ...body.periodos[0], historial: [{ ...declaration, tipo: "rectificativa" }] }] }).success).toBe(false);
+  });
+});
+
+describe("correspondencia de casillas que llega del motor", () => {
+  const map = { modelo: "303", concepto: "cuota_devengada", descripcion: "Cuota de IVA devengada.", historial: [{ vigente_desde: "2026-01-01", casillas: ["27"], actualizado: "2026-11-27T10:00:00+00:00" }] };
+
+  it("acepta una correspondencia con historial y otra todavía sin indicar", () => {
+    expect(boxMapsSchema.safeParse({ mapas: [map] }).success).toBe(true);
+    expect(boxMapsSchema.safeParse({ mapas: [{ ...map, historial: [] }] }).success).toBe(true);
+  });
+
+  it("rechaza casillas que no son una lista de textos", () => {
+    expect(boxMapsSchema.safeParse({ mapas: [{ ...map, historial: [{ ...map.historial[0], casillas: "27" }] }] }).success).toBe(false);
   });
 });

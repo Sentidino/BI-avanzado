@@ -22,8 +22,10 @@ Reglas, tomadas de la guía de auditoría fiscal del proyecto:
   usen, con su regla verificada.
 """
 
+import json
+import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -41,6 +43,12 @@ SCOPES = ("completa", "incremental")
 PERIOD_PATTERN = r"^(0[1-9]|1[0-2]|[1-4]T|0A|[1-3]P)$"
 CENT = Decimal("0.01")
 MIN_REASON = 10
+BOX_PATTERN = r"^[0-9A-Za-z.\-]{1,12}$"
+# Conceptos que un control concilia con una declaración, y qué es cada uno. Los números de casilla
+# que los forman no se escriben aquí: los indica el cliente, según su formulario.
+CONCEPTS: dict[tuple[str, str], str] = {
+    ("303", "cuota_devengada"): "Cuota de IVA devengada: las casillas del 303 que la suman.",
+}
 
 COLUMNS = (
     "d.id, d.empresa_id, d.modelo, d.ejercicio, d.periodo, d.tipo, d.alcance, "
@@ -312,3 +320,87 @@ def cancel(
         ),
         {"t": tenant, "i": declaration_id, "a": actor, "m": reason.strip()},
     )
+
+
+def box_map(db: Session, tenant: uuid.UUID, model: str, concept: str) -> list[dict[str, Any]]:
+    """Correspondencias de un concepto, de la más reciente a la más antigua."""
+    rows = db.execute(
+        text(
+            "SELECT vigente_desde, casillas, actualizado FROM tax_box_map "
+            "WHERE tenant_id = :t AND modelo = :m AND concepto = :c ORDER BY vigente_desde DESC"
+        ),
+        {"t": tenant, "m": model, "c": concept},
+    ).all()
+    return [
+        {
+            "vigente_desde": r[0].isoformat(),
+            "casillas": list(r[1]),
+            "actualizado": r[2].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+def boxes_at(history: list[dict[str, Any]], day: date) -> list[str] | None:
+    """Casillas del concepto en una fecha: la correspondencia más reciente ya iniciada."""
+    iso = day.isoformat()
+    found = next((m for m in history if m["vigente_desde"] <= iso), None)
+    return list(found["casillas"]) if found else None
+
+
+def box_maps(db: Session, tenant: uuid.UUID) -> dict[str, Any]:
+    return {
+        "mapas": [
+            {
+                "modelo": model,
+                "concepto": concept,
+                "descripcion": description,
+                "historial": box_map(db, tenant, model, concept),
+            }
+            for (model, concept), description in CONCEPTS.items()
+        ]
+    }
+
+
+def save_box_map(
+    db: Session,
+    tenant: uuid.UUID,
+    model: str,
+    concept: str,
+    boxes: list[str],
+    since: date,
+    actor: uuid.UUID | None,
+) -> dict[str, Any]:
+    if (model, concept) not in CONCEPTS:
+        raise AuditError("Ese modelo y concepto no se conciliaban todavía.")
+    cleaned = [b.strip() for b in boxes]
+    if not cleaned or len(cleaned) > 40 or len(set(cleaned)) != len(cleaned):
+        raise AuditError("Indica entre una y 40 casillas, sin repetir.")
+    if not all(re.fullmatch(BOX_PATTERN, b) for b in cleaned):
+        raise AuditError("Alguna casilla no es válida: usa letras, números, punto o guion.")
+    db.execute(
+        text(
+            "INSERT INTO tax_box_map (tenant_id, modelo, concepto, casillas, vigente_desde, "
+            "actualizado_por) VALUES (:t, :m, :c, CAST(:b AS jsonb), :d, :a) "
+            "ON CONFLICT (tenant_id, modelo, concepto, vigente_desde) DO UPDATE SET "
+            "casillas = EXCLUDED.casillas, actualizado = now(), "
+            "actualizado_por = EXCLUDED.actualizado_por"
+        ),
+        {"t": tenant, "m": model, "c": concept, "b": json.dumps(cleaned), "d": since, "a": actor},
+    )
+    return box_maps(db, tenant)
+
+
+def period_bounds(year: int, period: str) -> tuple[date, date] | None:
+    """Primer y último día de un trimestre (`1T`) o de un mes (`07`). Otros periodos: None."""
+    if period in ("1T", "2T", "3T", "4T"):
+        first = 3 * int(period[0]) - 2
+        start = date(year, first, 1)
+        end = date(year + (first == 10), 1 if first == 10 else first + 3, 1) - timedelta(days=1)
+        return start, end
+    if period.isdigit() and 1 <= int(period) <= 12:
+        month = int(period)
+        start = date(year, month, 1)
+        end = date(year + (month == 12), 1 if month == 12 else month + 1, 1) - timedelta(days=1)
+        return start, end
+    return None

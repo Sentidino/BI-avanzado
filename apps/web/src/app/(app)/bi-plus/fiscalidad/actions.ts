@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { cancelDeclaration, cancelParameterOverride, createDeclaration, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
+import { cancelDeclaration, cancelParameterOverride, createDeclaration, saveBoxMap, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -174,6 +174,26 @@ export async function cancelDeclarationAction(_: FiscalActionState, form: FormDa
     await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.declaracion.anular", entity: "tax_declaration", entityId: String(id), detail: { motivo: reason }, ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad", "layout");
     return { ok: true, message: "Declaración anulada." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+/** Qué casillas del 303 forman la cuota devengada: la indica el cliente, según su formulario. */
+export async function saveBoxMapAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.configurar");
+  const since = text(form, "vigente_desde");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return { ok: false, message: "Indica desde qué fecha vale esta correspondencia." };
+  const boxes = text(form, "casillas")
+    .split(/[\s,;]+/)
+    .filter(Boolean);
+  if (boxes.length === 0 || boxes.length > 40 || new Set(boxes).size !== boxes.length) return { ok: false, message: "Indica entre una y 40 casillas, sin repetir." };
+  if (!boxes.every((box) => /^[0-9A-Za-z.\-]{1,12}$/.test(box))) return { ok: false, message: "Alguna casilla no es válida: usa letras, números, punto o guion." };
+  try {
+    await saveBoxMap(user.tenantId, user.id, { modelo: "303", concepto: "cuota_devengada", casillas: boxes, vigente_desde: since });
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.casillas", entity: "tax_box_map", entityId: "303-cuota_devengada", detail: { casillas: boxes, vigente_desde: since }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Correspondencia guardada. Se aplica desde la próxima revisión." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

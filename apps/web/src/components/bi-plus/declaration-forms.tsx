@@ -3,7 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useActionState, useState } from "react";
 
-import { cancelDeclarationAction, createDeclarationAction, type FiscalActionState } from "@/app/(app)/bi-plus/fiscalidad/actions";
+import { cancelDeclarationAction, createDeclarationAction, saveBoxMapAction, type FiscalActionState } from "@/app/(app)/bi-plus/fiscalidad/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +149,30 @@ export function CancelDeclaration({ id }: { id: number }) {
         {pending ? "Anulando…" : "Anular"}
       </Button>
       <Status state={state} />
+    </form>
+  );
+}
+
+/** Qué casillas del 303 suman la cuota devengada. El número de cada casilla depende del formulario. */
+export function BoxMapForm({ casillas, vigenteDesde }: { casillas: string[]; vigenteDesde: string | null }) {
+  const [state, action, pending] = useActionState<FiscalActionState, FormData>(saveBoxMapAction, null);
+  return (
+    <form action={action} aria-label="Casillas de la cuota devengada del 303" className="grid gap-3 sm:max-w-xl">
+      <label className="grid gap-1 text-[13px] font-medium">
+        Casillas del modelo 303 que suman la cuota devengada
+        <input name="casillas" required defaultValue={casillas.join(", ")} placeholder="Por ejemplo: 03, 06, 09" className={field} />
+        <span className="text-xs font-normal text-muted-foreground">Separadas por comas. Son las del formulario que presentas; la aplicación no las conoce de antemano y no las supone.</span>
+      </label>
+      <label className="grid gap-1 text-[13px] font-medium">
+        Vigente desde
+        <input name="vigente_desde" type="date" required defaultValue={vigenteDesde ?? ""} className={field} />
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Guardando…" : "Guardar correspondencia"}
+        </Button>
+        <Status state={state} />
+      </div>
     </form>
   );
 }

@@ -553,3 +553,16 @@ export const declarationsSchema = z.object({
   ),
 });
 export type TaxDeclarations = z.infer<typeof declarationsSchema>;
+
+/** Qué casillas de cada modelo suman cada concepto que se concilia. Las indica el cliente. */
+export const boxMapsSchema = z.object({
+  mapas: z.array(
+    z.object({
+      modelo: z.string(),
+      concepto: z.string(),
+      descripcion: z.string(),
+      historial: z.array(z.object({ vigente_desde: z.string(), casillas: z.array(z.string()), actualizado: z.string() })),
+    }),
+  ),
+});
+export type BoxMaps = z.infer<typeof boxMapsSchema>;

@@ -10,6 +10,8 @@ import {
   taxProfilesSchema,
   taxParametersSchema,
   declarationsSchema,
+  boxMapsSchema,
+  type BoxMaps,
   type TaxDeclarations,
   type TaxParameters,
   actionSchema,
@@ -249,4 +251,14 @@ export async function createDeclaration(tenantId: string, userId: string, body: 
 export async function cancelDeclaration(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch(`/bi-plus/fiscal/declaraciones/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
+}
+
+export async function getBoxMaps(tenantId: string): Promise<BoxMaps> {
+  await requireModuleData("bi_plus");
+  return parse(boxMapsSchema, await engineFetch("/bi-plus/fiscal/casillas", { tenantId }), "las casillas de las declaraciones");
+}
+
+export async function saveBoxMap(tenantId: string, userId: string, body: { modelo: string; concepto: string; casillas: string[]; vigente_desde: string }): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/fiscal/casillas", { tenantId, method: "PUT", body: { ...body, user_id: userId } });
 }

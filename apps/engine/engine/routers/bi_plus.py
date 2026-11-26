@@ -651,3 +651,36 @@ def cancel_tax_declaration(
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error
+
+
+@router.get("/fiscal/casillas")
+def tax_box_maps(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Qué casillas de cada modelo suman cada concepto que se concilia."""
+    return declaraciones.box_maps(db, tenant)
+
+
+class BoxMapBody(BaseModel):
+    modelo: Literal["303"]
+    concepto: Literal["cuota_devengada"]
+    casillas: list[str] = Field(min_length=1, max_length=40)
+    vigente_desde: date
+    user_id: str | None = None
+
+
+@router.put("/fiscal/casillas")
+def save_tax_box_map(tenant: TenantId, db: Db, body: BoxMapBody) -> dict[str, Any]:
+    try:
+        result = declaraciones.save_box_map(
+            db,
+            tenant,
+            body.modelo,
+            body.concepto,
+            body.casillas,
+            body.vigente_desde,
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
