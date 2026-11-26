@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { boxMapsSchema, corporateBridgeSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { taxDebtSchema, boxMapsSchema, corporateBridgeSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -440,5 +440,27 @@ describe("puente del impuesto sobre sociedades que llega del motor", () => {
   it("rechaza importes numéricos y tipos de ajuste desconocidos", () => {
     expect(corporateBridgeSchema.safeParse({ ...body, puente: { ...bridge, cuota: 20500 } }).success).toBe(false);
     expect(corporateBridgeSchema.safeParse({ ...body, historial: [{ ...adjustment, tipo: "otro" }] }).success).toBe(false);
+  });
+});
+
+describe("deuda tributaria que llega del motor", () => {
+  const event = { id: 1, empresa_id: 1, modelo: "111", ejercicio: 2025, periodo: "2T", tipo: "pago", fecha: "2026-01-15", importe: "2000.00", referencia: "TRF-0001", evidencia: "Justificante del cargo en el banco.", estado: "acreditado", vence_nuevo: null, apunte_banco_id: null, registrado_por: "Ana", creado: "2026-11-27T10:00:00+00:00", anulado: false, motivo_anulacion: null };
+  const debt = { modelo: "111", periodo: "2T", declarado: "3200.00", motivo: null, pagado: "2000.00", compensado: "0.00", pendiente_de_acreditar: "1200.00", ajustes: "0.00", aplazamiento: null, saldo: "1200.00", estado: "pendiente", eventos: [event, { ...event, id: 2, importe: "1200.00", estado: "pendiente" }] };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, ejercicio: 2025, deudas: [debt] };
+
+  it("acepta el caso D: 2.000 acreditados y 1.200 pendientes de acreditar", () => {
+    expect(taxDebtSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("acepta una deuda cuyo declarado se desconoce, sin inventar un cero", () => {
+    const unknown = { ...debt, declarado: null, saldo: null, estado: "sin_declarado", motivo: "Falta indicar qué casilla del modelo es el importe a ingresar.", eventos: [] };
+    expect(taxDebtSchema.safeParse({ ...body, deudas: [unknown] }).success).toBe(true);
+    expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...unknown, estado: "vencida" }] }).success).toBe(false);
+  });
+
+  it("rechaza importes numéricos, estados y tipos de evento desconocidos", () => {
+    expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, saldo: 1200 }] }).success).toBe(false);
+    expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, eventos: [{ ...event, tipo: "condonacion" }] }] }).success).toBe(false);
+    expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, eventos: [{ ...event, estado: "cobrado" }] }] }).success).toBe(false);
   });
 });

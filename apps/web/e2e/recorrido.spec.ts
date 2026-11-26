@@ -337,21 +337,53 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(period).toContainText("Vale: original");
   await expect(period).toContainText("Anulada: Cargada con el periodo equivocado.");
   // Correspondencia de casillas: la indica el cliente; se guarda con su fecha y queda a la vista.
-  const boxMap = page.getByRole("form", { name: "Correspondencia del modelo 303" });
+  const boxMap = page.getByRole("form", { name: "Correspondencia del modelo 303: cuota devengada" });
   await expect(page.getByText(/Todavía no se han indicado: el control/).first()).toBeVisible();
   await boxMap.getByLabel(/^Casillas del modelo 303/).fill("07, 09");
   await boxMap.getByLabel("Vigente desde").fill("2020-01-01");
   await boxMap.getByRole("button", { name: "Guardar correspondencia" }).click();
   await expect(boxMap.getByText(/Correspondencia guardada/)).toBeVisible();
-  await expect(page.getByRole("article", { name: "Correspondencia del modelo 303" })).toContainText("Casillas 07, 09");
+  await expect(page.getByRole("article", { name: "Correspondencia del modelo 303: cuota devengada" })).toContainText("Casillas 07, 09");
   // Retenciones: además de las casillas, el cliente indica qué cuentas del libro se comparan.
-  const withholdings = page.getByRole("form", { name: "Correspondencia del modelo 111" });
+  const withholdings = page.getByRole("form", { name: "Correspondencia del modelo 111: retenciones" });
   await withholdings.getByLabel(/^Casillas del modelo 111/).fill("RET-TOT");
   await withholdings.getByLabel("Cuentas del libro").fill("4751");
   await withholdings.getByLabel("Vigente desde").fill("2020-01-01");
   await withholdings.getByRole("button", { name: "Guardar correspondencia" }).click();
   await expect(withholdings.getByText(/Correspondencia guardada/)).toBeVisible();
-  await expect(page.getByRole("article", { name: "Correspondencia del modelo 111" })).toContainText("y cuentas 4751");
+  await expect(page.getByRole("article", { name: "Correspondencia del modelo 111: retenciones" })).toContainText("y cuentas 4751");
+  // Deuda: la casilla «a ingresar» la indica el cliente; sin ella, lo declarado es desconocido.
+  await page.goto("/bi-plus/fiscalidad/deuda");
+  const period303 = page.getByRole("article", { name: /^Modelo 303, 1\.er trimestre/ });
+  await expect(period303).toContainText("Lo declarado es desconocido");
+  await page.goto("/bi-plus/fiscalidad/declaraciones");
+  const toPay = page.getByRole("form", { name: "Correspondencia del modelo 303: importe a ingresar" });
+  await toPay.getByLabel(/^Casillas del modelo 303/).fill("07");
+  await toPay.getByLabel("Vigente desde").fill("2020-01-01");
+  await toPay.getByRole("button", { name: "Guardar correspondencia" }).click();
+  await expect(toPay.getByText(/Correspondencia guardada/)).toBeVisible();
+  await page.goto("/bi-plus/fiscalidad/deuda");
+  await expect(period303).toContainText("Con saldo pendiente");
+  await expect(period303.getByRole("term").filter({ hasText: "Saldo pendiente" }).locator("..")).toContainText("1.000,00");
+  const debtEvent = page.getByRole("form", { name: "Registrar un evento de la deuda" });
+  const payDay = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  await debtEvent.locator("[name=importe]").fill("600,00");
+  await debtEvent.locator("[name=fecha]").fill(payDay);
+  await debtEvent.locator("[name=referencia]").fill("TRF-0001");
+  await debtEvent.locator("[name=evidencia]").fill("Justificante del cargo en la cuenta del banco.");
+  await debtEvent.getByRole("button", { name: "Registrar" }).click();
+  await expect(period303).toContainText("Pagado y acreditado");
+  await expect(period303.getByRole("term").filter({ hasText: "Saldo pendiente" }).locator("..")).toContainText("400,00");
+  // Una orden de domiciliación no es el cargo: queda pendiente de acreditar y no reduce la deuda.
+  await debtEvent.locator("[name=importe]").fill("400,00");
+  await debtEvent.locator("[name=fecha]").fill(payDay);
+  await debtEvent.locator("[name=referencia]").fill("ORD-DOM-7");
+  await debtEvent.locator("[name=estado]").selectOption("pendiente");
+  await debtEvent.locator("[name=evidencia]").fill("Orden de domiciliación remitida al banco.");
+  await debtEvent.getByRole("button", { name: "Registrar" }).click();
+  await expect(period303).toContainText("Pendiente de acreditar: 400,00");
+  await expect(period303.getByRole("term").filter({ hasText: "Saldo pendiente" }).locator("..")).toContainText("400,00");
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Impuesto sobre sociedades: puente del resultado a lo que se ingresa; sin tipo verificado, la cuota no se evalúa.
   await page.goto(`/bi-plus/fiscalidad/sociedades?ejercicio=${new Date().getFullYear()}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Impuesto sobre sociedades");

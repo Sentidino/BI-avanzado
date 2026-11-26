@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, declaraciones, fiscal, parametros, plan, sociedades
+from engine.bi_plus import audit, declaraciones, deuda, fiscal, parametros, plan, sociedades
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
@@ -758,6 +758,85 @@ def cancel_corporate_adjustment(
             adjustment_id,
             body.motivo,
             uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return {"ok": True}
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/deuda")
+def tax_debt(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    ejercicio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> dict[str, Any]:
+    """Deuda de cada declaración: declarado, pagado, compensado, pendiente y aplazado."""
+    try:
+        return deuda.overview(db, tenant, date.today(), empresa, ejercicio)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+class DebtEventBody(BaseModel):
+    empresa: int = Field(ge=0)
+    modelo: Literal["303", "111", "115", "200"]
+    ejercicio: int = Field(ge=2000, le=2100)
+    periodo: str = Field(pattern=declaraciones.PERIOD_PATTERN)
+    tipo: Literal["pago", "compensacion", "aplazamiento", "ajuste"]
+    fecha: date
+    # Decimal exacto como cadena con a lo sumo dos decimales: nunca coma flotante.
+    importe: str = Field(pattern=r"^-?\d{1,15}(\.\d{1,2})?$")
+    referencia: str = Field(min_length=3, max_length=60)
+    evidencia: str = Field(min_length=10, max_length=4000)
+    estado: Literal["acreditado", "pendiente"] = "acreditado"
+    vence_nuevo: date | None = None
+    apunte_banco_id: int | None = Field(default=None, ge=1)
+    user_id: str | None = None
+
+
+@router.post("/fiscal/deuda/eventos")
+def create_debt_event(tenant: TenantId, db: Db, body: DebtEventBody) -> dict[str, Any]:
+    try:
+        result = deuda.register(
+            db,
+            tenant,
+            company=body.empresa,
+            model=body.modelo,
+            year=body.ejercicio,
+            period=body.periodo,
+            kind=body.tipo,
+            day=body.fecha,
+            amount=Decimal(body.importe),
+            reference=body.referencia,
+            evidence=body.evidencia,
+            state=body.estado,
+            new_due=body.vence_nuevo,
+            bank_line=body.apunte_banco_id,
+            today=date.today(),
+            actor=uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class CancelDebtEventBody(BaseModel):
+    motivo: str = Field(min_length=10, max_length=2000)
+    user_id: str | None = None
+
+
+@router.post("/fiscal/deuda/eventos/{event_id}/anular")
+def cancel_debt_event(
+    tenant: TenantId, db: Db, event_id: int, body: CancelDebtEventBody
+) -> dict[str, bool]:
+    try:
+        deuda.cancel(
+            db, tenant, event_id, body.motivo, uuid.UUID(body.user_id) if body.user_id else None
         )
         db.commit()
         return {"ok": True}
