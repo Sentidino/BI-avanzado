@@ -67,6 +67,14 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
         </p>
       )}
 
+      {empresa ? (
+        <p className="text-sm">
+          <Link href={`/bi-plus/fiscalidad/parametros?empresa=${empresa.id}`} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            Ver los parámetros fiscales (tipos y porcentajes)
+          </Link>
+        </p>
+      ) : null}
+
       <section aria-labelledby="matriz" className="grid gap-3">
         <SectionTitle id="matriz" title="Obligaciones" lead="Estado de cada obligación según el territorio y las reglas verificadas. Sin declaración cargada nunca se marca cumplimiento ni se muestra una fecha límite." />
         <div className="overflow-x-auto rounded-xl border bg-card">

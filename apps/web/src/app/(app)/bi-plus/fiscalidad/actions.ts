@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
+import { cancelParameterOverride, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -74,6 +74,49 @@ export async function retireRuleAction(_: FiscalActionState, form: FormData): Pr
     await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.regla.retirar", entity: "tax_rule", entityId: String(id), ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad");
     return { ok: true, message: "Regla retirada." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+const UNITS = ["porcentaje", "moneda", "dias", "unidades"];
+
+/** Ajuste manual de un parámetro fiscal para este cliente. Exige motivo: quien lo ajusta responde de él. */
+export async function createOverrideAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.ajustar_parametro");
+  const parameter = text(form, "parametro");
+  if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/.test(parameter)) return { ok: false, message: "El identificador del parámetro no es válido." };
+  // Formato español en el formulario; al motor viaja como decimal exacto en texto.
+  const value = text(form, "valor").replace(/\./g, "").replace(",", ".");
+  if (!/^-?\d{1,15}(\.\d{1,6})?$/.test(value)) return { ok: false, message: "El valor no es un número válido (hasta 6 decimales)." };
+  const since = text(form, "vigente_desde");
+  const until = optional(form, "vigente_hasta");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !isDate(until)) return { ok: false, message: "Indica desde qué fecha se aplica." };
+  const reason = text(form, "motivo");
+  if (reason.length < 10) return { ok: false, message: "Explica el motivo del ajuste (al menos 10 caracteres)." };
+  const company = text(form, "empresa");
+  const unit = optional(form, "unidad");
+  if (unit !== null && !UNITS.includes(unit)) return { ok: false, message: "La unidad no es válida." };
+  const body: ActionInput = { parametro: parameter, empresa: company === "" ? null : Number(company), valor: value, vigente_desde: since, vigente_hasta: until, motivo: reason, nombre: optional(form, "nombre"), unidad: unit };
+  try {
+    await createParameterOverride(user.tenantId, user.id, body);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.parametro.ajustar", entity: "tax_parameter", entityId: parameter, detail: body, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Ajuste guardado. Se aplica desde la próxima revisión." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+export async function cancelOverrideAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.ajustar_parametro");
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
+  try {
+    await cancelParameterOverride(user.tenantId, user.id, id);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.parametro.anular", entity: "tax_parameter_override", entityId: String(id), ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Ajuste anulado." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -286,7 +286,7 @@ describe("marco fiscal que llega del motor", () => {
     actualizado: "2026-11-26T10:00:00+00:00",
   };
   const profile = { vigente_desde: null, territorio: null, criterio_caja: null, sii: null, prorrata: null, actualizado: null };
-  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, perfil: profile, obligaciones: [obligation], reglas: [rule] };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, perfil: profile, obligaciones: [obligation], reglas: [rule], reglas_comunes: [] };
 
   it("acepta ajustes sin indicar, una obligación sin cumplimiento y una regla en borrador", () => {
     expect(fiscalSchema.safeParse(body).success).toBe(true);
@@ -366,5 +366,23 @@ describe("recomendaciones que llegan del motor", () => {
     expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, evidencias: [{ ...item.evidencias[0], valor: -1200.5 }] }] }).success).toBe(false);
     expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, enlace: "https://example.com" }] }).success).toBe(false);
     expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, rol: "vidente" }] }).success).toBe(false);
+  });
+});
+
+describe("parámetros fiscales que llegan del motor", () => {
+  const catalog = { valor: "5.2", estado: "draft", base_legal: "Ley 37/1992", articulo: "Artículo 161.1.º", url_oficial: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740", vigente_desde: "2012-09-01", vigente_hasta: null, notas: null, revisor: null, verificado: null, utilizable: false };
+  const row = { id: "iva.recargo_equivalencia_general", impuesto: "iva", nombre: "Recargo de equivalencia, general", unidad: "porcentaje", catalogo: catalog, ajuste: null, valor_aplicado: null, origen: null };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, version_catalogo: 1, territorio: "peninsula_baleares", parametros: [row], ajustes: [] };
+
+  it("acepta un borrador que no se aplica y un ajuste manual que sí", () => {
+    expect(taxParametersSchema.safeParse(body).success).toBe(true);
+    const override = { id: 3, parametro: row.id, empresa_id: 1, nombre: null, unidad: null, valor: "5.2", vigente_desde: "2026-01-01", vigente_hasta: null, motivo: "Confirmado por la asesoría.", autor: "Ana", creado: "2026-11-26T10:00:00+00:00" };
+    expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, ajuste: override, valor_aplicado: "5.2", origen: "cliente" }], ajustes: [override] }).success).toBe(true);
+  });
+
+  it("rechaza valores numéricos y fuentes que no sean oficiales", () => {
+    expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, valor: 5.2 } }] }).success).toBe(false);
+    expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, url_oficial: "https://blog.ejemplo.es/iva" } }] }).success).toBe(false);
+    expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, url_oficial: "javascript:alert(1)" } }] }).success).toBe(false);
   });
 });

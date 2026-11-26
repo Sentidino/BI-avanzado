@@ -85,6 +85,12 @@ CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
         "ORDER BY empresa_id, vigente_desde)), '') FROM tax_profiles WHERE tenant_id = :t",
     ),
     (
+        "ajustes_de_parametros",
+        "SELECT COALESCE(md5(string_agg(concat_ws(':', id::text, parametro, empresa_id::text, "
+        "valor::text, vigente_desde::text, vigente_hasta::text, (anulado IS NOT NULL)::text), "
+        "',' ORDER BY id)), '') FROM tax_parameter_overrides WHERE tenant_id = :t",
+    ),
+    (
         "reglas_fiscales",
         "SELECT COALESCE(md5(string_agg(concat_ws(':', rule_id, version::text, status, "
         "jurisdiction, effective_from::text, effective_to::text), ',' ORDER BY rule_id, version)), "

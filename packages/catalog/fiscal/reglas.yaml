@@ -1,0 +1,13 @@
+# Reglas normativas comunes a todos los clientes de Sentidiño BI+ (decisión D9).
+#
+# Capa 1 de 2. Una regla verificada aquí activa su obligación en todos los clientes del
+# territorio con el siguiente despliegue. La capa 2 son las reglas que Sentidiño registra y
+# verifica en la base de datos de un cliente concreto (pantalla de Fiscalidad).
+#
+# - `estado: verified` exige `revisor`, `verificado` y `vigente_desde`.
+# - Una regla fuera de vigencia no se aplica. Un borrador no activa nada.
+# - La fuente tiene que ser el BOE o la sede de la AEAT.
+#
+# Todavía no hay ninguna: falta el revisor profesional que las contraste.
+version: 1
+reglas: []
