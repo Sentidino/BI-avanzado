@@ -325,3 +325,61 @@ export const fiscalSchema = z.object({
   reglas: z.array(taxRuleSchema),
 });
 export type FiscalOverview = z.infer<typeof fiscalSchema>;
+
+const reading = z.enum(["mejora", "empeora", "igual", "neutro", "no_evaluable"]);
+export type Reading = z.infer<typeof reading>;
+const range = z.object({ desde: z.string(), hasta: z.string() });
+
+/** Tablero «Situación de la empresa»: lo que el motor ya calcula, compuesto para una sola empresa. */
+export const situationSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() })),
+  empresa: z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() }).nullable(),
+  motivo: z.string().nullable(),
+  indicadores: z
+    .object({
+      periodo: range,
+      periodo_comparacion: range.nullable(),
+      comparacion_completa: z.boolean(),
+      primer_apunte: z.string().nullable(),
+      bloques: z.array(
+        z.object({
+          id: z.string(),
+          titulo: z.string(),
+          indicadores: z.array(
+            z.object({
+              id: z.string(),
+              nombre: z.string(),
+              descripcion: z.string(),
+              formula: z.string(),
+              unidad: z.enum(["moneda", "porcentaje", "dias", "unidades", "veces", "mes", "meses"]),
+              sentido: z.enum(["sube_bueno", "sube_malo", "neutro"]),
+              foto_actual: z.boolean(),
+              valor: decimal.nullable(),
+              anterior: decimal.nullable(),
+              variacion: decimal.nullable(),
+              variacion_pct: decimal.nullable(),
+              lectura: reading,
+            }),
+          ),
+        }),
+      ),
+    })
+    .nullable(),
+  fiabilidad: z.object({
+    ultima_sincronizacion: z.string().nullable(),
+    cuadre_correcto: z.boolean(),
+    revision: z.object({ fecha: z.string(), cobertura: runSchema.shape.cobertura }).nullable(),
+  }),
+  atencion: z.object({
+    resumen: latestRunSchema.shape.hallazgos,
+    total: z.number().optional(),
+    principales: findingListSchema.shape.hallazgos,
+  }),
+  fiscal: z.object({
+    territorio: z.enum(TERRITORIES).nullable(),
+    obligaciones: z.number(),
+    por_estado: z.partialRecord(z.enum(Object.keys(OBLIGATION_STATE_LABELS) as [keyof typeof OBLIGATION_STATE_LABELS, ...(keyof typeof OBLIGATION_STATE_LABELS)[]]), z.number()),
+    declaraciones_cargadas: z.number(),
+  }),
+});
+export type Situation = z.infer<typeof situationSchema>;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -301,5 +301,30 @@ describe("marco fiscal que llega del motor", () => {
   it("rechaza un territorio o un estado de regla desconocidos", () => {
     expect(taxSettingsSchema.safeParse({ ...body.ajustes, territorio: "marte" }).success).toBe(false);
     expect(fiscalSchema.safeParse({ ...body, reglas: [{ ...rule, estado: "aprobada" }] }).success).toBe(false);
+  });
+});
+
+describe("situación de la empresa que llega del motor", () => {
+  const indicator = { id: "ingresos", nombre: "Ingresos", descripcion: "Ventas del periodo.", formula: "Movimiento de: - Ingresos", unidad: "moneda", sentido: "sube_bueno", foto_actual: false, valor: "3400", anterior: "1000", variacion: "2400", variacion_pct: "240", lectura: "mejora" };
+  const body = {
+    empresas: [{ id: 1, nombre: "Empresa Demo", moneda: "EUR" }],
+    empresa: { id: 1, nombre: "Empresa Demo", moneda: "EUR" },
+    motivo: null,
+    indicadores: { periodo: { desde: "2025-04-01", hasta: "2026-03-31" }, periodo_comparacion: { desde: "2024-04-01", hasta: "2025-03-31" }, comparacion_completa: true, primer_apunte: "2020-01-02", bloques: [{ id: "resultados", titulo: "Resultados", indicadores: [indicator] }] },
+    fiabilidad: { ultima_sincronizacion: "2026-11-26T08:59:50+00:00", cuadre_correcto: true, revision: null },
+    atencion: { resumen: { pendientes: 0, vencidos: 0, sin_responsable: 0 }, total: 0, principales: [] },
+    fiscal: { territorio: null, obligaciones: 3, por_estado: { pendiente: 3 }, declaraciones_cargadas: 0 },
+  };
+
+  it("acepta la respuesta del motor, con datos y sin ellos", () => {
+    expect(situationSchema.safeParse(body).success).toBe(true);
+    expect(situationSchema.safeParse({ ...body, empresas: [], empresa: null, indicadores: null, motivo: "Todavía no hay datos." }).success).toBe(true);
+  });
+
+  it("un indicador sin dato llega como null, no como cero, y los importes como cadenas", () => {
+    const block = (value: unknown) => ({ ...body, indicadores: { ...body.indicadores, bloques: [{ id: "r", titulo: "R", indicadores: [value] }] } });
+    expect(situationSchema.safeParse(block({ ...indicator, valor: null, variacion: null, variacion_pct: null, lectura: "no_evaluable" })).success).toBe(true);
+    expect(situationSchema.safeParse(block({ ...indicator, valor: 3400 })).success).toBe(false);
+    expect(situationSchema.safeParse(block({ ...indicator, lectura: "bien" })).success).toBe(false);
   });
 });

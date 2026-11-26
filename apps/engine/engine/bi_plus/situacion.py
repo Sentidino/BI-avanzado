@@ -1,0 +1,198 @@
+"""Tablero «Situación de la empresa» (Sentidiño BI+).
+
+Compone lo que el motor ya calcula para una persona con conocimientos medios de finanzas: no
+define métricas nuevas ni umbrales propios. Las cifras salen del catálogo de métricas (los
+últimos doce meses naturales frente a los doce anteriores), de la última revisión de controles,
+de los hallazgos y del marco fiscal. Siempre de una sola empresa: nunca se suman empresas.
+
+Si una cifra mejora o empeora lo decide el campo `sentido` del catálogo (que suba el periodo
+medio de cobro es peor; que suba el EBITDA es mejor), nunca el signo. No hay semáforos con
+umbrales inventados ni medias sectoriales.
+"""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from engine.bi_plus import audit, fiscal
+from engine.bi_plus.controls import data_cut
+from engine.bi_plus.errors import NotFound
+from engine.metrics.catalog import get_catalog
+from engine.metrics.periods import add_months, month_end
+from engine.metrics.query import PeriodIn, QueryIn, run_query
+
+# Indicadores del tablero, por bloque. Todos existen en el catálogo de métricas.
+INDICATORS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    (
+        "resultados",
+        "Resultados de los últimos doce meses",
+        ("ingresos", "margen_bruto_pct", "ebitda", "resultado_neto"),
+    ),
+    (
+        "liquidez",
+        "Caja y circulante",
+        ("tesoreria", "fondo_maniobra", "periodo_medio_cobro", "periodo_medio_pago"),
+    ),
+)
+TOP_FINDINGS = 3
+
+
+def reading(sense: str, value: str | None, previous: str | None) -> str:
+    """Qué significa la variación: mejora, empeora, igual, neutro o no evaluable."""
+    if value is None or previous is None:
+        return "no_evaluable"
+    difference = Decimal(value) - Decimal(previous)
+    if difference == 0:
+        return "igual"
+    if sense == "neutro":
+        return "neutro"
+    return "mejora" if (difference > 0) == (sense == "sube_bueno") else "empeora"
+
+
+def window(today: date) -> tuple[date, date]:
+    """Doce meses naturales, como en los paneles: del día 1 de hace once meses al fin de este."""
+    return add_months(today.replace(day=1), -11), month_end(today)
+
+
+def _companies(db: Session, tenant: uuid.UUID) -> list[dict[str, Any]]:
+    rows = db.execute(
+        text(
+            "SELECT empresa_id, nombre, moneda FROM mart.dim_empresa "
+            "WHERE tenant_id = :t ORDER BY nombre, empresa_id"
+        ),
+        {"t": tenant},
+    ).all()
+    return [{"id": int(r[0]), "nombre": r[1], "moneda": r[2]} for r in rows]
+
+
+def _indicators(db: Session, tenant: uuid.UUID, company: int, today: date) -> dict[str, Any]:
+    catalog = get_catalog()
+    start, end = window(today)
+    ids = [metric for _, _, metrics in INDICATORS for metric in metrics]
+    result = run_query(
+        db,
+        tenant,
+        catalog,
+        QueryIn(
+            metricas=ids,
+            periodo=PeriodIn(desde=start, hasta=end),
+            filtros={"empresa": [company]},
+            comparacion="anio_anterior",
+        ),
+    )
+    row = result["filas"][0] if result["filas"] else {"valores": {}, "comparacion": {}}
+    meta = result["metadatos"]
+    # Comparar doce meses con un año del que solo hay contabilidad parcial (o ninguna) daría
+    # una «mejora» falsa: sin el periodo anterior completo, no hay comparación.
+    # Vale que el primer apunte caiga dentro del primer mes del periodo anterior.
+    first = db.execute(
+        text("SELECT min(fecha) FROM mart.fact_asientos WHERE tenant_id = :t AND empresa_id = :c"),
+        {"t": tenant, "c": company},
+    ).scalar_one()
+    previous_period = meta["periodo_comparacion"]
+    complete = bool(
+        first
+        and previous_period
+        and first.replace(day=1) <= date.fromisoformat(previous_period["desde"])
+    )
+
+    def one(metric: str) -> dict[str, Any]:
+        info = meta["metricas"][metric]
+        value = row["valores"].get(metric)
+        previous = (row.get("comparacion") or {}).get(metric) if complete else None
+        variation = ((row.get("variacion") or {}).get(metric) or {}) if complete else {}
+        return {
+            "id": metric,
+            "nombre": info["nombre"],
+            "descripcion": catalog.metric(metric).descripcion,
+            "formula": info["formula"],
+            "unidad": info["unidad"],
+            "sentido": info["sentido"],
+            "foto_actual": info["foto_actual"],
+            "valor": value,
+            "anterior": previous,
+            "variacion": variation.get("absoluta"),
+            "variacion_pct": variation.get("porcentaje"),
+            "lectura": reading(info["sentido"], value, previous),
+        }
+
+    return {
+        "periodo": meta["periodo"],
+        "periodo_comparacion": previous_period,
+        "comparacion_completa": complete,
+        "primer_apunte": first.isoformat() if first else None,
+        "bloques": [
+            {"id": block, "titulo": title, "indicadores": [one(m) for m in metrics]}
+            for block, title, metrics in INDICATORS
+        ],
+    }
+
+
+def situacion(db: Session, tenant: uuid.UUID, today: date, company: int | None) -> dict[str, Any]:
+    companies = _companies(db, tenant)
+    cut = data_cut(db, tenant)
+    latest = audit.latest_run(db, tenant)
+    reliability = {
+        "ultima_sincronizacion": cut["fin"],
+        "cuadre_correcto": cut["cuadre_correcto"],
+        "revision": (
+            {
+                "fecha": latest["finalizado"] or latest["iniciado"],
+                "cobertura": latest["cobertura"],
+            }
+            if latest
+            else None
+        ),
+    }
+    tax = fiscal.matrix(db, tenant, today)
+    by_state: dict[str, int] = {}
+    for obligation in tax["obligaciones"]:
+        by_state[obligation["estado"]] = by_state.get(obligation["estado"], 0) + 1
+    tax_summary = {
+        "territorio": tax["ajustes"]["territorio"],
+        "obligaciones": len(tax["obligaciones"]),
+        "por_estado": by_state,
+        # Sin declaraciones cargadas todavía no se concilia nada.
+        "declaraciones_cargadas": 0,
+    }
+    if not companies:
+        return {
+            "empresas": [],
+            "empresa": None,
+            "motivo": "Todavía no hay datos: sincroniza con Odoo para ver la situación.",
+            "indicadores": None,
+            "fiabilidad": reliability,
+            "atencion": {"resumen": audit.findings_summary(db, tenant, today), "principales": []},
+            "fiscal": tax_summary,
+        }
+    chosen = next((c for c in companies if c["id"] == company), None) if company else companies[0]
+    if chosen is None:
+        raise NotFound("Esa empresa no existe.")
+    top = audit.list_findings(
+        db,
+        tenant,
+        states=list(audit.PENDING_STATES),
+        severities=[],
+        rules=[],
+        order="severidad",
+        page=1,
+        per_page=TOP_FINDINGS,
+        company=chosen["id"],
+    )
+    return {
+        "empresas": companies,
+        "empresa": chosen,
+        "motivo": None,
+        "indicadores": _indicators(db, tenant, chosen["id"], today),
+        "fiabilidad": reliability,
+        "atencion": {
+            "resumen": audit.findings_summary(db, tenant, today, chosen["id"]),
+            "total": top["total"],
+            "principales": top["hallazgos"],
+        },
+        "fiscal": tax_summary,
+    }
