@@ -10,7 +10,16 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, declaraciones, deuda, fiscal, parametros, plan, sociedades
+from engine.bi_plus import (
+    audit,
+    declaraciones,
+    deuda,
+    fiscal,
+    parametros,
+    plan,
+    resumen_fiscal,
+    sociedades,
+)
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
@@ -842,4 +851,18 @@ def cancel_debt_event(
         return {"ok": True}
     except audit.AuditError as error:
         db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/resumen")
+def fiscal_summary(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    ejercicio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> dict[str, Any]:
+    """Situación fiscal de una empresa y un ejercicio: declaraciones, deuda y controles."""
+    try:
+        return resumen_fiscal.resumen(db, tenant, date.today(), empresa, ejercicio)
+    except audit.AuditError as error:
         raise _raise(error) from error

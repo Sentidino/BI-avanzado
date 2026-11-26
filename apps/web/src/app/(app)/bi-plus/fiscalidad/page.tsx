@@ -5,19 +5,112 @@ import { Suspense } from "react";
 import { RuleActions, RuleForm } from "@/components/bi-plus/rule-forms";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getFiscal } from "@/lib/bi-plus";
+import { getFiscal, getFiscalSummary } from "@/lib/bi-plus";
 import { OBLIGATION_STATE_LABELS, RULE_STATUS_LABELS, TAX_LABELS, TERRITORY_LABELS } from "@/lib/bi-plus-labels";
 import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatEurosExact } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Fiscalidad" };
 
-async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
+const CONTROL_STATES = { conforme: "Conforme", incidencia: "Con incidencia", revision: "En revisión", no_probado: "No probado", no_aplica: "No aplica", sin_ejecutar: "Sin ejecutar" } as const;
+const PERIODS: Record<string, string> = { "1T": "1.er trimestre", "2T": "2.º trimestre", "3T": "3.er trimestre", "4T": "4.º trimestre", "0A": "Anual", "1P": "1.er pago fraccionado", "2P": "2.º pago fraccionado", "3P": "3.er pago fraccionado" };
+const periodLabel = (value: string) => PERIODS[value] ?? `Mes ${Number(value)}`;
+const DEBT_STATES = { saldada: "Saldada", pendiente: "Con saldo pendiente", exceso: "Pagado de más", sin_deuda: "Sin deuda a ingresar" } as const;
+
+/** Situación del ejercicio: lo que hay, cómo van los controles y, sobre todo, lo que falta para concluir. */
+async function Summary({ empresa, ejercicio }: { empresa?: number; ejercicio?: number }) {
+  const user = await getCurrentUser();
+  const loaded = await attempt(getFiscalSummary(user.tenantId, empresa, ejercicio));
+  if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/fiscalidad" />;
+  const data = loaded.data;
+  if (data.empresa === null) return null;
+  return (
+    <section aria-labelledby="situacion" className="grid gap-5">
+      <SectionTitle id="situacion" title={`Situación fiscal de ${data.empresa.nombre}, ejercicio ${data.ejercicio}`} lead="Lo que hay cargado, cómo van los controles fiscales y qué falta para poder concluir. Un control sin probar no es un control aprobado." />
+      {data.faltan.length > 0 ? (
+        <Alert>
+          <AlertTitle>Qué falta para poder concluir</AlertTitle>
+          <AlertDescription>
+            <ul className="mt-1 grid gap-1.5">
+              {data.faltan.map((item) => (
+                <li key={item.id}>
+                  {item.texto}{" "}
+                  <Link href={item.enlace} className="font-medium text-foreground underline underline-offset-4">
+                    Resolverlo
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <p className="text-sm text-muted-foreground">No falta ningún dato para evaluar los controles fiscales de este ejercicio.</p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {data.controles.map((control) => (
+          <div key={control.regla} className="rounded-xl border bg-card p-4 text-sm">
+            <p className="font-semibold">{control.regla}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{control.nombre ?? "Sin ejecutar"}</p>
+            <p className="mt-2 font-medium">{CONTROL_STATES[control.estado]}</p>
+            {control.hallazgos_abiertos > 0 ? (
+              <p className="text-[13px]">
+                {control.hallazgos_abiertos} hallazgo(s) abierto(s), {formatEurosExact(control.importe_abierto)} observados.{" "}
+                <Link href={`/bi-plus/hallazgos?regla=${control.regla}`} className="font-medium text-foreground underline underline-offset-4">
+                  Ver
+                </Link>
+              </p>
+            ) : null}
+            {control.motivo ? <p className="mt-1 text-xs text-muted-foreground">{control.motivo}</p> : null}
+          </div>
+        ))}
+      </div>
+      {data.periodos.length > 0 ? (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[700px] text-sm">
+            <caption className="sr-only">Declaraciones y deuda por periodo</caption>
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b">
+                <th scope="col" className="px-4 py-2 font-medium">Modelo y periodo</th>
+                <th scope="col" className="px-4 py-2 font-medium">Declaración que vale</th>
+                <th scope="col" className="px-4 py-2 font-medium">Deuda</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.periodos.map((period) => (
+                <tr key={`${period.modelo}-${period.periodo}`} className="border-b align-top last:border-0">
+                  <th scope="row" className="px-4 py-3 text-left font-medium">
+                    Modelo {period.modelo} · {periodLabel(period.periodo)}
+                  </th>
+                  <td className="px-4 py-3">{period.declaracion ? `${period.declaracion.tipo === "original" ? "Original" : period.declaracion.tipo === "sustitutiva" ? "Sustitutiva" : "Complementaria"} presentada el ${formatDate(period.declaracion.fecha_presentacion)}` : "Todas anuladas"}</td>
+                  <td className="px-4 py-3">
+                    {period.deuda ? (
+                      <>
+                        {DEBT_STATES[period.deuda.estado]}
+                        {period.deuda.saldo !== null && period.deuda.estado === "pendiente" ? `: ${formatEurosExact(period.deuda.saldo)}` : ""}
+                        {Number(period.deuda.pendiente_de_acreditar) > 0 ? <span className="block text-xs text-muted-foreground">Pendiente de acreditar: {formatEurosExact(period.deuda.pendiente_de_acreditar)}</span> : null}
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">Lo declarado a ingresar es desconocido</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {data.nota ? <p className="max-w-[75ch] text-[13px] text-muted-foreground">{data.nota}</p> : null}
+    </section>
+  );
+}
+
+async function Fiscal({ search }: { search: Promise<{ empresa?: string; ejercicio?: string }> }) {
   const params = await search;
   const user = await getCurrentUser();
   const wanted = Number.parseInt(params.empresa ?? "", 10);
+  const wantedYear = Number.parseInt(params.ejercicio ?? "", 10);
   const loaded = await attempt(getFiscal(user.tenantId, Number.isInteger(wanted) && wanted >= 0 ? wanted : undefined));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/fiscalidad" />;
   const { empresas, empresa, perfil: ajustes, obligaciones, reglas } = loaded.data;
@@ -41,6 +134,7 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
           </button>
         </form>
       ) : null}
+      {empresa ? <Summary empresa={empresa.id} ejercicio={Number.isInteger(wantedYear) && wantedYear >= 2000 && wantedYear <= 2100 ? wantedYear : undefined} /> : null}
       {empresa === null ? (
         <Alert>
           <AlertTitle>Todavía no hay empresas</AlertTitle>
@@ -174,7 +268,7 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
+export default function Page({ searchParams }: { searchParams: Promise<{ empresa?: string; ejercicio?: string }> }) {
   return (
     <div className="grid gap-6">
       <PageHeader

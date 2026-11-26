@@ -50,3 +50,5 @@ Desde 05b-9 se concilian las retenciones del libro con los modelos 111 y 115 (F0
 Desde 05b-10 hay un puente del resultado contable al importe a ingresar del impuesto sobre sociedades, con ajustes con soporte, y el control F08 contra el modelo 200: ver [05b](05b-arquitectura.md).
 
 Desde 05b-12 se registran los pagos, compensaciones, aplazamientos y ajustes de cada deuda, con su evidencia: ver [05b](05b-arquitectura.md).
+
+Desde 05b-13, `/bi-plus/fiscalidad` empieza por la situación fiscal del ejercicio —lo que falta para concluir, los controles y la deuda— y el asistente la consulta con `fiscal_resumen`: ver [05b](05b-arquitectura.md).

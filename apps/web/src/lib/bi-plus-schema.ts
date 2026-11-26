@@ -658,3 +658,29 @@ export const taxDebtSchema = z.object({
   ),
 });
 export type TaxDebt = z.infer<typeof taxDebtSchema>;
+
+const controlState = z.enum(["conforme", "incidencia", "revision", "no_probado", "no_aplica", "sin_ejecutar"]);
+
+/** Situación fiscal de una empresa y un ejercicio: declaraciones, deuda, controles y lo que falta. */
+export const fiscalSummarySchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  ejercicio: z.number(),
+  perfil: taxProfileSchema.nullable(),
+  periodos: z.array(
+    z.object({
+      modelo: z.string(),
+      periodo: z.string(),
+      /** null: todas las declaraciones del periodo están anuladas. */
+      declaracion: z.object({ tipo: z.enum(["original", "sustitutiva", "complementaria"]), fecha_presentacion: z.string(), justificante: z.string().nullable(), versiones: z.number() }).nullable(),
+      /** null: no se sabe lo declarado a ingresar; nunca un cero. */
+      deuda: z.object({ estado: z.enum(["saldada", "pendiente", "exceso", "sin_deuda"]), declarado: decimal.nullable(), saldo: decimal.nullable(), pendiente_de_acreditar: decimal }).nullable(),
+    }),
+  ),
+  controles: z.array(z.object({ regla: z.string(), nombre: z.string().nullable(), estado: controlState, motivo: z.string().nullable(), hallazgos_abiertos: z.number(), importe_abierto: decimal })),
+  revision: z.object({ id: z.number(), fecha: z.string() }).nullable().optional(),
+  /** Lo que impide concluir, en el orden en que conviene resolverlo, con el enlace a donde se resuelve. */
+  faltan: z.array(z.object({ id: z.string(), texto: z.string(), enlace: z.string().regex(/^\/[a-z0-9/-]*$/) })),
+  nota: z.string().optional(),
+});
+export type FiscalSummary = z.infer<typeof fiscalSummarySchema>;

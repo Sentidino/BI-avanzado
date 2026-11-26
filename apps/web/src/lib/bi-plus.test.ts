@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { taxDebtSchema, boxMapsSchema, corporateBridgeSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { fiscalSummarySchema, taxDebtSchema, boxMapsSchema, corporateBridgeSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -462,5 +462,30 @@ describe("deuda tributaria que llega del motor", () => {
     expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, saldo: 1200 }] }).success).toBe(false);
     expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, eventos: [{ ...event, tipo: "condonacion" }] }] }).success).toBe(false);
     expect(taxDebtSchema.safeParse({ ...body, deudas: [{ ...debt, eventos: [{ ...event, estado: "cobrado" }] }] }).success).toBe(false);
+  });
+});
+
+describe("situación fiscal que llega del motor", () => {
+  const body = {
+    empresas: [{ id: 1, nombre: "Empresa Demo" }],
+    empresa: { id: 1, nombre: "Empresa Demo" },
+    ejercicio: 2025,
+    perfil: { vigente_desde: null, territorio: null, criterio_caja: null, sii: null, prorrata: null, actualizado: null },
+    periodos: [{ modelo: "303", periodo: "3T", declaracion: { tipo: "original", fecha_presentacion: "2025-10-20", justificante: null, versiones: 1 }, deuda: null }],
+    controles: [{ regla: "F04", nombre: "Libro de IVA contra la declaración del 303", estado: "no_probado", motivo: "Falta indicar las casillas.", hallazgos_abiertos: 0, importe_abierto: "0.00" }],
+    revision: { id: 1, fecha: "2026-11-27T10:00:00+00:00" },
+    faltan: [{ id: "territorio", texto: "Indica el territorio fiscal de la empresa.", enlace: "/ajustes/fiscalidad" }],
+    nota: "Un control «no probado» no es un control aprobado.",
+  };
+
+  it("acepta una situación con controles sin probar, una deuda desconocida y lo que falta", () => {
+    expect(fiscalSummarySchema.safeParse(body).success).toBe(true);
+    expect(fiscalSummarySchema.safeParse({ ...body, empresas: [], empresa: null, perfil: null, periodos: [], controles: [], faltan: [] }).success).toBe(true);
+  });
+
+  it("rechaza enlaces que salgan de la aplicación y estados de control inventados", () => {
+    expect(fiscalSummarySchema.safeParse({ ...body, faltan: [{ id: "x", texto: "x", enlace: "https://example.com" }] }).success).toBe(false);
+    expect(fiscalSummarySchema.safeParse({ ...body, controles: [{ ...body.controles[0], estado: "aprobado" }] }).success).toBe(false);
+    expect(fiscalSummarySchema.safeParse({ ...body, controles: [{ ...body.controles[0], importe_abierto: 210 }] }).success).toBe(false);
   });
 });

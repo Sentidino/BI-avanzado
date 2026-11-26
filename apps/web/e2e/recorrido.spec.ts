@@ -271,6 +271,11 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.goto("/bi-plus");
   await adminNav.getByRole("link", { name: "Fiscalidad" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
+  // Situación fiscal del ejercicio: antes que nada, lo que falta para poder concluir.
+  await expect(page.getByText("Qué falta para poder concluir", { exact: true })).toBeVisible();
+  await expect(page.getByText(/No hay declaraciones cargadas del ejercicio/)).toBeVisible();
+  await expect(page.getByText("F04", { exact: true })).toBeVisible();
+  await expect(page.getByText("Un control sin probar no es un control aprobado.")).toBeVisible();
   const iva = page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ });
   await expect(iva).toContainText("Sin regla verificada");
   await expect(iva).toContainText("No verificada"); // sin fecha límite inventada

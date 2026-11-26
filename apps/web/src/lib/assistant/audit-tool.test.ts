@@ -29,9 +29,10 @@ vi.mock("@/lib/bi-plus", () => ({
   getFiscal: vi.fn(),
   getSituation: vi.fn(),
   getRecommendations: vi.fn(),
+  getFiscalSummary: vi.fn(),
 }));
 
-import { getDiagnostic, getFinding, getFiscal, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
+import { getDiagnostic, getFinding, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
 
 import { TOOLS, newToolContext, runTool } from "./tools";
 
@@ -92,12 +93,12 @@ describe("herramienta auditoria del asistente", () => {
 
   it("quien solo ve su cartera comercial no accede a nada de BI+", async () => {
     state.scope.comercial = 7;
-    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones"] as const) {
+    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones", "fiscal_resumen"] as const) {
       const result = await runTool("auditoria", { tipo }, newToolContext("t1"));
       expect(result.isError, tipo).toBe(true);
       expect(result.content).toContain("No disponible para este usuario");
     }
-    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations, getFiscalSummary]) expect(fn).not.toHaveBeenCalled();
   });
 
   it("sin acceso al módulo, el error del motor llega como «no disponible»", async () => {
@@ -170,5 +171,30 @@ describe("herramienta auditoria del asistente", () => {
     expect(output.recomendaciones[0].evidencias[0]).toEqual({ nombre: "Fondo de maniobra", unidad: "moneda", valor: "-1200.50", lectura: "empeora" });
     expect(output.no_evaluables).toHaveLength(1);
     expect(JSON.stringify(output)).not.toMatch(/ahorro_estimado|beneficio/);
+  });
+
+  it("la situación fiscal cuenta lo que falta, no da por aprobado un control sin probar y no inventa un cero", async () => {
+    vi.mocked(getFiscalSummary).mockResolvedValue({
+      empresas: [{ id: 1, nombre: "Empresa Demo" }],
+      empresa: { id: 1, nombre: "Empresa Demo" },
+      ejercicio: 2025,
+      perfil: { vigente_desde: "2000-01-01", territorio: "peninsula_baleares", criterio_caja: null, sii: null, prorrata: null, actualizado: "2026-11-27T10:00:00+00:00" },
+      periodos: [{ modelo: "111", periodo: "2T", declaracion: { tipo: "original", fecha_presentacion: "2026-07-20", justificante: null, versiones: 1 }, deuda: null }],
+      controles: [{ regla: "F04", nombre: null, estado: "sin_ejecutar", motivo: null, hallazgos_abiertos: 0, importe_abierto: "0.00" }],
+      revision: null,
+      faltan: [{ id: "revision", texto: "Todavía no se ha ejecutado ninguna revisión.", enlace: "/bi-plus" }],
+      nota: "x",
+    } as never);
+    const context = newToolContext("t1");
+    const result = await runTool("auditoria", { tipo: "fiscal_resumen", empresa: 1, ejercicio: 2025 }, context);
+    expect(result.isError).toBe(false);
+    expect(getFiscalSummary).toHaveBeenCalledWith("t1", 1, 2025);
+    const output = JSON.parse(result.content);
+    expect(output.que_falta_para_concluir).toEqual(["Todavía no se ha ejecutado ninguna revisión."]);
+    expect(output.controles_fiscales[0].estado).toBe("sin_ejecutar");
+    expect(output.periodos[0].deuda).toContain("desconocido: no es cero");
+    expect(output.nota).toContain("no afirma cumplimiento ni vencimiento");
+    expect(context.data).toHaveLength(1);
+    expect((await runTool("auditoria", { tipo: "fiscal_resumen", ejercicio: 1999 }, newToolContext("t1"))).isError).toBe(true);
   });
 });

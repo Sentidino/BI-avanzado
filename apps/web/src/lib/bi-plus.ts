@@ -13,6 +13,8 @@ import {
   boxMapsSchema,
   corporateBridgeSchema,
   taxDebtSchema,
+  fiscalSummarySchema,
+  type FiscalSummary,
   type TaxDebt,
   type CorporateBridge,
   type BoxMaps,
@@ -303,4 +305,13 @@ export async function createDebtEvent(tenantId: string, userId: string, body: Re
 export async function cancelDebtEvent(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch(`/bi-plus/fiscal/deuda/eventos/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
+}
+
+export async function getFiscalSummary(tenantId: string, empresa?: number, ejercicio?: number): Promise<FiscalSummary> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  if (empresa !== undefined) params.set("empresa", String(empresa));
+  if (ejercicio !== undefined) params.set("ejercicio", String(ejercicio));
+  const query = params.size ? `?${params}` : "";
+  return parse(fiscalSummarySchema, await engineFetch(`/bi-plus/fiscal/resumen${query}`, { tenantId, timeoutMs: 30_000 }), "la situación fiscal");
 }
