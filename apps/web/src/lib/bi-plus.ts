@@ -4,6 +4,8 @@ import {
   fiscalSchema,
   situationSchema,
   type Situation,
+  recommendationsSchema,
+  type Recommendations,
   taxRuleSchema,
   taxSettingsSchema,
   actionSchema,
@@ -196,4 +198,15 @@ export async function getSituation(tenantId: string, empresa?: number): Promise<
   await requireModuleData("bi_plus");
   const query = empresa === undefined ? "" : `?empresa=${empresa}`;
   return parse(situationSchema, await engineFetch(`/bi-plus/situacion${query}`, { tenantId, timeoutMs: 30_000 }), "la situación de la empresa");
+}
+
+export async function getRecommendations(tenantId: string, empresa?: number): Promise<Recommendations> {
+  await requireModuleData("bi_plus");
+  const query = empresa === undefined ? "" : `?empresa=${empresa}`;
+  return parse(recommendationsSchema, await engineFetch(`/bi-plus/recomendaciones${query}`, { tenantId, timeoutMs: 30_000 }), "las recomendaciones");
+}
+
+export async function recommendationToAction(tenantId: string, id: string, empresa: number): Promise<ImprovementAction> {
+  await requireModuleData("bi_plus");
+  return parse(actionSchema, await engineFetch(`/bi-plus/recomendaciones/${encodeURIComponent(id)}/accion`, { tenantId, method: "POST", body: { empresa } }), "la acción");
 }

@@ -1,0 +1,245 @@
+# Recomendaciones del tablero «Mejoras y recomendaciones» de Sentidiño BI+.
+#
+# Son datos, no código. Cada recomendación se muestra solo si TODAS sus condiciones se cumplen
+# sobre hechos que calcula el motor para una empresa; si falta algún hecho, queda «no evaluable».
+# Las condiciones son objetivas (un saldo negativo, un indicador que empeora frente a los doce
+# meses anteriores, un recuento mayor que cero): no hay umbrales ni medias del sector.
+# Los textos no llevan importes: las cifras las pone el motor como evidencia.
+#
+# Operadores: negativo, positivo, verdadero, falso, empeora, mayor_que (otro hecho), menor_que.
+version: 1
+recomendaciones:
+  - id: REC-DAT-01
+    rol: auditor
+    area: fiabilidad
+    prioridad: alta
+    titulo: Resolver las diferencias de cuadre con Odoo antes de decidir
+    condiciones:
+      - {hecho: cuadre_correcto, es: falso}
+    por_que: La copia de los datos no coincide con Odoo. Hasta que cuadre, cualquier cifra de este tablero puede estar incompleta.
+    acciones:
+      - Abrir Ajustes > Datos y localizar qué comprobación de cuadre falla.
+      - Repetir la sincronización; si la diferencia sigue, avisar a Sentidiño con el detalle.
+      - No tomar decisiones con estas cifras hasta que el cuadre sea correcto.
+    como_medir: El cuadre con Odoo vuelve a ser correcto tras una sincronización.
+    limitaciones: El cuadre compara totales; que cuadre no demuestra que la contabilidad de Odoo sea correcta.
+    enlace: /ajustes/datos
+
+  - id: REC-DAT-02
+    rol: auditor
+    area: fiabilidad
+    prioridad: media
+    titulo: Lanzar la primera revisión contable
+    condiciones:
+      - {hecho: hay_revision, es: falso}
+    por_que: Todavía no se ha ejecutado ningún control sobre la contabilidad, así que no se sabe si hay errores que afecten a las cifras.
+    acciones:
+      - Abrir el Centro de auditoría y lanzar una revisión.
+      - Repasar los hallazgos que genere, empezando por los de mayor gravedad.
+    como_medir: Existe una revisión completada y sus hallazgos tienen responsable.
+    limitaciones: La revisión solo cubre los controles implementados; los demás quedan sin resultado.
+    enlace: /bi-plus
+
+  - id: REC-DAT-03
+    rol: auditor
+    area: fiabilidad
+    prioridad: media
+    titulo: Vincular el coste de ventas a los productos
+    condiciones:
+      - {hecho: ventas_sin_coste, es: positivo}
+    por_que: Parte de las ventas no tiene un coste de ventas vinculado a su producto. Sin ese vínculo no se puede saber qué productos ganan o pierden dinero.
+    acciones:
+      - Revisar en el Diagnóstico de negocio qué productos aparecen sin coste.
+      - Comprobar en Odoo la valoración de inventario y la cuenta de coste de esos productos.
+      - Decidir con la asesoría contable si el coste debe contabilizarse por producto.
+    como_medir: Aumenta el porcentaje de ventas con coste vinculado en el Diagnóstico de negocio.
+    limitaciones: En empresas de servicios puede no haber coste de ventas por producto; entonces esta recomendación no aplica.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-AUD-01
+    rol: auditor
+    area: control
+    prioridad: alta
+    titulo: Resolver o reprogramar los hallazgos fuera de plazo
+    condiciones:
+      - {hecho: hallazgos_vencidos, es: positivo}
+    por_que: Hay hallazgos de la revisión contable cuya fecha comprometida ya ha pasado. Un hallazgo sin cerrar puede seguir distorsionando las cuentas.
+    acciones:
+      - Abrir Hallazgos y filtrar los que están fuera de plazo.
+      - Con cada responsable, cerrarlo con su evidencia o fijar una fecha nueva y realista.
+    como_medir: No queda ningún hallazgo fuera de plazo.
+    limitaciones: El plazo lo fija la empresa; no es un plazo legal.
+    enlace: /bi-plus/hallazgos
+
+  - id: REC-AUD-02
+    rol: auditor
+    area: control
+    prioridad: media
+    titulo: Asignar responsable a los hallazgos que no lo tienen
+    condiciones:
+      - {hecho: hallazgos_sin_responsable, es: positivo}
+    por_que: Un hallazgo sin responsable ni fecha no lo resuelve nadie.
+    acciones:
+      - Abrir Hallazgos y asignar a cada uno una persona y una fecha.
+      - Empezar por los de gravedad crítica y alta.
+    como_medir: Todos los hallazgos por resolver tienen responsable y vencimiento.
+    limitaciones: Asignar no resuelve; hay que seguir el vencimiento.
+    enlace: /bi-plus/hallazgos
+
+  - id: REC-FIS-01
+    rol: auditor
+    area: fiscal
+    prioridad: alta
+    titulo: Indicar el territorio fiscal de la empresa
+    condiciones:
+      - {hecho: territorio_indicado, es: falso}
+    por_que: Sin territorio fiscal no se puede evaluar ninguna regla tributaria, porque las normas cambian entre territorio común, Canarias, Ceuta y Melilla y los territorios forales.
+    acciones:
+      - Confirmar el territorio con la asesoría fiscal.
+      - Indicarlo en Ajustes > Fiscalidad.
+    como_medir: La pantalla de Fiscalidad muestra el territorio y deja de estar todo en revisión humana.
+    limitaciones: Indicar el territorio no verifica ninguna obligación; solo permite evaluarlas.
+    enlace: /ajustes/fiscalidad
+
+  - id: REC-RES-01
+    rol: consultor
+    area: resultados
+    prioridad: alta
+    titulo: Analizar por qué la empresa pierde dinero
+    condiciones:
+      - {hecho: resultado_neto, es: negativo}
+    por_que: El resultado neto de los últimos doce meses es negativo. Sostenido en el tiempo, reduce el patrimonio y la capacidad de financiarse.
+    acciones:
+      - Separar en Resultados qué parte viene de la explotación (EBITDA) y qué parte de amortizaciones, intereses e impuestos.
+      - Revisar en el Diagnóstico de negocio el efecto de precio, volumen y mezcla en las ventas.
+      - Preparar con gerencia un plan de medidas con responsable, fecha y efecto esperado.
+    como_medir: Resultado neto de los últimos doce meses.
+    limitaciones: Un resultado negativo puede deberse a un hecho puntual (una provisión, una inversión); hay que mirar el detalle antes de concluir.
+    enlace: /resultados
+
+  - id: REC-RES-02
+    rol: consultor
+    area: resultados
+    prioridad: alta
+    titulo: Recuperar un EBITDA positivo
+    condiciones:
+      - {hecho: ebitda, es: negativo}
+    por_que: La actividad ordinaria no cubre sus gastos antes de amortizaciones, intereses e impuestos. Es la señal más directa de que el negocio consume caja.
+    acciones:
+      - Comparar el margen bruto con los gastos de personal y otros gastos de explotación.
+      - Calcular en el Diagnóstico de negocio las ventas necesarias para cubrir costes.
+      - Decidir medidas de precio, de coste de ventas o de estructura, y cuantificarlas en el Plan de mejora.
+    como_medir: EBITDA de los últimos doce meses.
+    limitaciones: El EBITDA depende de que las cuentas estén bien asignadas a sus líneas en el plan de cuentas.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-RES-03
+    rol: consultor
+    area: resultados
+    prioridad: media
+    titulo: Revisar la caída del margen bruto
+    condiciones:
+      - {hecho: margen_bruto_pct, es: empeora}
+    por_que: De cada euro vendido queda menos después del coste de ventas que hace un año. Si no se corrige, vender más no mejora el resultado.
+    acciones:
+      - Ver en el Diagnóstico de negocio si la caída viene del precio, de la mezcla de productos o del coste.
+      - Revisar las tarifas y los descuentos de los productos con más peso.
+      - Renegociar con los proveedores principales o buscar alternativas.
+    como_medir: Margen bruto (%) de los últimos doce meses frente a los doce anteriores.
+    limitaciones: Si el coste de ventas no se contabiliza de forma regular, el margen de un periodo puede no ser comparable con el anterior.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-RES-04
+    rol: consultor
+    area: resultados
+    prioridad: media
+    titulo: Entender la caída de los ingresos
+    condiciones:
+      - {hecho: ingresos, es: empeora}
+    por_que: La empresa ha facturado menos en los últimos doce meses que en los doce anteriores.
+    acciones:
+      - Descomponer la variación en el Diagnóstico de negocio en volumen, precio, mezcla, productos nuevos y retirados.
+      - Revisar en Ventas qué clientes han comprado menos o han dejado de comprar.
+      - Contrastar con la cartera comercial si hay oportunidades que compensen la caída.
+    como_medir: Ingresos de los últimos doce meses frente a los doce anteriores.
+    limitaciones: La comparación es de la empresa consigo misma; no dice si el mercado ha caído más o menos.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-RES-05
+    rol: consultor
+    area: resultados
+    prioridad: alta
+    titulo: Las ventas no alcanzan el punto de equilibrio
+    condiciones:
+      - {hecho: punto_equilibrio, es: mayor_que, otro: ventas}
+    por_que: Con la estructura de costes actual, las ventas de los últimos doce meses no cubren los costes fijos.
+    acciones:
+      - Revisar en el Diagnóstico de negocio la tasa de contribución y los costes tratados como fijos.
+      - Valorar qué combinación de más ventas, más margen o menos costes fijos cierra la diferencia.
+      - Llevar las medidas elegidas al Plan de mejora con su cuantificación.
+    como_medir: Diferencia entre las ventas y el punto de equilibrio en el Diagnóstico de negocio.
+    limitaciones: El punto de equilibrio usa una convención (coste de ventas variable; personal, otros gastos y amortizaciones fijos) que no está validada para esta empresa.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-LIQ-01
+    rol: consultor
+    area: liquidez
+    prioridad: alta
+    titulo: Corregir el fondo de maniobra negativo
+    condiciones:
+      - {hecho: fondo_maniobra, es: negativo}
+    por_que: Las deudas a corto plazo superan a lo que la empresa puede convertir en dinero a corto plazo. Hay riesgo de tensión de tesorería.
+    acciones:
+      - Revisar en Tesorería la previsión a 13 semanas y los vencimientos próximos.
+      - Acelerar el cobro de las facturas vencidas de clientes.
+      - Valorar con el banco pasar deuda de corto a largo plazo.
+    como_medir: Fondo de maniobra al cierre de cada mes.
+    limitaciones: En algunos negocios que cobran al contado y pagan a plazo, un fondo de maniobra negativo es estructural y no indica un problema.
+    enlace: /tesoreria
+
+  - id: REC-LIQ-02
+    rol: consultor
+    area: liquidez
+    prioridad: media
+    titulo: Acortar el plazo de cobro, que ha aumentado
+    condiciones:
+      - {hecho: periodo_medio_cobro, es: empeora}
+    por_que: La empresa tarda más días en cobrar que hace un año. Cada día de más es dinero que financia a los clientes.
+    acciones:
+      - Ver en Clientes y cobros las facturas vencidas y quién concentra el retraso.
+      - Fijar un calendario de reclamación y un responsable.
+      - Revisar las condiciones de pago de los clientes con más saldo.
+    como_medir: Periodo medio de cobro de los últimos doce meses.
+    limitaciones: El indicador usa el saldo de clientes con impuestos sobre ingresos sin impuestos, así que sobreestima ligeramente los días.
+    enlace: /clientes
+
+  - id: REC-LIQ-03
+    rol: consultor
+    area: liquidez
+    prioridad: media
+    titulo: La empresa cobra más tarde de lo que paga
+    condiciones:
+      - {hecho: periodo_medio_cobro, es: mayor_que, otro: periodo_medio_pago}
+    por_que: El plazo medio de cobro supera al de pago, así que la empresa adelanta de su caja la diferencia.
+    acciones:
+      - Estimar en el Diagnóstico de negocio cuánto capital liberaría cada día ganado.
+      - Negociar plazos con los proveedores principales, dentro de los límites legales de pago.
+      - Reducir el plazo de cobro con anticipos, domiciliación o descuento por pronto pago.
+    como_medir: Diferencia entre el periodo medio de cobro y el de pago.
+    limitaciones: Ambos periodos son aproximaciones contables; el plazo de pago a proveedores tiene límites legales que debe confirmar la asesoría.
+    enlace: /bi-plus/diagnostico
+
+  - id: REC-LIQ-04
+    rol: consultor
+    area: liquidez
+    prioridad: media
+    titulo: Vigilar la caída de la caja
+    condiciones:
+      - {hecho: tesoreria, es: empeora}
+    por_que: Hay menos dinero en caja y bancos que hace un año.
+    acciones:
+      - Revisar en el informe de flujo de caja si la caída viene de la actividad, de inversiones o de devolver deuda.
+      - Comprobar la previsión de tesorería a 13 semanas.
+    como_medir: Saldo de caja y bancos al cierre de cada mes.
+    limitaciones: Una caída de caja por inversión o por amortizar deuda no es necesariamente mala.
+    enlace: /tesoreria

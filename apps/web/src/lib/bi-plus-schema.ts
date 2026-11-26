@@ -383,3 +383,41 @@ export const situationSchema = z.object({
   }),
 });
 export type Situation = z.infer<typeof situationSchema>;
+
+const company = z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() });
+const evidence = z.object({
+  hecho: z.string(),
+  nombre: z.string(),
+  unidad: z.enum(["moneda", "porcentaje", "dias", "unidades", "booleano"]),
+  valor: z.union([decimal, z.boolean()]).nullable(),
+  lectura: reading.nullable(),
+  motivo: z.string().nullable(),
+});
+export type Evidence = z.infer<typeof evidence>;
+
+/** Tablero «Mejoras y recomendaciones»: catálogo evaluado por el motor sobre los hechos de una empresa. */
+export const recommendationsSchema = z.object({
+  empresas: z.array(company),
+  empresa: company.nullable(),
+  motivo: z.string().nullable(),
+  periodo: range.optional(),
+  evaluadas: z.number(),
+  recomendaciones: z.array(
+    z.object({
+      id: z.string(),
+      rol: z.enum(["consultor", "auditor"]),
+      area: z.enum(["resultados", "liquidez", "fiabilidad", "control", "fiscal"]),
+      prioridad: z.enum(LEVELS),
+      titulo: z.string(),
+      por_que: z.string(),
+      acciones: z.array(z.string()),
+      como_medir: z.string(),
+      limitaciones: z.string(),
+      enlace: z.string().regex(/^\/[a-z0-9/-]*$/),
+      evidencias: z.array(evidence),
+      accion_id: z.number().nullable(),
+    }),
+  ),
+  no_evaluables: z.array(z.object({ id: z.string(), titulo: z.string(), motivo: z.string() })),
+});
+export type Recommendations = z.infer<typeof recommendationsSchema>;

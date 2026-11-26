@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from engine.bi_plus import audit, fiscal, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
+from engine.bi_plus.recomendaciones import recomendaciones, to_action
 from engine.bi_plus.situacion import situacion
 from engine.routers.odoo import Db, TenantId
 
@@ -439,4 +440,33 @@ def company_status(
     try:
         return situacion(db, tenant, date.today(), empresa)
     except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.get("/recomendaciones")
+def recommendations(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Recomendaciones del catálogo que aplican hoy a una empresa, con su evidencia."""
+    try:
+        return recomendaciones(db, tenant, date.today(), empresa)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+class RecommendationActionBody(BaseModel):
+    empresa: int = Field(ge=0)
+
+
+@router.post("/recomendaciones/{recommendation_id}/accion")
+def recommendation_to_action(
+    tenant: TenantId, db: Db, recommendation_id: str, body: RecommendationActionBody
+) -> dict[str, Any]:
+    """Crea en el plan de mejora la acción de una recomendación vigente (una sola vez)."""
+    try:
+        result = to_action(db, tenant, date.today(), body.empresa, recommendation_id)
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
         raise _raise(error) from error
