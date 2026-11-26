@@ -169,6 +169,22 @@ function answer(body, res) {
       : "Todavía no se ha ejecutado ninguna revisión: ningún control está conforme.";
     return reply(res, [{ type: "text", text: `${text}\n\nPreguntas de seguimiento:\n- ¿Qué hallazgos hay pendientes?\n- ¿Qué dice el plan de mejora?` }], "end_turn");
   }
+  // Tablero de gerencia: como consultor y auditor, lee las recomendaciones que calcula el motor.
+  if (question.includes("mejorar primero")) {
+    if (results.length === 0) {
+      return reply(res, [{ type: "tool_use", name: "auditoria", input: { tipo: "recomendaciones" } }], "tool_use");
+    }
+    let data = null;
+    try {
+      data = JSON.parse(String(results[0].content));
+    } catch {
+      data = null;
+    }
+    const first = data?.recomendaciones?.[0];
+    const onBoard = question.includes("Mejoras y recomendaciones (tablero de gerencia");
+    const text = first ? `${onBoard ? "Como consultor, empezaría" : "Empezaría"} por esto: ${first.titulo}. ${first.por_que}` : "Hoy no aplica ninguna recomendación del catálogo.";
+    return reply(res, [{ type: "text", text: `${text}\n\nPreguntas de seguimiento:\n- ¿Cómo sabré si ha funcionado?\n- ¿Qué no se ha podido evaluar?` }], "end_turn");
+  }
   if (results.length === 0) {
     return reply(res, [{ type: "tool_use", name: "consultar", input: { metricas: ["ingresos", "ebitda"], periodo, granularidad: "mes" } }], "tool_use");
   }

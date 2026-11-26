@@ -27,9 +27,11 @@ vi.mock("@/lib/bi-plus", () => ({
   getPlan: vi.fn(),
   getDiagnostic: vi.fn(),
   getFiscal: vi.fn(),
+  getSituation: vi.fn(),
+  getRecommendations: vi.fn(),
 }));
 
-import { getDiagnostic, getFinding, getFiscal, getLatestRun, getPlan, listFindings } from "@/lib/bi-plus";
+import { getDiagnostic, getFinding, getFiscal, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
 
 import { TOOLS, newToolContext, runTool } from "./tools";
 
@@ -90,12 +92,12 @@ describe("herramienta auditoria del asistente", () => {
 
   it("quien solo ve su cartera comercial no accede a nada de BI+", async () => {
     state.scope.comercial = 7;
-    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal"] as const) {
+    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones"] as const) {
       const result = await runTool("auditoria", { tipo }, newToolContext("t1"));
       expect(result.isError, tipo).toBe(true);
       expect(result.content).toContain("No disponible para este usuario");
     }
-    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations]) expect(fn).not.toHaveBeenCalled();
   });
 
   it("sin acceso al módulo, el error del motor llega como «no disponible»", async () => {
@@ -110,5 +112,63 @@ describe("herramienta auditoria del asistente", () => {
     expect((await runTool("auditoria", { tipo: "hallazgos", limite: 500 }, newToolContext("t1"))).isError).toBe(true);
     expect((await runTool("auditoria", { tipo: "hallazgos", regla: "'; DROP" }, newToolContext("t1"))).isError).toBe(true);
     expect((await runTool("auditoria", { tipo: "resumen", extra: 1 }, newToolContext("t1"))).isError).toBe(true);
+  });
+
+  const company = { id: 2, nombre: "Filial Lisboa", moneda: "EUR" };
+  const situation = {
+    empresas: [{ id: 1, nombre: "Empresa Demo", moneda: "EUR" }, company],
+    empresa: company,
+    motivo: null,
+    indicadores: {
+      periodo: { desde: "2026-01-01", hasta: "2026-12-31" },
+      periodo_comparacion: { desde: "2025-01-01", hasta: "2025-12-31" },
+      comparacion_completa: true,
+      primer_apunte: "2025-01-20",
+      bloques: [{ id: "liquidez", titulo: "Caja y circulante", indicadores: [{ id: "fondo_maniobra", nombre: "Fondo de maniobra", descripcion: "Activo corriente menos pasivo corriente.", formula: "Saldo de…", unidad: "moneda", sentido: "sube_bueno", foto_actual: false, valor: "-1200.50", anterior: "300", variacion: "-1500.50", variacion_pct: "-500.1667", lectura: "empeora" }] }],
+    },
+    fiabilidad: { ultima_sincronizacion: "2026-11-26T08:00:00+00:00", cuadre_correcto: true, revision: null },
+    atencion: { resumen: { pendientes: 0, vencidos: 0, sin_responsable: 0 }, total: 0, principales: [] },
+    fiscal: { territorio: null, obligaciones: 8, por_estado: { pendiente: 8 }, declaraciones_cargadas: 0 },
+  };
+
+  it("la situación es de una sola empresa y conserva las cifras exactas y su lectura", async () => {
+    vi.mocked(getSituation).mockResolvedValue(situation as never);
+    const context = newToolContext("t1");
+    const result = await runTool("auditoria", { tipo: "situacion", empresa: 2 }, context);
+    expect(result.isError).toBe(false);
+    expect(getSituation).toHaveBeenCalledWith("t1", 2);
+    const output = JSON.parse(result.content);
+    expect(output.empresa).toEqual(company);
+    expect(output.indicadores[0]).toMatchObject({ id: "fondo_maniobra", valor: "-1200.50", anterior: "300", lectura: "empeora", que_es: "Activo corriente menos pasivo corriente." });
+    expect(output.fiabilidad.revision).toBeNull();
+    expect(context.data).toHaveLength(1);
+  });
+
+  it("sin año anterior completo, la situación no ofrece periodo de comparación", async () => {
+    vi.mocked(getSituation).mockResolvedValue({ ...situation, indicadores: { ...situation.indicadores, comparacion_completa: false } } as never);
+    const output = JSON.parse((await runTool("auditoria", { tipo: "situacion" }, newToolContext("t1"))).content);
+    expect(getSituation).toHaveBeenCalledWith("t1", undefined);
+    expect(output.periodo_comparacion).toBeNull();
+    expect(output.comparacion_completa).toBe(false);
+  });
+
+  it("las recomendaciones llegan con su evidencia, sin importes de ahorro y con las no evaluables", async () => {
+    vi.mocked(getRecommendations).mockResolvedValue({
+      empresas: [company],
+      empresa: company,
+      motivo: null,
+      periodo: { desde: "2026-01-01", hasta: "2026-12-31" },
+      evaluadas: 15,
+      recomendaciones: [
+        { id: "REC-LIQ-01", rol: "consultor", area: "liquidez", prioridad: "alta", titulo: "Corregir el fondo de maniobra negativo", por_que: "Riesgo de tensión de tesorería.", acciones: ["Revisar la previsión."], como_medir: "Fondo de maniobra.", limitaciones: "Puede ser estructural.", enlace: "/tesoreria", evidencias: [{ hecho: "fondo_maniobra", nombre: "Fondo de maniobra", unidad: "moneda", valor: "-1200.50", lectura: "empeora", motivo: null }], accion_id: 7 },
+      ],
+      no_evaluables: [{ id: "REC-AUD-01", titulo: "Resolver hallazgos fuera de plazo", motivo: "Todavía no hay ninguna revisión." }],
+    } as never);
+    const output = JSON.parse((await runTool("auditoria", { tipo: "recomendaciones", empresa: 2 }, newToolContext("t1"))).content);
+    expect(getRecommendations).toHaveBeenCalledWith("t1", 2);
+    expect(output.recomendaciones[0]).toMatchObject({ id: "REC-LIQ-01", papel: "consultor", ya_en_el_plan: true, que_hacer: ["Revisar la previsión."] });
+    expect(output.recomendaciones[0].evidencias[0]).toEqual({ nombre: "Fondo de maniobra", unidad: "moneda", valor: "-1200.50", lectura: "empeora" });
+    expect(output.no_evaluables).toHaveLength(1);
+    expect(JSON.stringify(output)).not.toMatch(/ahorro_estimado|beneficio/);
   });
 });

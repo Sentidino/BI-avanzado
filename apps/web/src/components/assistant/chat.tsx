@@ -26,6 +26,24 @@ const PAGES: Record<string, string> = {
   "/preguntar": "Preguntar",
 };
 
+/** Pantallas de Sentidiño BI+: el asistente responde como consultor y auditor. */
+const BI_PLUS_PAGES: Record<string, string> = {
+  "/bi-plus/situacion": "Situación de la empresa (tablero de gerencia de Sentidiño BI+)",
+  "/bi-plus/recomendaciones": "Mejoras y recomendaciones (tablero de gerencia de Sentidiño BI+)",
+  "/bi-plus": "Centro de auditoría (Sentidiño BI+)",
+  "/bi-plus/hallazgos": "Hallazgos (Sentidiño BI+)",
+  "/bi-plus/diagnostico": "Diagnóstico de negocio (Sentidiño BI+)",
+  "/bi-plus/plan": "Plan de mejora (Sentidiño BI+)",
+  "/bi-plus/fiscalidad": "Fiscalidad (Sentidiño BI+)",
+};
+
+const BI_PLUS_SUGGESTIONS = [
+  "¿Cómo está mi empresa, explicado de forma sencilla?",
+  "¿Qué tres cosas debería mejorar primero y por qué?",
+  "¿Puedo fiarme de estas cifras?",
+  "¿Qué significa el fondo de maniobra y cómo está el mío?",
+];
+
 const SUGGESTIONS = [
   "¿Cómo va el resultado este año frente al anterior?",
   "¿Qué clientes me deben más de 90 días?",
@@ -202,6 +220,10 @@ export function Chat({
   const context = () => {
     const state = parseFilters(Object.fromEntries(params.entries()), todayInMadrid());
     const onDashboard = pathname in PAGES && pathname !== "/preguntar";
+    if (pathname in BI_PLUS_PAGES) {
+      const company = params.get("empresa");
+      return { pagina: BI_PLUS_PAGES[pathname], ...(company && /^\d+$/.test(company) ? { empresa: company } : {}) };
+    }
     return {
       pagina: PAGES[pathname] ?? undefined,
       ...(onDashboard
@@ -278,7 +300,7 @@ export function Chat({
               enseñártelo.
             </p>
             <ul className="grid gap-2">
-              {SUGGESTIONS.map((suggestion) => (
+              {(pathname in BI_PLUS_PAGES ? BI_PLUS_SUGGESTIONS : SUGGESTIONS).map((suggestion) => (
                 <li key={suggestion}>
                   <button
                     type="button"

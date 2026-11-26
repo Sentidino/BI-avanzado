@@ -3,7 +3,7 @@
  * calculado el motor para que quepa en el contexto, conservando las cifras tal como vienen
  * (cadenas decimales exactas). Lo que no está evaluado se dice, nunca se rellena.
  */
-import type { AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, ImprovementPlan } from "@/lib/bi-plus-schema";
+import type { AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
 
 const EVIDENCE_ROWS = 10;
 const PRODUCT_ROWS = 5;
@@ -139,5 +139,58 @@ export function compactFiscal(data: FiscalOverview) {
     obligaciones: data.obligaciones.map((o) => ({ id: o.id, nombre: o.nombre, estado: o.estado, motivo: o.motivo, reglas: o.reglas, declaracion: o.declaracion, cumplimiento: o.cumplimiento, fecha_limite: o.fecha_limite })),
     reglas_registradas: byStatus,
     nota: "Control preventivo, no asesoramiento. Sin declaración cargada no hay cumplimiento ni fecha límite verificada.",
+  };
+}
+
+const TERMS = {
+  lectura: "«mejora» o «empeora» compara la empresa consigo misma (doce meses frente a los doce anteriores) según el sentido de cada indicador; «neutro» no se califica; «no_evaluable» significa que no hay dato o no hay año anterior completo con el que comparar.",
+};
+
+export function compactSituation(data: Situation) {
+  if (data.empresa === null || data.indicadores === null) {
+    return { empresa: null, motivo: data.motivo, empresas_disponibles: data.empresas, fiabilidad: data.fiabilidad };
+  }
+  return {
+    empresa: data.empresa,
+    empresas_disponibles: data.empresas,
+    nota: "Cifras de una sola empresa; nunca se suman empresas.",
+    periodo: data.indicadores.periodo,
+    periodo_comparacion: data.indicadores.comparacion_completa ? data.indicadores.periodo_comparacion : null,
+    comparacion_completa: data.indicadores.comparacion_completa,
+    primer_apunte_contable: data.indicadores.primer_apunte,
+    como_leer: TERMS.lectura,
+    indicadores: data.indicadores.bloques.flatMap((block) =>
+      block.indicadores.map((i) => ({ bloque: block.titulo, id: i.id, nombre: i.nombre, que_es: i.descripcion, formula: i.formula, unidad: i.unidad, valor: i.valor, anterior: i.anterior, variacion: i.variacion, variacion_pct: i.variacion_pct, lectura: i.lectura })),
+    ),
+    fiabilidad: data.fiabilidad,
+    hallazgos_por_resolver: data.atencion.resumen,
+    hallazgos_principales: data.atencion.principales.map((f) => ({ id: f.id, regla: f.regla, titulo: f.titulo, severidad: f.severidad, estado: f.estado, importe_observado: f.importe_observado, responsable: f.responsable, vence: f.vence })),
+    fiscal: { ...data.fiscal, nota: "Sin declaraciones cargadas no se concilia lo declarado con la contabilidad. Es control preventivo, no asesoramiento." },
+  };
+}
+
+export function compactRecommendations(data: Recommendations) {
+  return {
+    empresa: data.empresa,
+    empresas_disponibles: data.empresas,
+    motivo: data.motivo,
+    periodo: data.periodo ?? null,
+    evaluadas: data.evaluadas,
+    nota: "Recomendaciones de un catálogo fijo que el motor evalúa con condiciones objetivas. Ninguna lleva importe de ahorro: no lo estimes. «no_evaluables» no significa que no apliquen, sino que falta el dato.",
+    recomendaciones: data.recomendaciones.map((r) => ({
+      id: r.id,
+      papel: r.rol,
+      area: r.area,
+      prioridad: r.prioridad,
+      titulo: r.titulo,
+      por_que: r.por_que,
+      evidencias: r.evidencias.map((e) => ({ nombre: e.nombre, unidad: e.unidad, valor: e.valor, lectura: e.lectura })),
+      que_hacer: r.acciones,
+      como_medir: r.como_medir,
+      limitaciones: r.limitaciones,
+      ya_en_el_plan: r.accion_id !== null,
+      accion_id: r.accion_id,
+    })),
+    no_evaluables: data.no_evaluables,
   };
 }

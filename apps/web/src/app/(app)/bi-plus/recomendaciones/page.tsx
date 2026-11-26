@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { RecommendationToPlan } from "@/components/bi-plus/recommendation-to-plan";
+import { AskExpert } from "@/components/bi-plus/ask-expert";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getRecommendations } from "@/lib/bi-plus";
@@ -151,6 +152,8 @@ async function Board({ search }: { search: Promise<{ empresa?: string }> }) {
           </section>
         );
       })}
+
+      <AskExpert questions={["¿Qué tres cosas debería mejorar primero y por qué?", "¿Por dónde empiezo con la recomendación más urgente?", "¿Cómo sabré si las mejoras están funcionando?", "¿Qué recomendaciones no se han podido evaluar y qué falta?"]} />
 
       {no_evaluables.length > 0 ? (
         <section aria-label="Sin datos para evaluar" className="grid gap-3">
