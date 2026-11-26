@@ -1265,6 +1265,31 @@ class TaxDeclarationBox(Base):
     importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
 
 
+class TaxBoxMap(Base):
+    """Qué casillas de un modelo suman un concepto. La indica el cliente: depende del formulario."""
+
+    __tablename__ = "tax_box_map"
+    __table_args__ = (
+        CheckConstraint("jsonb_array_length(casillas) > 0", name="ck_tax_box_map_casillas"),
+        UniqueConstraint("tenant_id", "modelo", "concepto", "vigente_desde", name="uq_tax_box_map"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    modelo: Mapped[str] = mapped_column(String(4))
+    concepto: Mapped[str] = mapped_column(String(30))
+    casillas: Mapped[list[str]] = mapped_column(JSONB)
+    vigente_desde: Mapped[date] = mapped_column(Date)
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
 class TaxRule(Base):
     """Regla normativa versionada. Solo `verified`, con revisor y fecha, activa cálculo jurídico."""
 

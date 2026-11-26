@@ -336,6 +336,14 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await period.getByRole("button", { name: "Anular" }).nth(1).click();
   await expect(period).toContainText("Vale: original");
   await expect(period).toContainText("Anulada: Cargada con el periodo equivocado.");
+  // Correspondencia de casillas: la indica el cliente; se guarda con su fecha y queda a la vista.
+  const boxMap = page.getByRole("form", { name: "Casillas de la cuota devengada del 303" });
+  await expect(page.getByText(/Todavía no se han indicado: el control/)).toBeVisible();
+  await boxMap.getByLabel(/^Casillas del modelo 303/).fill("07, 09");
+  await boxMap.getByLabel("Vigente desde").fill("2020-01-01");
+  await boxMap.getByRole("button", { name: "Guardar correspondencia" }).click();
+  await expect(boxMap.getByText(/Correspondencia guardada/)).toBeVisible();
+  await expect(page.getByText(/Cuota devengada del 303: casillas/)).toContainText("07, 09");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.

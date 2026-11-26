@@ -176,3 +176,32 @@ Una declaración presentada es un dato externo a Odoo que carga la empresa o su 
 
 Verificado: 9 pruebas; incluyen un tipo con decimales (1.000,10 al 17 % da 170,02, sin coma flotante), la sustitutiva que cierra el residuo (vale 12.810, no 12.600 + 12.810) y que sin declaración el residuo no existe (ni cero ni 12.810).
 
+## 05b-8 · Controles de IVA: F04 contra el 303 y F10 rectificativas (hecho)
+
+Dos controles nuevos en `engine/bi_plus/rules_iva.py` (versión de reglas `2026-11-27.1`; ya son 26 implementados de 116) y una tabla para que el cliente indique las casillas.
+
+### F04 · Libro de IVA distinto de la declaración presentada
+
+Compara, por empresa y periodo (trimestre o mes), la cuota repercutida reconstruida del libro (cuentas 477 de las facturas de cliente publicadas, abonos incluidos) con la declarada en la **versión eficaz** del modelo 303.
+
+- **Residuo = reconstruido − declarado − explicado.** Todavía no se registran desfases explicados: el explicado es siempre 0,00. Con el caso A de las pruebas: 12.810,00 − 12.600,00 = 210,00.
+- **Una coincidencia aritmética es una pista, no una causa.** Si una factura del periodo tiene exactamente la cuota de la diferencia, se enseña como evidencia («pista»); el hallazgo no atribuye la causa y lista otras hipótesis (desfase de devengo, rectificativas, otra casilla, sustitutiva sin cargar).
+- **Qué casillas forman la cuota devengada lo indica el cliente** (`tax_box_map`, migración 0042, con fecha de inicio y capacidad `fiscal.configurar`). Depende del formulario y de su versión: no se escribe de memoria.
+- **Qué queda «no probado» y nunca se supone:** sin declaración del 303 cargada; sin la correspondencia de casillas; periodos de empresas sin territorio fiscal en ese periodo; periodos que no son trimestre o mes; declaraciones a las que les falte alguna de las casillas indicadas. En régimen foral, Canarias, Ceuta y Melilla el control no aplica.
+- **La población no puede salir «conforme» si algún periodo no se evaluó.**
+- Una diferencia inferior a la materialidad del cliente no abre hallazgo, pero queda dicha en el motivo. Un hallazgo por empresa y periodo (`303|2026-3T`): un trimestre no pisa a otro.
+- Entra la correspondencia de casillas en la huella de configuración de la revisión.
+
+### F10 · Rectificativa sin tratamiento coherente
+
+- **Sentido de la cuota** (error confirmado, alta): una rectificativa de venta debe llevar la 477 al debe y una de compra, la 472 al haber. En sentido contrario, la cuota suma en vez de restar.
+- **Sin factura de origen enlazada** (mejora de trazabilidad, leve, confianza baja, en revisión): la rectificativa no apunta a la factura que corrige.
+- Solo empresas con IVA estatal en la fecha del documento.
+
+### Lo que no entra
+
+- **F04 contra el 390** (el resumen anual no se explica sumando trimestres) y **F02** (IVA soportado deducible sin soporte, que necesita clasificar gastos y justificantes que Odoo no da). Quedan en la tarea 05b-8b.
+- **Los parámetros fiscales siguen en borrador:** ninguno de estos controles calcula con tipos o porcentajes, solo compara importes.
+
+**Verificado:** 15 pruebas nuevas (periodos de una declaración; F04 sin declaración y sin casillas; caso A con residuo 210,00 y la pista V-184; se cierra con la sustitutiva de 12.810, no 12.600 + 12.810; varias casillas; materialidad; sin perfil y foral; casillas vigentes en el periodo; validaciones e historial de la correspondencia; F10 sin rectificativas, conforme, sentido contrario con 31,50 observados, sin origen, empresas sin IVA estatal; un registro por ejecución), esquema en la interfaz y, en el recorrido de extremo a extremo, la correspondencia de casillas se guarda y queda a la vista.
+
