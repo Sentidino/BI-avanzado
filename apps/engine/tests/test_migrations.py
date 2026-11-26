@@ -240,3 +240,33 @@ def test_la_0038_copia_el_ajuste_fiscal_a_cada_empresa(db: tuple[Engine, str]) -
     with engine.connect() as conn:
         assert conn.execute(text("SELECT territorio FROM tax_settings")).scalar_one() == "navarra"
     command.upgrade(config, "head")
+
+
+def test_la_0040_relee_los_apuntes_para_rellenar_los_impuestos(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    config = alembic_config()
+    command.downgrade(config, "0039")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO sync_state (tenant_id, model, status, cursor_write_date, "
+                "null_dates_done, initial_load_done) VALUES "
+                "(:t, 'account.move.line', 'al_dia', now(), true, true), "
+                "(:t, 'account.move', 'al_dia', now(), true, true)"
+            ),
+            {"t": tenant},
+        )
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        rows = {
+            r[0]: (r[1], r[2])
+            for r in conn.execute(
+                text(
+                    "SELECT model, cursor_write_date IS NULL, null_dates_done FROM sync_state "
+                    "WHERE tenant_id = :t"
+                ),
+                {"t": tenant},
+            )
+        }
+    # Solo los apuntes vuelven a leerse enteros; los asientos conservan su cursor.
+    assert rows == {"account.move.line": (True, False), "account.move": (False, True)}

@@ -99,3 +99,5 @@ Dos sincronizaciones del mismo cliente no se pisan: la segunda detecta que hay o
 - **Refresco completo de `mart`.** Las vistas se recalculan enteras en cada sincronización. Es correcto y simple, pero con millones de apuntes habrá que pasar a un refresco incremental; se medirá en la prueba de volumen de la fase 9.
 - **Descuadres transitorios.** En un Odoo en uso, el mes en curso puede descuadrar si se contabiliza durante la sincronización.
 - **Ejercicio fiscal.** `dim_fecha` usa el mes de inicio configurado en el cliente (enero por defecto), no el de cada empresa de Odoo.
+
+Desde BI+ 05b-5 también se copian los impuestos, las etiquetas fiscales y su reparto, y los impuestos y etiquetas de cada apunte: ver `docs/bi-plus/05b-arquitectura.md`.

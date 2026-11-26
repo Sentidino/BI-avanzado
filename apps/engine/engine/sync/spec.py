@@ -17,6 +17,7 @@ FieldKind = Literal[
     "datetime",
     "m2o",  # many2one: se guarda el id
     "m2o_named",  # many2one: id y nombre (columna <campo>_name)
+    "m2m",  # many2many: lista de ids, en el orden que da Odoo
     "json",
 ]
 
@@ -115,6 +116,42 @@ MODELS: tuple[ModelSpec, ...] = (
         "Diarios",
         _f("name:text code:text type:text currency_id:m2o active:bool"),
     ),
+    # Fiscalidad (BI+): solo lectura. Qué impuesto es cada uno, a qué casillas apunta (etiquetas)
+    # y cómo reparte base y cuota. Los nombres de campo se han contrastado con el código de
+    # Odoo 16 a 19; los que no existan en la versión del cliente quedan a NULL.
+    ModelSpec(
+        "account.tax.group",
+        "account",
+        "Grupos de impuestos",
+        _f("name:text sequence:int country_id:m2o"),
+    ),
+    ModelSpec(
+        "account.tax",
+        "account",
+        "Impuestos",
+        _f(
+            "name:text description:text invoice_label:text type_tax_use:text tax_scope:text "
+            "amount_type:text amount:number price_include:bool price_include_override:text "
+            "include_base_amount:bool is_base_affected:bool tax_exigibility:text "
+            "tax_group_id:m2o_named country_id:m2o sequence:int active:bool"
+        ),
+    ),
+    ModelSpec(
+        "account.account.tag",
+        "account",
+        "Etiquetas fiscales",
+        _f("name:text applicability:text country_id:m2o tax_negate:bool active:bool"),
+    ),
+    ModelSpec(
+        "account.tax.repartition.line",
+        "account",
+        "Reparto de impuestos",
+        _f(
+            "tax_id:m2o invoice_tax_id:m2o refund_tax_id:m2o document_type:text "
+            "repartition_type:text factor_percent:number account_id:m2o tag_ids:m2m "
+            "use_in_tax_closing:bool sequence:int"
+        ),
+    ),
     # Auditoría bancaria (BI+): solo lectura. Se copian importes, fechas y la referencia del banco;
     # no el nombre del titular ni el IBAN de la contraparte.
     ModelSpec(
@@ -157,7 +194,10 @@ MODELS: tuple[ModelSpec, ...] = (
             "amount_residual_currency:money name:text ref:text product_id:m2o quantity:number "
             "price_unit:money price_subtotal:money price_total:money discount:number "
             "date_maturity:date display_type:text analytic_distribution:json tax_line_id:m2o "
-            "reconciled:bool full_reconcile_id:m2o matching_number:text"
+            "reconciled:bool full_reconcile_id:m2o matching_number:text "
+            # Fiscalidad (BI+): impuestos aplicados a la línea, etiquetas (casillas) y base.
+            "tax_ids:m2m tax_tag_ids:m2m tax_base_amount:money tax_group_id:m2o "
+            "tax_repartition_line_id:m2o tax_tag_invert:bool"
         ),
         page_size=2000,
     ),
