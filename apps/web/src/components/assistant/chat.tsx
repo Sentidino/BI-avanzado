@@ -23,6 +23,7 @@ const PAGES: Record<string, string> = {
   "/ventas": "Ventas",
   "/compras": "Compras y stock",
   "/informes/flujo-de-caja-libre": "Flujo de caja libre",
+  "/informes/perdidas-y-ganancias": "Pérdidas y ganancias",
   "/preguntar": "Preguntar",
 };
 
