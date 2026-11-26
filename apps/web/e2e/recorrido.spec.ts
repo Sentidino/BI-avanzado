@@ -337,13 +337,21 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(period).toContainText("Vale: original");
   await expect(period).toContainText("Anulada: Cargada con el periodo equivocado.");
   // Correspondencia de casillas: la indica el cliente; se guarda con su fecha y queda a la vista.
-  const boxMap = page.getByRole("form", { name: "Casillas de la cuota devengada del 303" });
-  await expect(page.getByText(/Todavía no se han indicado: el control/)).toBeVisible();
+  const boxMap = page.getByRole("form", { name: "Correspondencia del modelo 303" });
+  await expect(page.getByText(/Todavía no se han indicado: el control/).first()).toBeVisible();
   await boxMap.getByLabel(/^Casillas del modelo 303/).fill("07, 09");
   await boxMap.getByLabel("Vigente desde").fill("2020-01-01");
   await boxMap.getByRole("button", { name: "Guardar correspondencia" }).click();
   await expect(boxMap.getByText(/Correspondencia guardada/)).toBeVisible();
-  await expect(page.getByText(/Cuota devengada del 303: casillas/)).toContainText("07, 09");
+  await expect(page.getByRole("article", { name: "Correspondencia del modelo 303" })).toContainText("Casillas 07, 09");
+  // Retenciones: además de las casillas, el cliente indica qué cuentas del libro se comparan.
+  const withholdings = page.getByRole("form", { name: "Correspondencia del modelo 111" });
+  await withholdings.getByLabel(/^Casillas del modelo 111/).fill("RET-TOT");
+  await withholdings.getByLabel("Cuentas del libro").fill("4751");
+  await withholdings.getByLabel("Vigente desde").fill("2020-01-01");
+  await withholdings.getByRole("button", { name: "Guardar correspondencia" }).click();
+  await expect(withholdings.getByText(/Correspondencia guardada/)).toBeVisible();
+  await expect(page.getByRole("article", { name: "Correspondencia del modelo 111" })).toContainText("y cuentas 4751");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.

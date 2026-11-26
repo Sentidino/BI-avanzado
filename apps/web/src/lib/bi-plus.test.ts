@@ -407,11 +407,17 @@ describe("declaraciones que llegan del motor", () => {
 });
 
 describe("correspondencia de casillas que llega del motor", () => {
-  const map = { modelo: "303", concepto: "cuota_devengada", descripcion: "Cuota de IVA devengada.", historial: [{ vigente_desde: "2026-01-01", casillas: ["27"], actualizado: "2026-11-27T10:00:00+00:00" }] };
+  const map = { modelo: "303", concepto: "cuota_devengada", descripcion: "Cuota de IVA devengada.", necesita_cuentas: false, historial: [{ vigente_desde: "2026-01-01", casillas: ["27"], cuentas: null, actualizado: "2026-11-27T10:00:00+00:00" }] };
 
   it("acepta una correspondencia con historial y otra todavía sin indicar", () => {
     expect(boxMapsSchema.safeParse({ mapas: [map] }).success).toBe(true);
     expect(boxMapsSchema.safeParse({ mapas: [{ ...map, historial: [] }] }).success).toBe(true);
+  });
+
+  it("acepta las cuentas del libro en retenciones y rechaza cuentas que no son una lista", () => {
+    const withheld = { ...map, modelo: "111", concepto: "retenciones", necesita_cuentas: true, historial: [{ ...map.historial[0], cuentas: ["4751"] }] };
+    expect(boxMapsSchema.safeParse({ mapas: [map, withheld] }).success).toBe(true);
+    expect(boxMapsSchema.safeParse({ mapas: [{ ...withheld, historial: [{ ...withheld.historial[0], cuentas: "4751" }] }] }).success).toBe(false);
   });
 
   it("rechaza casillas que no son una lista de textos", () => {

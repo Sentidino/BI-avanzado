@@ -81,7 +81,7 @@ def test_el_motor_sirve_el_catalogo_sin_ninguna_ejecucion(
     body = response.json()
     assert body["resumen"] == {
         "total": 116,
-        "implementados": 26,
+        "implementados": 27,
         "datos": {"disponibles": 51, "parciales": 39, "sincronizar": 10, "externos": 16},
     }
     assert {c["estado"] for c in body["controles"]} == {"no_implementado", "implementado"}

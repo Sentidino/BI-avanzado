@@ -48,7 +48,14 @@ BOX_PATTERN = r"^[0-9A-Za-z.\-]{1,12}$"
 # que los forman no se escriben aquí: los indica el cliente, según su formulario.
 CONCEPTS: dict[tuple[str, str], str] = {
     ("303", "cuota_devengada"): "Cuota de IVA devengada: las casillas del 303 que la suman.",
+    ("111", "retenciones"): (
+        "Retenciones de trabajo y profesionales: casillas del 111 y cuentas del libro."
+    ),
+    ("115", "retenciones"): "Retenciones de alquileres: casillas del 115 y cuentas del libro.",
 }
+# Conceptos cuyo lado del libro lo indica el cliente (prefijos de cuenta). En el 303 es la 477.
+NEEDS_ACCOUNTS = {("111", "retenciones"), ("115", "retenciones")}
+ACCOUNT_PATTERN = r"^\d{1,10}$"
 
 COLUMNS = (
     "d.id, d.empresa_id, d.modelo, d.ejercicio, d.periodo, d.tipo, d.alcance, "
@@ -326,7 +333,7 @@ def box_map(db: Session, tenant: uuid.UUID, model: str, concept: str) -> list[di
     """Correspondencias de un concepto, de la más reciente a la más antigua."""
     rows = db.execute(
         text(
-            "SELECT vigente_desde, casillas, actualizado FROM tax_box_map "
+            "SELECT vigente_desde, casillas, cuentas, actualizado FROM tax_box_map "
             "WHERE tenant_id = :t AND modelo = :m AND concepto = :c ORDER BY vigente_desde DESC"
         ),
         {"t": tenant, "m": model, "c": concept},
@@ -335,16 +342,22 @@ def box_map(db: Session, tenant: uuid.UUID, model: str, concept: str) -> list[di
         {
             "vigente_desde": r[0].isoformat(),
             "casillas": list(r[1]),
-            "actualizado": r[2].isoformat(),
+            "cuentas": list(r[2]) if r[2] is not None else None,
+            "actualizado": r[3].isoformat(),
         }
         for r in rows
     ]
 
 
-def boxes_at(history: list[dict[str, Any]], day: date) -> list[str] | None:
-    """Casillas del concepto en una fecha: la correspondencia más reciente ya iniciada."""
+def map_at(history: list[dict[str, Any]], day: date) -> dict[str, Any] | None:
+    """Correspondencia de un concepto en una fecha: la más reciente ya iniciada."""
     iso = day.isoformat()
-    found = next((m for m in history if m["vigente_desde"] <= iso), None)
+    return next((m for m in history if m["vigente_desde"] <= iso), None)
+
+
+def boxes_at(history: list[dict[str, Any]], day: date) -> list[str] | None:
+    """Casillas del concepto en una fecha, o None si todavía no se habían indicado."""
+    found = map_at(history, day)
     return list(found["casillas"]) if found else None
 
 
@@ -355,6 +368,7 @@ def box_maps(db: Session, tenant: uuid.UUID) -> dict[str, Any]:
                 "modelo": model,
                 "concepto": concept,
                 "descripcion": description,
+                "necesita_cuentas": (model, concept) in NEEDS_ACCOUNTS,
                 "historial": box_map(db, tenant, model, concept),
             }
             for (model, concept), description in CONCEPTS.items()
@@ -370,6 +384,7 @@ def save_box_map(
     boxes: list[str],
     since: date,
     actor: uuid.UUID | None,
+    accounts: list[str] | None = None,
 ) -> dict[str, Any]:
     if (model, concept) not in CONCEPTS:
         raise AuditError("Ese modelo y concepto no se conciliaban todavía.")
@@ -378,15 +393,35 @@ def save_box_map(
         raise AuditError("Indica entre una y 40 casillas, sin repetir.")
     if not all(re.fullmatch(BOX_PATTERN, b) for b in cleaned):
         raise AuditError("Alguna casilla no es válida: usa letras, números, punto o guion.")
+    prefixes: list[str] | None = None
+    if (model, concept) in NEEDS_ACCOUNTS:
+        prefixes = [a.strip() for a in accounts or []]
+        if not prefixes or len(prefixes) > 20 or len(set(prefixes)) != len(prefixes):
+            raise AuditError("Indica entre una y 20 cuentas del libro, sin repetir.")
+        if not all(re.fullmatch(ACCOUNT_PATTERN, a) for a in prefixes):
+            raise AuditError(
+                "Cada cuenta es un prefijo numérico del plan de cuentas (por ejemplo, 4751)."
+            )
+    elif accounts:
+        raise AuditError("Este concepto no admite cuentas: el control usa las suyas.")
     db.execute(
         text(
-            "INSERT INTO tax_box_map (tenant_id, modelo, concepto, casillas, vigente_desde, "
-            "actualizado_por) VALUES (:t, :m, :c, CAST(:b AS jsonb), :d, :a) "
+            "INSERT INTO tax_box_map (tenant_id, modelo, concepto, casillas, cuentas, "
+            "vigente_desde, actualizado_por) VALUES (:t, :m, :c, CAST(:b AS jsonb), "
+            "CAST(:a AS jsonb), :d, :u) "
             "ON CONFLICT (tenant_id, modelo, concepto, vigente_desde) DO UPDATE SET "
-            "casillas = EXCLUDED.casillas, actualizado = now(), "
+            "casillas = EXCLUDED.casillas, cuentas = EXCLUDED.cuentas, actualizado = now(), "
             "actualizado_por = EXCLUDED.actualizado_por"
         ),
-        {"t": tenant, "m": model, "c": concept, "b": json.dumps(cleaned), "d": since, "a": actor},
+        {
+            "t": tenant,
+            "m": model,
+            "c": concept,
+            "b": json.dumps(cleaned),
+            "a": json.dumps(prefixes) if prefixes is not None else None,
+            "d": since,
+            "u": actor,
+        },
     )
     return box_maps(db, tenant)
 

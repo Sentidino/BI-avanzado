@@ -258,7 +258,7 @@ export async function getBoxMaps(tenantId: string): Promise<BoxMaps> {
   return parse(boxMapsSchema, await engineFetch("/bi-plus/fiscal/casillas", { tenantId }), "las casillas de las declaraciones");
 }
 
-export async function saveBoxMap(tenantId: string, userId: string, body: { modelo: string; concepto: string; casillas: string[]; vigente_desde: string }): Promise<void> {
+export async function saveBoxMap(tenantId: string, userId: string, body: { modelo: string; concepto: string; casillas: string[]; cuentas: string[] | null; vigente_desde: string }): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch("/bi-plus/fiscal/casillas", { tenantId, method: "PUT", body: { ...body, user_id: userId } });
 }

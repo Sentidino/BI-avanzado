@@ -153,16 +153,24 @@ export function CancelDeclaration({ id }: { id: number }) {
   );
 }
 
-/** Qué casillas del 303 suman la cuota devengada. El número de cada casilla depende del formulario. */
-export function BoxMapForm({ casillas, vigenteDesde }: { casillas: string[]; vigenteDesde: string | null }) {
+/** Qué casillas de un modelo (y qué cuentas del libro, en retenciones) se concilian. Las indica el cliente. */
+export function BoxMapForm({ modelo, casillas, cuentas, vigenteDesde, necesitaCuentas }: { modelo: string; casillas: string[]; cuentas: string[] | null; vigenteDesde: string | null; necesitaCuentas: boolean }) {
   const [state, action, pending] = useActionState<FiscalActionState, FormData>(saveBoxMapAction, null);
   return (
-    <form action={action} aria-label="Casillas de la cuota devengada del 303" className="grid gap-3 sm:max-w-xl">
+    <form action={action} aria-label={`Correspondencia del modelo ${modelo}`} className="grid gap-3 sm:max-w-xl">
+      <input type="hidden" name="modelo" value={modelo} />
       <label className="grid gap-1 text-[13px] font-medium">
-        Casillas del modelo 303 que suman la cuota devengada
-        <input name="casillas" required defaultValue={casillas.join(", ")} placeholder="Por ejemplo: 03, 06, 09" className={field} />
-        <span className="text-xs font-normal text-muted-foreground">Separadas por comas. Son las del formulario que presentas; la aplicación no las conoce de antemano y no las supone.</span>
+        Casillas del modelo {modelo}
+        <input name="casillas" required defaultValue={casillas.join(", ")} placeholder="Separadas por comas" className={field} />
+        <span className="text-xs font-normal text-muted-foreground">Son las del formulario que presentas; la aplicación no las conoce de antemano y no las supone.</span>
       </label>
+      {necesitaCuentas ? (
+        <label className="grid gap-1 text-[13px] font-medium">
+          Cuentas del libro
+          <input name="cuentas" required defaultValue={(cuentas ?? []).join(", ")} placeholder="Por ejemplo: 4751" className={field} />
+          <span className="text-xs font-normal text-muted-foreground">Prefijos del plan de cuentas donde se contabilizan estas retenciones. Se cuenta el haber de esas cuentas en el periodo.</span>
+        </label>
+      ) : null}
       <label className="grid gap-1 text-[13px] font-medium">
         Vigente desde
         <input name="vigente_desde" type="date" required defaultValue={vigenteDesde ?? ""} className={field} />
