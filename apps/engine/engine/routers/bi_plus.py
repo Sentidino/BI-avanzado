@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, declaraciones, fiscal, parametros, plan
+from engine.bi_plus import audit, declaraciones, fiscal, parametros, plan, sociedades
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
@@ -660,8 +660,10 @@ def tax_box_maps(tenant: TenantId, db: Db) -> dict[str, Any]:
 
 
 class BoxMapBody(BaseModel):
-    modelo: Literal["303", "111", "115"]
-    concepto: Literal["cuota_devengada", "retenciones"]
+    modelo: Literal["303", "111", "115", "200"]
+    concepto: Literal[
+        "cuota_devengada", "retenciones", "resultado_contable", "base_imponible", "a_ingresar"
+    ]
     casillas: list[str] = Field(min_length=1, max_length=40)
     # Prefijos de las cuentas del libro (retenciones). En el 303 no se indican.
     cuentas: list[str] | None = Field(default=None, max_length=20)
@@ -684,6 +686,81 @@ def save_tax_box_map(tenant: TenantId, db: Db, body: BoxMapBody) -> dict[str, An
         )
         db.commit()
         return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/sociedades")
+def corporate_bridge(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    ejercicio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> dict[str, Any]:
+    """Puente del resultado contable al importe a ingresar del impuesto sobre sociedades."""
+    try:
+        result = sociedades.bridge(db, tenant, date.today(), empresa, ejercicio)
+        chosen = result["empresa"]
+        result["historial"] = (
+            sociedades.adjustments(db, tenant, chosen["id"], result["ejercicio"]) if chosen else []
+        )
+        return result
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+class AdjustmentBody(BaseModel):
+    empresa: int = Field(ge=0)
+    ejercicio: int = Field(ge=2000, le=2100)
+    tipo: Literal["ajuste_base", "pago_a_cuenta"]
+    concepto: str = Field(min_length=3, max_length=200)
+    # Decimal exacto como cadena con a lo sumo dos decimales: nunca coma flotante.
+    importe: str = Field(pattern=r"^-?\d{1,15}(\.\d{1,2})?$")
+    soporte: str = Field(min_length=10, max_length=4000)
+    user_id: str | None = None
+
+
+@router.post("/fiscal/sociedades/ajustes")
+def create_corporate_adjustment(tenant: TenantId, db: Db, body: AdjustmentBody) -> dict[str, Any]:
+    try:
+        result = sociedades.create_adjustment(
+            db,
+            tenant,
+            company=body.empresa,
+            year=body.ejercicio,
+            kind=body.tipo,
+            concept=body.concepto,
+            amount=Decimal(body.importe),
+            support=body.soporte,
+            actor=uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class CancelAdjustmentBody(BaseModel):
+    motivo: str = Field(min_length=10, max_length=2000)
+    user_id: str | None = None
+
+
+@router.post("/fiscal/sociedades/ajustes/{adjustment_id}/anular")
+def cancel_corporate_adjustment(
+    tenant: TenantId, db: Db, adjustment_id: int, body: CancelAdjustmentBody
+) -> dict[str, bool]:
+    try:
+        sociedades.cancel_adjustment(
+            db,
+            tenant,
+            adjustment_id,
+            body.motivo,
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return {"ok": True}
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error

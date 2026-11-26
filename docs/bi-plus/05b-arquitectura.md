@@ -219,3 +219,32 @@ Compara, por empresa y periodo (trimestre o mes), la cuota repercutida reconstru
 
 **Verificado:** 9 pruebas nuevas con el caso D (1.800 + 900 + 300 + 200 = 3.200 contabilizados): sin declaración y sin correspondencia; conforme con 3.200 declarados; residuo de 200,00 con una declaración de 3.000 y la pista del asiento PRO/0602, sin que un pago de 3.200 en el debe lo cambie; se cierra con una sustitutiva de 3.200 (no 3.000 + 3.200); 111 y 115 sin mezclarse; sin perfil, foral y Canarias; materialidad y casillas que faltan; validaciones de la correspondencia. Esquema en la interfaz y recorrido de extremo a extremo con las correspondencias del 303 y del 111.
 
+## 05b-10 · Impuesto sobre sociedades: puente fiscal y F08 contra el modelo 200 (hecho)
+
+`engine/bi_plus/sociedades.py` (puente) y `engine/bi_plus/rules_sociedades.py` (control F08; versión de reglas `2026-11-27.3`; ya son 28 implementados de 116). Migración 0044: `tax_adjustments`.
+
+### El puente
+
+```
+resultado contable antes de impuestos   (del libro, por el catálogo de métricas)
++ ajustes a la base, con soporte        (los registra una persona)
+= base imponible reconstruida
+× tipo de gravamen                      (solo con un valor verificado o un ajuste del cliente)
+= cuota
+− pagos a cuenta con soporte            (pagos fraccionados y retenciones soportadas)
+= importe a ingresar simulado
+```
+
+- **Sin soporte no hay ajuste:** un ajuste o un pago a cuenta exige su justificación (10 caracteres o más), importe `NUMERIC` con dos decimales como máximo y distinto de cero; un pago a cuenta va en positivo. No se borran: se anulan con motivo y queda quién y cuándo. Capacidad `fiscal.registrar_ajuste` (administración o asesoría), con registro de auditoría.
+- **El tipo sale de la capa de parámetros** (`is.tipo_general` por `parametros.resolve`): un borrador no calcula. Mientras el catálogo común esté sin verificar, la cuota y el importe a ingresar solo se calculan si el cliente indica su propio valor con motivo. Sin tipo, el puente llega hasta la base y lo demás es «no evaluable».
+- **Es una simulación estatal con un solo tipo,** sin otras reducciones, bases imponibles negativas ni deducciones; ejercicio = año natural. Sin territorio fiscal, en régimen foral o sin un solo apunte publicado en el ejercicio, no hay puente (un resultado de 0,00 sin datos sería un cero inventado).
+- Pantalla: `/bi-plus/fiscalidad/sociedades`.
+
+### F08
+
+Compara el puente con la versión eficaz del modelo 200 anual en tres puntos, cada uno solo si el cliente ha indicado sus casillas: **resultado contable**, **base imponible** e **importe a ingresar** (este último, solo con tipo). El hallazgo de la base dice cuánta diferencia entre el resultado y lo declarado **no tiene ajuste con soporte registrado**: es el impuesto deducido sin ajustes justificados. Residuo = reconstruido − declarado; una coincidencia aritmética es una pista, no una causa. Sin declaración, sin casillas, sin territorio o sin resultado, queda «no probado»; la población no sale «conforme» si alguna comparación no se evaluó. Un hallazgo por empresa, ejercicio y concepto (`200|2025|base_imponible`).
+
+**Lo que no entra:** la comparación con los pagos fraccionados presentados (modelo 202) y con el pago efectivo (tarea 05b-12). Los pagos a cuenta del puente los registra una persona; no se leen todavía de las declaraciones del 202.
+
+**Verificado:** 12 pruebas nuevas con el caso B de la guía, esta vez a través del motor y no solo de la simulación: resultado 80.000,00 (700,00 del libro de pruebas más 79.300,00), sanción de 2.000,00, base 82.000,00, cuota 20.500,00 al 25 % indicado por el cliente, menos 6.000,00 y 500,00, 14.000,00 a ingresar; sin tipo verificado la cuota no se evalúa; ajustes sin soporte, con cero, con coma o negativos en un pago se rechazan; F08 conforme cuando la declaración cuadra; una base sin ajuste registrado deja 2.000,00 sin soporte y se cierra al registrarlo con su soporte; un importe a ingresar de 13.500,00 deja 500,00 y se cierra con la sustitutiva de 14.000,00; sin tipo no se concilia el importe; materialidad, régimen foral y casillas que faltan. Esquema en la interfaz y recorrido de extremo a extremo con el puente y un ajuste registrado y anulado.
+

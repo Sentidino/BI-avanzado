@@ -156,6 +156,52 @@ CASE_B = FiscalCase(
 )
 
 
+# Ejercicio y fecha de presentación del caso B cargado en la base de pruebas. El libro de pruebas
+# tiene fechas fijas (2025 y 2026), así que el caso no depende del día en que se ejecute.
+CASE_B_YEAR = 2025
+CASE_B_PRESENTED = "2026-07-25"
+# El libro de pruebas ya deja 700,00 de resultado en 2025: este ingreso lo lleva a 80.000,00.
+CASE_B_EXTRA_INCOME = D("79300.00")
+
+
+def load_case_b_ledger(engine: Engine, tenant: str) -> FiscalCase:
+    """Lleva el resultado de 2025 de la empresa 1 a 80.000,00 sobre el libro de pruebas."""
+    from sqlalchemy.orm import Session
+
+    from engine.sync.mart import MART_VIEWS, refresh_view
+    from tests.test_bi_plus_resultados import post
+
+    ensure_test_database(engine)
+    post(
+        engine, tenant, 800, date(CASE_B_YEAR, 6, 15),
+        [(700000, f"-{CASE_B_EXTRA_INCOME}"), (572000, f"{CASE_B_EXTRA_INCOME}")],
+    )  # fmt: skip
+    with Session(engine) as session:
+        for view in MART_VIEWS:
+            refresh_view(session, view)
+        session.commit()
+    return CASE_B
+
+
+def declare_case_b(
+    client: TestClient, headers: dict[str, str], boxes: dict[str, str], kind: str = "original"
+) -> None:
+    response = client.post(
+        "/bi-plus/fiscal/declaraciones",
+        headers=headers,
+        json={
+            "empresa": 1,
+            "modelo": "200",
+            "ejercicio": CASE_B_YEAR,
+            "periodo": "0A",
+            "tipo": kind,
+            "fecha_presentacion": CASE_B_PRESENTED,
+            "casillas": [{"casilla": box, "importe": amount} for box, amount in boxes.items()],
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
 def simulate_corporate_tax(case: CorporateTaxCase) -> dict[str, str]:
     """Simulación estatal del ejemplo B, sin otros ajustes, reducciones, bases negativas ni
     deducciones. El tipo es un parámetro del ejemplo, no un valor verificado del producto."""

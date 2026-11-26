@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { boxMapsSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { boxMapsSchema, corporateBridgeSchema, declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -407,7 +407,7 @@ describe("declaraciones que llegan del motor", () => {
 });
 
 describe("correspondencia de casillas que llega del motor", () => {
-  const map = { modelo: "303", concepto: "cuota_devengada", descripcion: "Cuota de IVA devengada.", necesita_cuentas: false, historial: [{ vigente_desde: "2026-01-01", casillas: ["27"], cuentas: null, actualizado: "2026-11-27T10:00:00+00:00" }] };
+  const map = { modelo: "303", concepto: "cuota_devengada", descripcion: "Cuota de IVA devengada.", etiqueta: "cuota devengada", necesita_cuentas: false, historial: [{ vigente_desde: "2026-01-01", casillas: ["27"], cuentas: null, actualizado: "2026-11-27T10:00:00+00:00" }] };
 
   it("acepta una correspondencia con historial y otra todavía sin indicar", () => {
     expect(boxMapsSchema.safeParse({ mapas: [map] }).success).toBe(true);
@@ -422,5 +422,23 @@ describe("correspondencia de casillas que llega del motor", () => {
 
   it("rechaza casillas que no son una lista de textos", () => {
     expect(boxMapsSchema.safeParse({ mapas: [{ ...map, historial: [{ ...map.historial[0], casillas: "27" }] }] }).success).toBe(false);
+  });
+});
+
+describe("puente del impuesto sobre sociedades que llega del motor", () => {
+  const adjustment = { id: 1, empresa_id: 1, ejercicio: 2025, tipo: "ajuste_base", concepto: "Sanción", importe: "2000.00", soporte: "Resolución del expediente 2025/17.", creado_por: "Ana", creado: "2026-11-27T10:00:00+00:00", anulado: false, motivo_anulacion: null };
+  const bridge = { periodo: { desde: "2025-01-01", hasta: "2025-12-31" }, resultado_contable: "80000.00", impuesto_contabilizado: "0.00", ajustes: [adjustment], total_ajustes: "2000.00", base_imponible: "82000.00", tipo: { valor: "25", origen: "cliente", motivo: null }, cuota: "20500.00", pagos_a_cuenta: [{ ...adjustment, id: 2, tipo: "pago_a_cuenta", importe: "6000.00" }], total_pagos: "6000.00", a_ingresar: "14500.00", notas: ["Simulación estatal."] };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, ejercicio: 2025, motivo: null, puente: bridge, historial: [adjustment] };
+
+  it("acepta un puente completo, uno sin tipo verificado y uno que no existe", () => {
+    expect(corporateBridgeSchema.safeParse(body).success).toBe(true);
+    const noRate = { ...bridge, tipo: { valor: null, origen: null, motivo: "El parámetro del catálogo está en borrador." }, cuota: null, a_ingresar: null };
+    expect(corporateBridgeSchema.safeParse({ ...body, puente: noRate }).success).toBe(true);
+    expect(corporateBridgeSchema.safeParse({ ...body, puente: null, motivo: "Régimen foral." }).success).toBe(true);
+  });
+
+  it("rechaza importes numéricos y tipos de ajuste desconocidos", () => {
+    expect(corporateBridgeSchema.safeParse({ ...body, puente: { ...bridge, cuota: 20500 } }).success).toBe(false);
+    expect(corporateBridgeSchema.safeParse({ ...body, historial: [{ ...adjustment, tipo: "otro" }] }).success).toBe(false);
   });
 });

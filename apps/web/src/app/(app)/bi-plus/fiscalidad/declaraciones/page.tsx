@@ -129,7 +129,7 @@ async function Declarations({ search }: { search: Promise<{ empresa?: string; ej
         {mapList.map((item) => {
           const current = item.historial[0];
           return (
-            <article key={`${item.modelo}-${item.concepto}`} aria-label={`Correspondencia del modelo ${item.modelo}`} className="grid gap-3 rounded-xl border bg-card p-5">
+            <article key={`${item.modelo}-${item.concepto}`} aria-label={`Correspondencia del modelo ${item.modelo}: ${item.etiqueta}`} className="grid gap-3 rounded-xl border bg-card p-5">
               <h3 className="text-base font-semibold tracking-tight">{item.descripcion}</h3>
               {current ? (
                 <p className="text-sm">
@@ -145,7 +145,7 @@ async function Declarations({ search }: { search: Promise<{ empresa?: string; ej
               ) : (
                 <p className="text-sm text-muted-foreground">Todavía no se han indicado: el control correspondiente queda sin probar.</p>
               )}
-              {canConfigure ? <BoxMapForm modelo={item.modelo} casillas={current?.casillas ?? []} cuentas={current?.cuentas ?? null} vigenteDesde={current?.vigente_desde ?? null} necesitaCuentas={item.necesita_cuentas} /> : null}
+              {canConfigure ? <BoxMapForm modelo={item.modelo} concepto={item.concepto} etiqueta={item.etiqueta} casillas={current?.casillas ?? []} cuentas={current?.cuentas ?? null} vigenteDesde={current?.vigente_desde ?? null} necesitaCuentas={item.necesita_cuentas} /> : null}
             </article>
           );
         })}

@@ -352,6 +352,27 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await withholdings.getByRole("button", { name: "Guardar correspondencia" }).click();
   await expect(withholdings.getByText(/Correspondencia guardada/)).toBeVisible();
   await expect(page.getByRole("article", { name: "Correspondencia del modelo 111" })).toContainText("y cuentas 4751");
+  // Impuesto sobre sociedades: puente del resultado a lo que se ingresa; sin tipo verificado, la cuota no se evalúa.
+  await page.goto(`/bi-plus/fiscalidad/sociedades?ejercicio=${new Date().getFullYear()}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Impuesto sobre sociedades");
+  const bridge = page.getByRole("definition").first();
+  await expect(page.getByRole("term").filter({ hasText: "Resultado contable antes de impuestos" })).toBeVisible();
+  await expect(page.getByRole("term").filter({ hasText: "Importe a ingresar simulado" })).toBeVisible();
+  await expect(bridge).toBeVisible();
+  await expect(page.getByText("No evaluable").first()).toBeVisible();
+  const adjustment = page.getByRole("form", { name: "Registrar un ajuste o un pago a cuenta" });
+  await adjustment.getByLabel("Importe").fill("2.000,00");
+  await adjustment.getByLabel("Concepto").fill("Sanción contabilizada como gasto");
+  // El navegador ya no deja enviar un soporte demasiado corto: sin soporte no hay ajuste.
+  await adjustment.getByLabel("Soporte").fill("corto");
+  expect(await adjustment.getByLabel("Soporte").evaluate((node: HTMLTextAreaElement) => node.validity.tooShort)).toBe(true);
+  await adjustment.getByLabel("Soporte").fill("Resolución sancionadora del expediente 2026/17.");
+  await adjustment.getByRole("button", { name: "Registrar" }).click();
+  await expect(page.getByRole("term").filter({ hasText: "Sanción contabilizada como gasto" })).toBeVisible();
+  await page.getByLabel("Motivo de la anulación").fill("Cargada con el ejercicio equivocado.");
+  await page.getByRole("button", { name: "Anular" }).click();
+  await expect(page.getByText("Anulado: Cargada con el ejercicio equivocado.")).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.

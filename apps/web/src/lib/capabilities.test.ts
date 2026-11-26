@@ -9,6 +9,7 @@ describe("permisos por capacidad", () => {
     expect(can("asesoria", "fiscal.configurar")).toBe(true);
     expect(can("asesoria", "fiscal.cargar_declaracion")).toBe(true);
     expect(can("asesoria", "fiscal.ajustar_parametro")).toBe(true);
+    expect(can("asesoria", "fiscal.registrar_ajuste")).toBe(true);
     expect(can("asesoria", "fiscal.verificar_regla")).toBe(false);
   });
 
