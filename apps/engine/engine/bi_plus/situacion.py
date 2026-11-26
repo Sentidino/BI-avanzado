@@ -148,8 +148,8 @@ def _tax_summary(
         "territorio": tax["perfil"]["territorio"],
         "obligaciones": len(tax["obligaciones"]),
         "por_estado": by_state,
-        # Sin declaraciones cargadas todavía no se concilia nada.
-        "declaraciones_cargadas": 0,
+        # Sin declaraciones cargadas no se concilia lo declarado con la contabilidad.
+        "declaraciones_cargadas": sum(o["declaraciones"] for o in tax["obligaciones"]),
     }
 
 

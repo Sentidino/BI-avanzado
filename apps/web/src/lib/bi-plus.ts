@@ -9,6 +9,8 @@ import {
   taxRuleSchema,
   taxProfilesSchema,
   taxParametersSchema,
+  declarationsSchema,
+  type TaxDeclarations,
   type TaxParameters,
   actionSchema,
   planSchema,
@@ -228,4 +230,23 @@ export async function createParameterOverride(tenantId: string, userId: string, 
 export async function cancelParameterOverride(tenantId: string, userId: string, id: number): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch(`/bi-plus/fiscal/parametros/ajustes/${id}/anular`, { tenantId, method: "POST", body: { user_id: userId } });
+}
+
+export async function getDeclarations(tenantId: string, empresa?: number, ejercicio?: number): Promise<TaxDeclarations> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  if (empresa !== undefined) params.set("empresa", String(empresa));
+  if (ejercicio !== undefined) params.set("ejercicio", String(ejercicio));
+  const query = params.size ? `?${params}` : "";
+  return parse(declarationsSchema, await engineFetch(`/bi-plus/fiscal/declaraciones${query}`, { tenantId }), "las declaraciones");
+}
+
+export async function createDeclaration(tenantId: string, userId: string, body: Record<string, unknown>): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/fiscal/declaraciones", { tenantId, method: "POST", body: { ...body, user_id: userId } });
+}
+
+export async function cancelDeclaration(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch(`/bi-plus/fiscal/declaraciones/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
 }

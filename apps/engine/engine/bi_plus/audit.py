@@ -91,6 +91,13 @@ CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
         "',' ORDER BY id)), '') FROM tax_parameter_overrides WHERE tenant_id = :t",
     ),
     (
+        "declaraciones",
+        "SELECT COALESCE(md5(string_agg(concat_ws(':', d.id::text, (d.anulado IS NOT NULL)::text, "
+        "(SELECT md5(string_agg(b.casilla || '=' || b.importe::text, ',' ORDER BY b.casilla)) "
+        "FROM tax_declaration_boxes b WHERE b.declaracion_id = d.id)), ',' ORDER BY d.id)), '') "
+        "FROM tax_declarations d WHERE d.tenant_id = :t",
+    ),
+    (
         "reglas_fiscales",
         "SELECT COALESCE(md5(string_agg(concat_ws(':', rule_id, version::text, status, "
         "jurisdiction, effective_from::text, effective_to::text), ',' ORDER BY rule_id, version)), "

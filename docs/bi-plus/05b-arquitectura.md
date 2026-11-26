@@ -120,3 +120,37 @@ Solo lectura sobre Odoo. Los controles fiscales necesitan saber qué impuesto ll
 
 Verificado: prueba de la conversión del tipo nuevo; sincronización completa con un impuesto, sus etiquetas y su reparto, comprobando lo que queda en cada apunte y la suma exacta de bases por casilla; y la migración reinicia solo el cursor de los apuntes. Falta comprobarlo contra un Odoo real con la localización española instalada.
 
+## 05b-6 · Declaraciones presentadas: modelo de datos, versión eficaz y carga manual (hecho)
+
+Una declaración presentada es un dato externo a Odoo que carga la empresa o su asesoría (capacidad `fiscal.cargar_declaracion`). Es el dato con el que los controles fiscales concilian la contabilidad (F04, F06, F08, que vienen después).
+
+| Pieza | Qué hace |
+| :--- | :--- |
+| Migración 0041 | `tax_declarations` (empresa, modelo, ejercicio, periodo, tipo, alcance, fecha, justificante, versión del formulario, origen, anulación) y `tax_declaration_boxes` (casilla e importe `NUMERIC(24,2)`) |
+| `GET /bi-plus/fiscal/declaraciones` | Por empresa y ejercicio: cada periodo con su versión eficaz y todo su historial |
+| `POST /bi-plus/fiscal/declaraciones` | Carga manual de una declaración |
+| `POST /bi-plus/fiscal/declaraciones/{id}/anular` | Anula con motivo (10 caracteres o más) |
+| `/bi-plus/fiscalidad/declaraciones` | Pantalla con el historial y el formulario de carga |
+
+**Reglas**
+
+- **Declarado = desconocido** mientras no haya una declaración cargada: nunca se supone cero.
+- **No se edita ni se borra.** Una declaración mal cargada se anula con motivo; queda quién, cuándo y por qué.
+- **Versión eficaz de un periodo** (`declaraciones.effective_version`): la cadena se ordena por fecha de presentación y, a igual fecha, por orden de carga.
+  1. Una declaración de alcance `completa` (el original, una sustitutiva, o una complementaria que repite todos los datos) sustituye a todo lo anterior.
+  2. Una complementaria de alcance `incremental` suma su importe, casilla a casilla, a la base de la última completa, y solo puede tocar casillas que ya constan en ella.
+  Nunca se suma el original a una declaración que ya trae todos los datos: con un original de 1.000 y una sustitutiva de 1.200, vale 1.200, no 2.200. Ambas versiones se conservan.
+- **El alcance lo indica quien carga.** La aplicación no presupone la semántica legal de cada modelo (depende del formulario y de su versión).
+- **Validaciones:** un solo original por periodo; una sustitutiva o complementaria necesita el original; la fecha no puede ser futura, anterior al ejercicio ni anterior a la última declaración del periodo; importes como texto decimal con dos decimales como máximo; casillas sin repetir. No se puede anular la base de una incremental sin anular antes la incremental.
+- La matriz fiscal indica por obligación si hay declaración cargada. **Cargada no es «cumple»**: sin la fecha límite de una regla verificada no se marca cumplimiento.
+- Las declaraciones entran en la huella de configuración de la revisión: cargar o anular una cambia el resultado y obliga a una ejecución nueva.
+- Carga y anulación quedan en el registro de auditoría.
+
+**Limitaciones**
+
+- Los números de casilla se guardan como los escribe quien carga. No se validan contra el formulario oficial (no hay acceso a su definición): la correspondencia entre casillas y conceptos la fijará cada control con su regla verificada.
+- Los periodos admitidos son trimestre (`1T` a `4T`), mes (`01` a `12`), anual (`0A`) y pago fraccionado (`1P` a `3P`), iguales para todos los modelos. La correspondencia entre modelo y periodicidad no se ha contrastado con la AEAT.
+- La carga desde documento con Claude (`origen = documento`) es la tarea 05b-11; el campo ya existe.
+
+**Verificado:** 10 pruebas del motor con cifras a mano (original; sustitutiva que reemplaza; incremental que suma 1.000 + 300 y 210 - 10,50 exactos; complementaria completa posterior; reglas de la cadena; 12 validaciones de entrada; anulación con vuelta al original y periodo sin versión; no anular la base de una incremental; matriz y huella; suma 0,10 + 0,20 + 0,30 = 0,60 sin coma flotante); esquema en la interfaz; y en el recorrido de extremo a extremo se carga un original de 1.000, una sustitutiva de 1.200 (vale 1.200, no 2.200) y se anula.
+

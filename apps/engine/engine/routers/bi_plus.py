@@ -6,11 +6,11 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, fiscal, parametros, plan
+from engine.bi_plus import audit, declaraciones, fiscal, parametros, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
@@ -552,6 +552,99 @@ def cancel_parameter_override(
     try:
         parametros.cancel_override(
             db, tenant, override_id, uuid.UUID(body.user_id) if body.user_id else None
+        )
+        db.commit()
+        return {"ok": True}
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/declaraciones")
+def tax_declarations(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    ejercicio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> dict[str, Any]:
+    """Declaraciones de una empresa y un ejercicio, con la versión eficaz de cada periodo."""
+    try:
+        return declaraciones.listing(db, tenant, date.today(), empresa, ejercicio)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+class BoxBody(BaseModel):
+    casilla: str = Field(pattern=r"^[0-9A-Za-z.\-]{1,12}$")
+    # Decimal exacto como cadena, con a lo sumo dos decimales: nunca coma flotante.
+    importe: str = Field(pattern=r"^-?\d{1,15}(\.\d{1,2})?$")
+
+
+class DeclarationBody(BaseModel):
+    empresa: int = Field(ge=0)
+    modelo: Literal["111", "115", "190", "200", "202", "303", "347", "349", "390"]
+    ejercicio: int = Field(ge=2000, le=2100)
+    periodo: str = Field(pattern=declaraciones.PERIOD_PATTERN)
+    tipo: Literal["original", "sustitutiva", "complementaria"]
+    alcance: Literal["completa", "incremental"] = "completa"
+    fecha_presentacion: date
+    justificante: str | None = Field(default=None, max_length=40)
+    version_formulario: str | None = Field(default=None, max_length=40)
+    notas: str | None = Field(default=None, max_length=2000)
+    casillas: list[BoxBody] = Field(min_length=1, max_length=300)
+    user_id: str | None = None
+
+    @model_validator(mode="after")
+    def _distinct_boxes(self) -> "DeclarationBody":
+        names = [box.casilla for box in self.casillas]
+        if len(names) != len(set(names)):
+            raise ValueError("Hay casillas repetidas.")
+        return self
+
+
+@router.post("/fiscal/declaraciones")
+def create_tax_declaration(tenant: TenantId, db: Db, body: DeclarationBody) -> dict[str, Any]:
+    try:
+        result = declaraciones.create(
+            db,
+            tenant,
+            company=body.empresa,
+            model=body.modelo,
+            year=body.ejercicio,
+            period=body.periodo,
+            kind=body.tipo,
+            scope=body.alcance,
+            presented=body.fecha_presentacion,
+            receipt=(body.justificante or "").strip() or None,
+            form_version=(body.version_formulario or "").strip() or None,
+            notes=(body.notas or "").strip() or None,
+            boxes={box.casilla: Decimal(box.importe) for box in body.casillas},
+            today=date.today(),
+            actor=uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class CancelDeclarationBody(BaseModel):
+    motivo: str = Field(min_length=10, max_length=2000)
+    user_id: str | None = None
+
+
+@router.post("/fiscal/declaraciones/{declaration_id}/anular")
+def cancel_tax_declaration(
+    tenant: TenantId, db: Db, declaration_id: int, body: CancelDeclarationBody
+) -> dict[str, bool]:
+    try:
+        declaraciones.cancel(
+            db,
+            tenant,
+            declaration_id,
+            body.motivo,
+            uuid.UUID(body.user_id) if body.user_id else None,
         )
         db.commit()
         return {"ok": True}

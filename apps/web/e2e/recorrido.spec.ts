@@ -308,6 +308,35 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.getByRole("button", { name: "Anular" }).click();
   await expect(generalRate).toContainText("No se aplica");
   await expect(page.getByText("No hay ningún ajuste manual.")).toBeVisible();
+  // Declaraciones: carga manual, la sustitutiva reemplaza al original (no se suman) y se puede anular.
+  await page.goto("/bi-plus/fiscalidad");
+  await page.getByRole("link", { name: "Declaraciones presentadas" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Declaraciones presentadas");
+  await expect(page.getByText("No hay ninguna declaración cargada para este ejercicio.")).toBeVisible();
+  const loadForm = page.getByRole("form", { name: "Cargar una declaración" });
+  const day = new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10);
+  const later = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  await loadForm.getByLabel("Fecha de presentación").fill(day);
+  await loadForm.getByLabel("Casilla").nth(0).fill("07");
+  await loadForm.getByLabel("Importe").nth(0).fill("1.000,00");
+  await loadForm.getByRole("button", { name: "Guardar declaración" }).click();
+  await expect(loadForm.getByText("Declaración guardada.")).toBeVisible();
+  const period = page.getByRole("article", { name: /^Modelo 303, 1\.er trimestre/ });
+  await expect(period).toContainText("1.000,00");
+  await loadForm.getByLabel("Tipo").selectOption("sustitutiva");
+  await loadForm.getByLabel("Fecha de presentación").fill(later);
+  await loadForm.getByLabel("Casilla").nth(0).fill("07");
+  await loadForm.getByLabel("Importe").nth(0).fill("1.200,00");
+  await loadForm.getByRole("button", { name: "Guardar declaración" }).click();
+  await expect(period).toContainText("Vale: sustitutiva");
+  await expect(period).toContainText("1.200,00");
+  await expect(period).not.toContainText("2.200,00");
+  await expect(period.getByRole("listitem")).toHaveCount(2);
+  await period.getByLabel("Motivo de la anulación").nth(1).fill("Cargada con el periodo equivocado.");
+  await period.getByRole("button", { name: "Anular" }).nth(1).click();
+  await expect(period).toContainText("Vale: original");
+  await expect(period).toContainText("Anulada: Cargada con el periodo equivocado.");
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.
   await adminNav.getByRole("link", { name: "Situación de la empresa" }).click();

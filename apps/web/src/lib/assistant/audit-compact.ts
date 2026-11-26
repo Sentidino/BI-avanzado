@@ -140,9 +140,9 @@ export function compactFiscal(data: FiscalOverview) {
     criterio_caja: data.perfil.criterio_caja,
     sii: data.perfil.sii,
     prorrata: data.perfil.prorrata,
-    obligaciones: data.obligaciones.map((o) => ({ id: o.id, nombre: o.nombre, estado: o.estado, motivo: o.motivo, reglas: o.reglas, declaracion: o.declaracion, cumplimiento: o.cumplimiento, fecha_limite: o.fecha_limite })),
+    obligaciones: data.obligaciones.map((o) => ({ id: o.id, nombre: o.nombre, estado: o.estado, motivo: o.motivo, reglas: o.reglas, declaracion: o.declaracion, declaraciones_cargadas: o.declaraciones, cumplimiento: o.cumplimiento, fecha_limite: o.fecha_limite })),
     reglas_registradas: byStatus,
-    nota: "Control preventivo, no asesoramiento. Sin declaración cargada no hay cumplimiento ni fecha límite verificada.",
+    nota: "Control preventivo, no asesoramiento. Una declaración cargada no prueba cumplimiento: sin fecha límite de una regla verificada no hay cumplimiento. Sin declaración cargada, lo declarado es desconocido, no cero.",
   };
 }
 
