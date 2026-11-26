@@ -48,3 +48,5 @@ Desde 05b-8 se concilia el libro de IVA con el modelo 303 (F04) y se revisan las
 Desde 05b-9 se concilian las retenciones del libro con los modelos 111 y 115 (F06): ver [05b](05b-arquitectura.md).
 
 Desde 05b-10 hay un puente del resultado contable al importe a ingresar del impuesto sobre sociedades, con ajustes con soporte, y el control F08 contra el modelo 200: ver [05b](05b-arquitectura.md).
+
+Desde 05b-12 se registran los pagos, compensaciones, aplazamientos y ajustes de cada deuda, con su evidencia: ver [05b](05b-arquitectura.md).

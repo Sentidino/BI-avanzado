@@ -248,3 +248,25 @@ Compara el puente con la versión eficaz del modelo 200 anual en tres puntos, ca
 
 **Verificado:** 12 pruebas nuevas con el caso B de la guía, esta vez a través del motor y no solo de la simulación: resultado 80.000,00 (700,00 del libro de pruebas más 79.300,00), sanción de 2.000,00, base 82.000,00, cuota 20.500,00 al 25 % indicado por el cliente, menos 6.000,00 y 500,00, 14.000,00 a ingresar; sin tipo verificado la cuota no se evalúa; ajustes sin soporte, con cero, con coma o negativos en un pago se rechazan; F08 conforme cuando la declaración cuadra; una base sin ajuste registrado deja 2.000,00 sin soporte y se cierra al registrarlo con su soporte; un importe a ingresar de 13.500,00 deja 500,00 y se cierra con la sustitutiva de 14.000,00; sin tipo no se concilia el importe; materialidad, régimen foral y casillas que faltan. Esquema en la interfaz y recorrido de extremo a extremo con el puente y un ajuste registrado y anulado.
 
+## 05b-12 · Deuda tributaria y pagos: declarado, pagado, compensado y aplazado (hecho)
+
+`engine/bi_plus/deuda.py`, migración 0045 (`tax_debt_events`) y la pantalla `/bi-plus/fiscalidad/deuda`.
+
+La deuda de un periodo es lo que su declaración dice a ingresar (la casilla que indica el cliente, en la versión eficaz de la declaración; hay un concepto «importe a ingresar» para el 303, 111, 115 y 200). Lo que la extingue son eventos con referencia y evidencia que registra una persona (capacidad `fiscal.registrar_pago`, con registro de auditoría):
+
+```
+cierre = declarado − pagos acreditados − compensaciones acreditadas + ajustes
+```
+
+- **Un pago pendiente de acreditar no cuenta.** Una orden de domiciliación acredita una instrucción, no el cargo efectivo. Caso D de la guía: «pago identificado 2.000 €; pendiente de acreditar 1.200 €», saldo 1.200 €; cuando consta el cargo, saldo 0,00.
+- **Un aplazamiento cambia el calendario, no extingue la deuda.** Lleva su nueva fecha, posterior a la del evento.
+- **Un pago puede enlazarse a un apunte del extracto bancario** (identificador en Odoo): se comprueba que existe, que es una salida por ese importe y que no respalda otro evento. Nunca se empareja por importe. Un enlace válido acredita el pago.
+- **Referencia y evidencia obligatorias** (referencia de 3 caracteres o más, evidencia de 10 o más); importes `NUMERIC` con dos decimales como máximo; solo un ajuste puede ser negativo; la fecha no puede ser futura.
+- **No se borran: se anulan** con motivo (quién y cuándo). El cierre se recalcula con los eventos vigentes.
+- **Estados:** saldada, con saldo pendiente, pagado de más (a revisar), sin deuda a ingresar (cero o a devolver: no admite pagos) y «lo declarado es desconocido» (sin declaración o sin la casilla indicada: no se supone cero, y no se puede registrar nada).
+- **La aplicación no afirma que una deuda esté vencida.** No hay fechas límite verificadas: para decirlo harían falta la fecha, el estado de la deuda y los posibles acuerdos. Por eso este paso no crea hallazgos de auditoría.
+
+**Lo que no entra:** ningún control nuevo (un saldo pendiente no es un error si no se sabe que venció), la devolución de resultados negativos, ni la lectura automática de los pagos desde el extracto.
+
+**Verificado:** 12 pruebas con el caso D (3.200 con pagos de 2.000 y 1.200) comparado con la simulación independiente de la fábrica de pruebas; suma de céntimos exacta (0,10 + 0,20 + 0,30 = 0,60); sin declaración o sin casilla; pago pendiente que no cuenta y se sustituye al llegar el cargo; aplazamiento; compensación y ajuste con exceso; 11 validaciones de entrada; resultado a devolver; enlace al extracto (importe distinto, entrada de caja, apunte inexistente o reutilizado); anulación con historial; y que la respuesta no tiene ningún campo de vencimiento. Esquema en la interfaz y recorrido de extremo a extremo: la casilla del 303 se indica, un pago de 600 deja 400 de saldo y una orden de 400 queda pendiente de acreditar sin reducirlo.
+

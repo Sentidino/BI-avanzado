@@ -52,6 +52,9 @@ CONCEPTS: dict[tuple[str, str], str] = {
         "Retenciones de trabajo y profesionales: casillas del 111 y cuentas del libro."
     ),
     ("115", "retenciones"): "Retenciones de alquileres: casillas del 115 y cuentas del libro.",
+    ("303", "a_ingresar"): "Importe a ingresar (o a devolver, en negativo) del modelo 303.",
+    ("111", "a_ingresar"): "Importe a ingresar que declara el modelo 111.",
+    ("115", "a_ingresar"): "Importe a ingresar que declara el modelo 115.",
     (
         "200",
         "resultado_contable",
@@ -67,6 +70,9 @@ LABELS: dict[tuple[str, str], str] = {
     ("303", "cuota_devengada"): "cuota devengada",
     ("111", "retenciones"): "retenciones",
     ("115", "retenciones"): "retenciones",
+    ("303", "a_ingresar"): "importe a ingresar",
+    ("111", "a_ingresar"): "importe a ingresar",
+    ("115", "a_ingresar"): "importe a ingresar",
     ("200", "resultado_contable"): "resultado contable",
     ("200", "base_imponible"): "base imponible",
     ("200", "a_ingresar"): "importe a ingresar",

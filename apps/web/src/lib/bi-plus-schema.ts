@@ -612,3 +612,49 @@ export const corporateBridgeSchema = z.object({
   historial: z.array(taxAdjustment),
 });
 export type CorporateBridge = z.infer<typeof corporateBridgeSchema>;
+
+const debtEvent = z.object({
+  id: z.number(),
+  empresa_id: z.number(),
+  modelo: z.string(),
+  ejercicio: z.number(),
+  periodo: z.string(),
+  tipo: z.enum(["pago", "compensacion", "aplazamiento", "ajuste"]),
+  fecha: z.string(),
+  importe: decimal,
+  referencia: z.string(),
+  evidencia: z.string(),
+  estado: z.enum(["acreditado", "pendiente"]),
+  vence_nuevo: z.string().nullable(),
+  apunte_banco_id: z.number().nullable(),
+  registrado_por: z.string().nullable(),
+  creado: z.string(),
+  anulado: z.boolean(),
+  motivo_anulacion: z.string().nullable(),
+});
+export type DebtEvent = z.infer<typeof debtEvent>;
+
+/** Deuda de cada declaración: declarado, pagado, compensado, pendiente de acreditar y aplazado. */
+export const taxDebtSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  ejercicio: z.number(),
+  deudas: z.array(
+    z.object({
+      modelo: z.string(),
+      periodo: z.string(),
+      /** null: no se sabe lo que se declaró a ingresar; nunca un cero. */
+      declarado: decimal.nullable(),
+      motivo: z.string().nullable(),
+      pagado: decimal,
+      compensado: decimal,
+      pendiente_de_acreditar: decimal,
+      ajustes: decimal,
+      aplazamiento: z.object({ importe: decimal, vence_nuevo: z.string() }).nullable(),
+      saldo: decimal.nullable(),
+      estado: z.enum(["saldada", "pendiente", "exceso", "sin_deuda", "sin_declarado"]),
+      eventos: z.array(debtEvent),
+    }),
+  ),
+});
+export type TaxDebt = z.infer<typeof taxDebtSchema>;

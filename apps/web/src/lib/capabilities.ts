@@ -12,6 +12,8 @@ export const CAPABILITIES = {
   "fiscal.cargar_declaracion": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Ajustar a mano un parámetro fiscal para este cliente, con motivo. Quien lo ajusta responde de él. */
   "fiscal.ajustar_parametro": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Registrar pagos, compensaciones, aplazamientos y ajustes de una deuda tributaria. */
+  "fiscal.registrar_pago": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Registrar ajustes y pagos a cuenta del impuesto sobre sociedades, con su soporte. */
   "fiscal.registrar_ajuste": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Crear, verificar y retirar reglas normativas: solo Sentidiño, con revisor profesional. */

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { cancelAdjustment, cancelDeclaration, createAdjustment, cancelParameterOverride, createDeclaration, saveBoxMap, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
+import { cancelAdjustment, cancelDebtEvent, createDebtEvent, cancelDeclaration, createAdjustment, cancelParameterOverride, createDeclaration, saveBoxMap, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -186,6 +186,9 @@ const BOX_MAPS: Record<string, boolean> = {
   "200:resultado_contable": false,
   "200:base_imponible": false,
   "200:a_ingresar": false,
+  "303:a_ingresar": false,
+  "111:a_ingresar": false,
+  "115:a_ingresar": false,
 };
 
 /** Qué casillas de un modelo (y, en retenciones, qué cuentas del libro) se concilian: las indica el cliente. */
@@ -255,6 +258,56 @@ export async function cancelAdjustmentAction(_: FiscalActionState, form: FormDat
   try {
     await cancelAdjustment(user.tenantId, user.id, id, reason);
     await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.sociedades.anular", entity: "tax_adjustment", entityId: String(id), detail: { motivo: reason }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Anulado." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+/** Pago, compensación, aplazamiento o ajuste de una deuda. Sin referencia ni evidencia no hay evento. */
+export async function createDebtEventAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.registrar_pago");
+  const company = Number.parseInt(text(form, "empresa"), 10);
+  const year = Number.parseInt(text(form, "ejercicio"), 10);
+  const target = text(form, "periodo_modelo").split("|");
+  const kind = text(form, "tipo");
+  const day = text(form, "fecha");
+  const reference = text(form, "referencia");
+  const evidence = text(form, "evidencia");
+  if (!Number.isInteger(company) || company < 0 || !Number.isInteger(year) || year < 2000 || year > 2100) return { ok: false, message: "La empresa o el ejercicio no son válidos." };
+  if (target.length !== 2 || !/^\d{3}$/.test(target[0] ?? "") || !/^(0[1-9]|1[0-2]|[1-4]T|0A|[1-3]P)$/.test(target[1] ?? "")) return { ok: false, message: "Elige la declaración a la que corresponde." };
+  if (!["pago", "compensacion", "aplazamiento", "ajuste"].includes(kind)) return { ok: false, message: "El tipo de evento no es válido." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, message: "Indica la fecha del evento." };
+  if (reference.length < 3) return { ok: false, message: "Indica la referencia (NRC, carta de pago, acuerdo…)." };
+  if (evidence.length < 10) return { ok: false, message: "Indica la evidencia (al menos 10 caracteres): sin evidencia no hay evento." };
+  // Formato español en el formulario; al motor viaja como decimal exacto en texto.
+  const amount = text(form, "importe").replace(/\./g, "").replace(",", ".");
+  if (!/^-?\d{1,15}(\.\d{1,2})?$/.test(amount) || Number(amount) === 0) return { ok: false, message: "El importe no es válido (hasta dos decimales y distinto de cero)." };
+  const bank = text(form, "apunte_banco_id");
+  if (bank && !/^\d{1,15}$/.test(bank)) return { ok: false, message: "El apunte del extracto no es válido." };
+  const dueNew = optional(form, "vence_nuevo");
+  if (!isDate(dueNew)) return { ok: false, message: "La nueva fecha de vencimiento no es válida." };
+  const body = { empresa: company, modelo: target[0], ejercicio: year, periodo: target[1], tipo: kind, fecha: day, importe: amount, referencia: reference, evidencia: evidence, estado: text(form, "estado") === "pendiente" ? "pendiente" : "acreditado", vence_nuevo: dueNew, apunte_banco_id: bank ? Number(bank) : null };
+  try {
+    await createDebtEvent(user.tenantId, user.id, body);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.deuda.evento", entity: "tax_debt_event", entityId: `${target[0]}-${year}-${target[1]}`, detail: { tipo: kind, importe: amount, referencia: reference, estado: body.estado }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Registrado." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+export async function cancelDebtEventAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.registrar_pago");
+  const id = Number(form.get("id"));
+  const reason = text(form, "motivo");
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
+  if (reason.length < 10) return { ok: false, message: "Explica el motivo de la anulación (al menos 10 caracteres)." };
+  try {
+    await cancelDebtEvent(user.tenantId, user.id, id, reason);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.deuda.anular", entity: "tax_debt_event", entityId: String(id), detail: { motivo: reason }, ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad", "layout");
     return { ok: true, message: "Anulado." };
   } catch (error) {

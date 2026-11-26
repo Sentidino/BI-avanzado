@@ -12,6 +12,8 @@ import {
   declarationsSchema,
   boxMapsSchema,
   corporateBridgeSchema,
+  taxDebtSchema,
+  type TaxDebt,
   type CorporateBridge,
   type BoxMaps,
   type TaxDeclarations,
@@ -282,4 +284,23 @@ export async function createAdjustment(tenantId: string, userId: string, body: R
 export async function cancelAdjustment(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch(`/bi-plus/fiscal/sociedades/ajustes/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
+}
+
+export async function getTaxDebt(tenantId: string, empresa?: number, ejercicio?: number): Promise<TaxDebt> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  if (empresa !== undefined) params.set("empresa", String(empresa));
+  if (ejercicio !== undefined) params.set("ejercicio", String(ejercicio));
+  const query = params.size ? `?${params}` : "";
+  return parse(taxDebtSchema, await engineFetch(`/bi-plus/fiscal/deuda${query}`, { tenantId }), "la deuda tributaria");
+}
+
+export async function createDebtEvent(tenantId: string, userId: string, body: Record<string, unknown>): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/fiscal/deuda/eventos", { tenantId, method: "POST", body: { ...body, user_id: userId } });
+}
+
+export async function cancelDebtEvent(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch(`/bi-plus/fiscal/deuda/eventos/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
 }

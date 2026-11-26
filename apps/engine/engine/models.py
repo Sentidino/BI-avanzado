@@ -1333,6 +1333,66 @@ class TaxAdjustment(Base):
     motivo_anulacion: Mapped[str | None] = mapped_column(Text)
 
 
+class TaxDebtEvent(Base):
+    """Pago, compensación, aplazamiento o ajuste de la deuda de una declaración (se anula)."""
+
+    __tablename__ = "tax_debt_events"
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('pago', 'compensacion', 'aplazamiento', 'ajuste')",
+            name="ck_tax_debt_events_tipo",
+        ),
+        CheckConstraint("estado IN ('acreditado', 'pendiente')", name="ck_tax_debt_events_estado"),
+        CheckConstraint("importe <> 0", name="ck_tax_debt_events_importe"),
+        CheckConstraint(
+            "tipo = 'ajuste' OR importe > 0", name="ck_tax_debt_events_importe_positivo"
+        ),
+        CheckConstraint(
+            "tipo <> 'aplazamiento' OR (vence_nuevo IS NOT NULL AND estado = 'acreditado')",
+            name="ck_tax_debt_events_aplazamiento",
+        ),
+        CheckConstraint("length(referencia) >= 3", name="ck_tax_debt_events_referencia"),
+        CheckConstraint("length(evidencia) >= 10", name="ck_tax_debt_events_evidencia"),
+        CheckConstraint(
+            "anulado IS NULL OR length(motivo_anulacion) >= 10", name="ck_tax_debt_events_motivo"
+        ),
+        Index(
+            "ix_tax_debt_events_periodo",
+            "tenant_id",
+            "empresa_id",
+            "modelo",
+            "ejercicio",
+            "periodo",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    modelo: Mapped[str] = mapped_column(String(4))
+    ejercicio: Mapped[int] = mapped_column(Integer)
+    periodo: Mapped[str] = mapped_column(String(2))
+    tipo: Mapped[str] = mapped_column(String(14))
+    fecha: Mapped[date] = mapped_column(Date)
+    importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    referencia: Mapped[str] = mapped_column(String(60))
+    evidencia: Mapped[str] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(String(12), server_default="acreditado")
+    vence_nuevo: Mapped[date | None] = mapped_column(Date)
+    apunte_banco_id: Mapped[int | None] = mapped_column(BigInteger)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    anulado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    anulado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    motivo_anulacion: Mapped[str | None] = mapped_column(Text)
+
+
 class TaxRule(Base):
     """Regla normativa versionada. Solo `verified`, con revisor y fecha, activa cálculo jurídico."""
 

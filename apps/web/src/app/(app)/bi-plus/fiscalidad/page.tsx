@@ -80,6 +80,10 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
           <Link href={`/bi-plus/fiscalidad/sociedades?empresa=${empresa.id}`} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
             Impuesto sobre sociedades
           </Link>
+          {" · "}
+          <Link href={`/bi-plus/fiscalidad/deuda?empresa=${empresa.id}`} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            Deuda y pagos
+          </Link>
         </p>
       ) : null}
 
