@@ -13,6 +13,11 @@ export const metadata: Metadata = { title: "Informes" };
 /** Informes con cálculo propio en el motor. No son configuración: se mantienen con el producto. */
 const BUILT_IN = [
   {
+    href: "/informes/perdidas-y-ganancias",
+    titulo: "Pérdidas y ganancias",
+    descripcion: "Resumen e informe detallado de la cuenta de resultados, con análisis de un experto si se lo preguntas al asistente.",
+  },
+  {
     href: "/informes/flujo-de-caja-libre",
     titulo: "Flujo de caja libre",
     descripcion: "Cuánta caja genera de verdad el negocio, dónde se queda por el camino y qué pasará en los próximos doce meses.",

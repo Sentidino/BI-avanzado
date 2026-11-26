@@ -109,6 +109,19 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.goto("/resultados?periodo=personalizado&desde=2026-03-01&hasta=2026-03-31");
   await page.locator("main footer").waitFor();
   await expect(page.locator("section[aria-label=Indicadores]")).toContainText("€");
+  // Pérdidas y ganancias: resumen, informe detallado por líneas y análisis de experto.
+  await page.goto("/informes");
+  await expect(page.getByRole("link", { name: /Pérdidas y ganancias/ })).toBeVisible();
+  await page.goto("/informes/perdidas-y-ganancias?periodo=personalizado&desde=2026-03-01&hasta=2026-03-31");
+  await page.locator("main footer").waitFor();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pérdidas y ganancias");
+  await expect(page.getByRole("heading", { name: "Resumen", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Informe detallado" })).toBeVisible();
+  const detail = page.getByRole("table", { name: "Cuenta de pérdidas y ganancias del periodo" });
+  await expect(detail.getByRole("row", { name: /^Ingresos de explotación/ })).toContainText("€");
+  await expect(detail.getByRole("row", { name: /^Resultado del periodo/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pregunta al experto" })).toBeVisible();
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
