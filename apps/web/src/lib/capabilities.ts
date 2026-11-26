@@ -16,6 +16,8 @@ export const CAPABILITIES = {
   "fiscal.registrar_pago": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Registrar ajustes y pagos a cuenta del impuesto sobre sociedades, con su soporte. */
   "fiscal.registrar_ajuste": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Congelar una base real y crear escenarios de simulación sobre ella. Nunca cambia datos reales. */
+  "escenarios.crear": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Crear, verificar y retirar reglas normativas: solo Sentidiño, con revisor profesional. */
   "fiscal.verificar_regla": ["sentidino_admin"],
 } as const satisfies Record<string, readonly Role[]>;

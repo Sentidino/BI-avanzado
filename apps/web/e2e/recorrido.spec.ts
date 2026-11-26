@@ -234,6 +234,12 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page).toHaveURL(/dias_cobro=20/);
   await expect(page.getByLabel("Días de cobro ganados")).toHaveValue("20");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Escenarios: siempre etiquetados como simulación, sobre una base que hay que congelar.
+  await adminNav.getByRole("link", { name: "Escenarios" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Escenarios");
+  await expect(page.getByText("SIMULACIÓN — NO REAL", { exact: true })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Congelar una base real" })).toBeVisible();
+  await expect(page.getByText("Todavía no hay escenarios. Congela una base y crea el primero.")).toBeVisible();
   // Plan de mejora: la cuantificación la calcula el motor y las acciones con la misma base no se suman.
   await adminNav.getByRole("link", { name: "Plan de mejora" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plan de mejora");

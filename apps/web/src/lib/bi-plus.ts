@@ -16,6 +16,12 @@ import {
   fiscalSummarySchema,
   applicabilitySchema,
   marginBridgeSchema,
+  scenarioBasesSchema,
+  scenarioListSchema,
+  scenarioDetailSchema,
+  type ScenarioBases,
+  type ScenarioList,
+  type ScenarioDetail,
   type MarginBridge,
   type Applicability,
   type FiscalSummary,
@@ -330,4 +336,29 @@ export async function getApplicability(tenantId: string, empresa?: number): Prom
   await requireModuleData("bi_plus");
   const query = empresa !== undefined ? `?empresa=${empresa}` : "";
   return parse(applicabilitySchema, await engineFetch(`/bi-plus/fiscal/aplicabilidad${query}`, { tenantId, timeoutMs: 30_000 }), "la aplicabilidad fiscal");
+}
+
+export async function listScenarioBases(tenantId: string): Promise<ScenarioBases> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioBasesSchema, await engineFetch("/bi-plus/escenarios/bases", { tenantId }), "las bases de escenarios");
+}
+
+export async function listScenarios(tenantId: string): Promise<ScenarioList> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioListSchema, await engineFetch("/bi-plus/escenarios", { tenantId }), "los escenarios");
+}
+
+export async function getScenario(tenantId: string, id: number): Promise<ScenarioDetail> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioDetailSchema, await engineFetch(`/bi-plus/escenarios/${id}`, { tenantId, timeoutMs: 30_000 }), "el escenario");
+}
+
+export async function createScenarioBase(tenantId: string, userId: string, body: ActionInput): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/escenarios/bases", { tenantId, method: "POST", body: { ...body, user_id: userId }, timeoutMs: 60_000 });
+}
+
+export async function createScenario(tenantId: string, userId: string, body: Record<string, unknown>): Promise<ScenarioDetail> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioDetailSchema, await engineFetch("/bi-plus/escenarios", { tenantId, method: "POST", body: { ...body, user_id: userId }, timeoutMs: 60_000 }), "el escenario");
 }

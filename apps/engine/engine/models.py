@@ -1445,3 +1445,80 @@ class TaxRule(Base):
     actualizado: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class ScenarioBase(Base):
+    """Base congelada de una empresa a una fecha de corte. Inmutable (disparador en la base)."""
+
+    __tablename__ = "scenario_bases"
+    __table_args__ = (
+        CheckConstraint("length(trim(nombre)) >= 3", name="ck_scenario_bases_nombre"),
+        Index("ix_scenario_bases_empresa", "tenant_id", "empresa_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    nombre: Mapped[str] = mapped_column(String(120))
+    corte: Mapped[date] = mapped_column(Date)
+    moneda: Mapped[str | None] = mapped_column(String(3))
+    datos: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    hash: Mapped[str] = mapped_column(String(64))
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Scenario(Base):
+    """Escenario de usuario sobre una base: nunca cambia los datos reales."""
+
+    __tablename__ = "scenarios"
+    __table_args__ = (
+        CheckConstraint("length(trim(nombre)) >= 3", name="ck_scenarios_nombre"),
+        Index("ix_scenarios_base", "tenant_id", "base_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    base_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("scenario_bases.id", ondelete="CASCADE")
+    )
+    nombre: Mapped[str] = mapped_column(String(120))
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ScenarioVersion(Base):
+    """Versión de un escenario: supuestos, hash de las entradas y resultados calculados."""
+
+    __tablename__ = "scenario_versions"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "version", name="uq_scenario_versions_version"),
+        CheckConstraint("version >= 1", name="ck_scenario_versions_version"),
+        CheckConstraint("horizonte BETWEEN 1 AND 60", name="ck_scenario_versions_horizonte"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    scenario_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("scenarios.id", ondelete="CASCADE")
+    )
+    version: Mapped[int] = mapped_column(Integer)
+    supuestos: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    hash_inputs: Mapped[str] = mapped_column(String(64))
+    modelo_version: Mapped[str] = mapped_column(String(20))
+    horizonte: Mapped[int] = mapped_column(Integer)
+    resultados: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    calculado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
