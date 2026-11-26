@@ -757,3 +757,52 @@ export const marginBridgeSchema = z.object({
   ),
 });
 export type MarginBridge = z.infer<typeof marginBridgeSchema>;
+
+const monthly = z.record(z.string(), z.array(decimal));
+const scenarioResults = z.object({
+  meses: z.array(z.string()),
+  pyg: monthly,
+  balance: monthly,
+  caja: monthly,
+  anual: z.object({ periodos: z.array(z.string()), meses_por_periodo: z.array(z.number()), pyg: monthly, balance: monthly, caja: monthly }),
+  metricas: z.object({
+    ebitda_horizonte: decimal,
+    resultado_horizonte: decimal,
+    flujo_horizonte: decimal,
+    caja_minima: decimal,
+    mes_caja_minima: z.string(),
+    primer_deficit: z.string().nullable(),
+    deficit_maximo: decimal.nullable(),
+  }),
+  alertas: z.array(z.object({ codigo: z.string(), texto: z.string() })),
+  supuestos: z.array(z.object({ campo: z.string(), valor: z.string().nullable(), unidad: z.string(), origen: z.string(), nota: z.string() })),
+  ritmo_base: z.object({ meses: z.array(z.string()), ventas_mensuales: decimal, margen_bruto_pct: decimal }),
+  cuadre: z.object({ balance_diferencia_maxima: decimal, caja_directa_indirecta_diferencia_maxima: decimal }),
+});
+
+const scenarioBase = z.object({ id: z.number(), empresa_id: z.number(), nombre: z.string(), corte: z.string(), moneda: z.string().nullable(), hash: z.string(), creado: z.string() });
+
+/** Bases congeladas de escenarios (06a). */
+export const scenarioBasesSchema = z.object({ bases: z.array(scenarioBase), etiqueta: z.string() });
+export type ScenarioBases = z.infer<typeof scenarioBasesSchema>;
+
+export const scenarioListSchema = z.object({
+  escenarios: z.array(z.object({ id: z.number(), nombre: z.string(), creado: z.string(), base: z.object({ id: z.number(), nombre: z.string(), corte: z.string() }), empresa_id: z.number(), version: z.number(), etiqueta: z.string() })),
+  etiqueta: z.string(),
+});
+export type ScenarioList = z.infer<typeof scenarioListSchema>;
+
+/** Escenario con su última versión y sus resultados, calculados por el motor. */
+export const scenarioDetailSchema = z.object({
+  id: z.number(),
+  nombre: z.string(),
+  creado: z.string(),
+  etiqueta: z.string(),
+  base: scenarioBase,
+  datos_posteriores: z.boolean(),
+  version: z.object({ numero: z.number(), hash_inputs: z.string(), modelo_version: z.string(), horizonte: z.number(), calculado: z.string() }),
+  supuestos: z.record(z.string(), z.unknown()),
+  resultados: scenarioResults,
+  limitaciones: z.array(z.string()),
+});
+export type ScenarioDetail = z.infer<typeof scenarioDetailSchema>;

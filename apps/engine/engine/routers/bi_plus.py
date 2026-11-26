@@ -15,6 +15,7 @@ from engine.bi_plus import (
     audit,
     declaraciones,
     deuda,
+    escenarios,
     fiscal,
     parametros,
     plan,
@@ -861,6 +862,87 @@ def cancel_debt_event(
         return {"ok": True}
     except audit.AuditError as error:
         db.rollback()
+        raise _raise(error) from error
+
+
+class ScenarioBaseBody(BaseModel):
+    empresa: int = Field(ge=0)
+    nombre: str = Field(min_length=3, max_length=120)
+    corte: date | None = None
+    user_id: str | None = None
+
+
+class ScenarioBody(BaseModel):
+    base_id: int = Field(ge=1)
+    nombre: str = Field(min_length=3, max_length=120)
+    supuestos: dict[str, Any] = Field(default_factory=dict)
+    user_id: str | None = None
+
+
+@router.get("/escenarios/bases")
+def scenario_bases(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    return {"bases": escenarios.list_bases(db, tenant, empresa), "etiqueta": escenarios.LABEL}
+
+
+@router.post("/escenarios/bases")
+def create_scenario_base(tenant: TenantId, db: Db, body: ScenarioBaseBody) -> dict[str, Any]:
+    """Congela la base real de una empresa a una fecha de corte (inmutable)."""
+    try:
+        result = escenarios.freeze(
+            db,
+            tenant,
+            body.empresa,
+            body.nombre,
+            body.corte,
+            date.today(),
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/escenarios/bases/{base_id}")
+def scenario_base(tenant: TenantId, db: Db, base_id: int) -> dict[str, Any]:
+    try:
+        return escenarios.get_base(db, tenant, base_id)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.get("/escenarios")
+def scenario_list(tenant: TenantId, db: Db) -> dict[str, Any]:
+    return {"escenarios": escenarios.list_scenarios(db, tenant), "etiqueta": escenarios.LABEL}
+
+
+@router.post("/escenarios")
+def create_scenario(tenant: TenantId, db: Db, body: ScenarioBody) -> dict[str, Any]:
+    """Crea un escenario sobre una base, con su versión 1 calculada por el motor."""
+    try:
+        result = escenarios.create_scenario(
+            db,
+            tenant,
+            body.base_id,
+            body.nombre,
+            body.supuestos,
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/escenarios/{scenario_id}")
+def scenario_detail(tenant: TenantId, db: Db, scenario_id: int) -> dict[str, Any]:
+    try:
+        return escenarios.get_scenario(db, tenant, scenario_id)
+    except audit.AuditError as error:
         raise _raise(error) from error
 
 

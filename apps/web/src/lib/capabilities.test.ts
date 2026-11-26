@@ -14,6 +14,11 @@ describe("permisos por capacidad", () => {
     expect(can("asesoria", "fiscal.verificar_regla")).toBe(false);
   });
 
+  it("crear escenarios lo pueden hacer el administrador, la asesoría y Sentidiño, no un lector", () => {
+    expect(ROLES.filter((role) => can(role, "escenarios.crear")).sort()).toEqual(["asesoria", "cliente_admin", "sentidino_admin"]);
+    expect(can("lector", "escenarios.crear")).toBe(false);
+  });
+
   it("un lector no tiene ninguna capacidad fiscal", () => {
     for (const capability of Object.keys(CAPABILITIES) as Capability[]) expect(can("lector", capability), capability).toBe(false);
   });
