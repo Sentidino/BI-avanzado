@@ -21,6 +21,8 @@ import {
   scenarioDetailSchema,
   scenarioVersionsSchema,
   scenarioCompareSchema,
+  scenarioSensitivitySchema,
+  type ScenarioSensitivity,
   type ScenarioVersions,
   type ScenarioCompare,
   type ScenarioBases,
@@ -389,4 +391,12 @@ export async function createScenarioBase(tenantId: string, userId: string, body:
 export async function createScenario(tenantId: string, userId: string, body: Record<string, unknown>): Promise<ScenarioDetail> {
   await requireModuleData("bi_plus");
   return parse(scenarioDetailSchema, await engineFetch("/bi-plus/escenarios", { tenantId, method: "POST", body: { ...body, user_id: userId }, timeoutMs: 60_000 }), "el escenario");
+}
+
+export async function getScenarioSensitivity(tenantId: string, id: number, query: { x: string; y?: string; metrica: string; version?: number }): Promise<ScenarioSensitivity> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams({ x: query.x, metrica: query.metrica });
+  if (query.y) params.set("y", query.y);
+  if (query.version !== undefined) params.set("version", String(query.version));
+  return parse(scenarioSensitivitySchema, await engineFetch(`/bi-plus/escenarios/${id}/sensibilidad?${params}`, { tenantId, timeoutMs: 60_000 }), "la sensibilidad del escenario");
 }

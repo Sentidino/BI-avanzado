@@ -7,7 +7,8 @@ import { CloneForm, RevisionForm } from "@/components/bi-plus/scenario-forms";
 import { StatementTable, type StatementRow } from "@/components/bi-plus/statement-table";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getScenario, listScenarioVersions } from "@/lib/bi-plus";
+import { getScenario, getScenarioSensitivity, listScenarioVersions } from "@/lib/bi-plus";
+import { SENSITIVITY_METRICS, SENSITIVITY_VARIABLES } from "@/lib/bi-plus-schema";
 import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
 import { formatDate, formatEurosExact } from "@/lib/format";
@@ -58,10 +59,146 @@ const CASH: [string, string, boolean?][] = [
 const rows = (spec: [string, string, boolean?][], data: Record<string, string[]>): StatementRow[] =>
   spec.map(([id, label, strong]) => ({ id, label, values: data[id] ?? [], ...(strong ? { strong } : {}) }));
 
-async function Scenario({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ version?: string }> }) {
+type Search = { version?: string; x?: string; y?: string; metrica?: string };
+
+const isVariable = (value: string | undefined): value is keyof typeof SENSITIVITY_VARIABLES => value !== undefined && value in SENSITIVITY_VARIABLES;
+const isMetric = (value: string | undefined): value is keyof typeof SENSITIVITY_METRICS => value !== undefined && value in SENSITIVITY_METRICS;
+const select = "h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** Sensibilidad: formulario (GET) y, si se ha pedido, la matriz y el tornado que calcula el motor. */
+async function Sensitivity({ id, version, query, tenantId }: { id: number; version: number | undefined; query: Search; tenantId: string }) {
+  const x = isVariable(query.x) ? query.x : undefined;
+  const y = isVariable(query.y) && query.y !== x ? query.y : undefined;
+  const metric = isMetric(query.metrica) ? query.metrica : "resultado_horizonte";
+  const loaded = x ? await attempt(getScenarioSensitivity(tenantId, id, { x, metrica: metric, ...(y ? { y } : {}), ...(version !== undefined ? { version } : {}) })) : null;
+  return (
+    <section aria-labelledby="sensibilidad" className="grid gap-4">
+      <SectionTitle id="sensibilidad" title="Sensibilidad" lead="Qué pasa con una métrica si cambia una o dos variables, con el resto igual. Cada celda es una ejecución completa del modelo; no son probabilidades." />
+      <form method="get" aria-label="Pedir una sensibilidad" className="grid gap-3 sm:grid-cols-4">
+        {version !== undefined ? <input type="hidden" name="version" value={version} /> : null}
+        <label className="grid gap-1 text-[13px] font-medium">
+          Variable
+          <select name="x" defaultValue={x ?? "margen_bruto_pct"} className={select}>
+            {Object.entries(SENSITIVITY_VARIABLES).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-[13px] font-medium">
+          Segunda variable (opcional)
+          <select name="y" defaultValue={y ?? ""} className={select}>
+            <option value="">Ninguna</option>
+            {Object.entries(SENSITIVITY_VARIABLES).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-[13px] font-medium">
+          Métrica
+          <select name="metrica" defaultValue={metric} className={select}>
+            {Object.entries(SENSITIVITY_METRICS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex items-end">
+          <button type="submit" className="h-9 cursor-pointer rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted">
+            Calcular sensibilidad
+          </button>
+        </div>
+      </form>
+      {loaded && !loaded.ok ? <DashboardError message={loaded.error} retryHref={`/bi-plus/escenarios/${id}`} /> : null}
+      {loaded?.ok ? (
+        <div className="grid gap-4">
+          <p className="text-[13px] text-muted-foreground">
+            {loaded.data.metrica.nombre} del escenario: <span className="font-medium tabular-nums text-foreground">{formatEurosExact(loaded.data.valor_del_escenario)}</span>. Versión {loaded.data.version}, huella {loaded.data.hash_inputs.slice(0, 12)}.
+          </p>
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full min-w-max border-collapse text-[13px] tabular-nums">
+              <caption className="sr-only">Matriz de sensibilidad de {loaded.data.metrica.nombre}</caption>
+              <thead>
+                <tr className="border-b text-muted-foreground">
+                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                    {loaded.data.y ? `${loaded.data.y.nombre} ↓ · ${loaded.data.x.nombre} →` : loaded.data.x.nombre}
+                  </th>
+                  {loaded.data.x.valores.map((value) => (
+                    <th key={value} scope="col" className="px-3 py-2 text-right font-medium">
+                      {value}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {loaded.data.celdas.map((row, rowIndex) => (
+                  <tr key={loaded.data.y?.valores[rowIndex] ?? "unica"} className="border-b last:border-0">
+                    <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                      {loaded.data.y?.valores[rowIndex] ?? "Valor del escenario en el resto"}
+                    </th>
+                    {row.map((cell, index) => (
+                      <td key={loaded.data.x.valores[index]} className="px-3 py-1.5 text-right">
+                        {cell === null ? <span className="text-muted-foreground">fuera de rango</span> : formatEurosExact(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full min-w-max border-collapse text-[13px] tabular-nums">
+              <caption className="sr-only">Tornado de {loaded.data.metrica.nombre}</caption>
+              <thead>
+                <tr className="border-b text-muted-foreground">
+                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                    Variable (efecto aislado de ±2 pasos)
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    Bajo
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    Alto
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    Amplitud
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loaded.data.tornado.map((item) => (
+                  <tr key={item.campo} className="border-b last:border-0">
+                    <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                      {item.nombre}
+                    </th>
+                    <td className="px-3 py-1.5 text-right">{item.bajo.diferencia === null ? <span className="text-muted-foreground">fuera de rango</span> : `${formatEurosExact(item.bajo.diferencia)} (${item.bajo.valor})`}</td>
+                    <td className="px-3 py-1.5 text-right">{item.alto.diferencia === null ? <span className="text-muted-foreground">fuera de rango</span> : `${formatEurosExact(item.alto.diferencia)} (${item.alto.valor})`}</td>
+                    <td className="px-3 py-1.5 text-right">{item.amplitud === null ? "—" : formatEurosExact(item.amplitud)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="grid gap-1 text-[13px] text-muted-foreground">
+            {loaded.data.notas.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+async function Scenario({ params, search }: { params: Promise<{ id: string }>; search: Promise<Search> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const wanted = Number((await search).version);
+  const query = await search;
+  const wanted = Number(query.version);
   const version = Number.isInteger(wanted) && wanted > 0 ? wanted : undefined;
   const user = await getCurrentUser();
   const [loaded, versions] = await Promise.all([attempt(getScenario(user.tenantId, id, version)), attempt(listScenarioVersions(user.tenantId, id))]);
@@ -173,6 +310,8 @@ async function Scenario({ params, search }: { params: Promise<{ id: string }>; s
         </section>
       ) : null}
 
+      <Sensitivity id={data.id} version={version} query={query} tenantId={user.tenantId} />
+
       <section aria-labelledby="supuestos" className="grid gap-3">
         <SectionTitle id="supuestos" title="Ficha de supuestos" lead={`Ritmo de partida: ventas de ${formatEurosExact(r.ritmo_base.ventas_mensuales)} al mes y margen bruto del ${r.ritmo_base.margen_bruto_pct} % (media de ${r.ritmo_base.meses.join(", ")}).`} />
         <ul className="grid gap-2">
@@ -195,7 +334,7 @@ async function Scenario({ params, search }: { params: Promise<{ id: string }>; s
   );
 }
 
-export default function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ version?: string }> }) {
+export default function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   return (
     <div className="grid gap-6">
       <PageHeader title="Escenario" lead="Cuenta de resultados, balance y caja proyectados sobre una base real congelada." />
