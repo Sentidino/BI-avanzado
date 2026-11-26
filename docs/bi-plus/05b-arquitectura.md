@@ -1,0 +1,32 @@
+# Fiscalidad y tablero: decisiones de arquitectura
+
+Decisiones tomadas el 26/11/2026 al reestructurar el plan de las fases 05 a 08, tras revisar el código real. Continúan la numeración de `01-inventario.md` (D1 a D4).
+
+| N.º | Decisión | Por qué |
+| :--- | :--- | :--- |
+| D5 | **La clave de una ejecución incluye una huella de la configuración.** Además de sincronización, catálogo, versión de reglas y día, entra una huella de todo lo que cambia el resultado sin venir de Odoo: ajustes de auditoría, plan de cuentas, ajustes fiscales y reglas fiscales. Cada tabla nueva que lea un control (parámetros, declaraciones) se añade a `CONFIG_SOURCES` en `engine/bi_plus/audit.py`. | Antes, cambiar la materialidad o el territorio y volver a revisar el mismo día devolvía la ejecución anterior. |
+| D6 | **Un control por periodos pone el periodo en la clave del hallazgo** (`303\|2026-T3`). La huella sigue siendo regla, empresa y clave. Cada regla decide qué periodos evalúa. | Un trimestre no debe pisar el hallazgo de otro, y no hace falta cambiar la firma de las 24 reglas existentes. |
+| D7 | **Permisos por capacidad** para lo nuevo (`fiscal.ver`, `fiscal.cargar_declaracion`, …) y rol `asesoria`. La escala lineal actual se mantiene para lo que ya existe. | La asesoría puede más que un lector y menos que un administrador: no cabe en una escala. |
+| D8 | **Perfil fiscal por empresa y periodo**, no por cliente. | Un cliente puede tener empresas de Odoo en territorios y regímenes distintos. |
+| D9 | **Parámetros y reglas en dos capas**: catálogo común en `packages/catalog/fiscal/`, que llega a todos los clientes con el despliegue, y ajuste manual por cliente en su base de datos. Solo calcula lo verificado; un borrador deja el control en «pendiente de regla». Ningún tipo, porcentaje o plazo se escribe de memoria: sale de la fuente oficial y lo verifica un revisor. | Hay una base de datos por cliente: «propagar a todos» no puede ser una escritura en base de datos. |
+| D10 | **Los controles fiscales usan los identificadores que ya existen** en el catálogo de 116 (F02, F04, F06, F08, F10). | Las etiquetas de la guía fiscal no son identificadores del proyecto. |
+| D11 | **La extracción de documentos con Claude se hace en la interfaz**, que es donde está la clave; al motor solo llegan campos confirmados por una persona. El fichero no se guarda: solo su huella y los campos. Exige consentimiento del cliente. | El motor no tiene clave de Anthropic, y los modelos 111 y 190 llevan datos personales. |
+| D12 | **Los datos sintéticos solo existen en las pruebas** (confirma D4). No hay modo demo ni empresas ficticias en el producto; los escenarios parten de datos reales con la base congelada al crearlos. | Decisión de Sentidiño. |
+| D13 | **El tablero y sus recomendaciones los calcula el motor**; Claude redacta y responde con esas cifras. El chat del tablero es el asistente existente con contexto y rol de consultor y auditor, no otro chat. | Regla del producto: la IA no calcula ni inventa cifras. |
+
+## Orden de entrega
+
+Cada punto es una rama y un pull request, con su migración encadenada a la anterior.
+
+1. Clave de ejecución y hallazgos por periodo (este cambio).
+2. Tablero «Situación de la empresa», tablero «Mejoras y recomendaciones» y chat experto.
+3. Permisos por capacidad y rol asesoría; perfil fiscal por empresa; parámetros en dos capas; impuestos y etiquetas fiscales de Odoo.
+4. Declaraciones con versión eficaz y carga manual; casos de prueba fiscales.
+5. Controles de IVA, retenciones e impuesto sobre sociedades; carga por documento; deuda y pagos; pantalla fiscal; tablero con fiscalidad.
+6. Aplicabilidad territorial y sectorial; puente de margen; escenarios; plantillas de informe y narrativa verificada.
+7. Fase 08: seguridad, calidad, rendimiento y entrega.
+
+## Pendiente de Sentidiño
+
+- Acceso de red a boe.es y a la sede de la Agencia Tributaria, y nombre del revisor profesional, para cargar parámetros (D9).
+- Texto legal del consentimiento para enviar documentos a Claude (D11).

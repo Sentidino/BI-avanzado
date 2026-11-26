@@ -11,6 +11,7 @@
 - La historia de cada hallazgo son eventos que solo se añaden.
 """
 
+import hashlib
 import uuid
 from datetime import date
 from typing import Any, cast
@@ -61,6 +62,60 @@ ORDERS = {
     "importe": "f.importe_observado DESC NULLS LAST, f.id",
     "actualizado": "f.actualizado DESC, f.id",
 }
+
+
+# Todo lo que cambia el resultado de un control sin venir de la sincronización. Cada consulta
+# devuelve una sola cadena estable para el cliente; juntas forman la huella de configuración.
+# Al añadir una tabla que un control lea (parámetros, declaraciones…), se añade aquí su consulta.
+CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
+    (
+        "ajustes_auditoria",
+        "SELECT COALESCE(string_agg(materialidad::text || '/' || marco, ''), '') "
+        "FROM audit_settings WHERE tenant_id = :t",
+    ),
+    (
+        "plan_de_cuentas",
+        "SELECT COALESCE(md5(string_agg(cuenta_id::text || ':' || COALESCE(linea, ''), ',' "
+        "ORDER BY cuenta_id)), '') FROM account_lines WHERE tenant_id = :t",
+    ),
+    (
+        "ajustes_fiscales",
+        "SELECT COALESCE(string_agg(concat_ws('/', territorio, criterio_caja::text, sii::text, "
+        "prorrata::text), ''), '') FROM tax_settings WHERE tenant_id = :t",
+    ),
+    (
+        "reglas_fiscales",
+        "SELECT COALESCE(md5(string_agg(concat_ws(':', rule_id, version::text, status, "
+        "jurisdiction, effective_from::text, effective_to::text), ',' ORDER BY rule_id, version)), "
+        "'') FROM tax_rules WHERE tenant_id = :t",
+    ),
+)
+
+
+def config_fingerprint(db: Session, tenant: uuid.UUID) -> str:
+    """Huella de la configuración y la evidencia externa que usan los controles.
+
+    Entra en la clave de la ejecución: si hoy cambia la materialidad, el plan de cuentas, el
+    territorio o una regla, la siguiente revisión es una ejecución nueva y no la de antes.
+    """
+    parts = [
+        f"{name}={db.execute(text(sql), {'t': tenant}).scalar_one()}"
+        for name, sql in CONFIG_SOURCES
+    ]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
+def run_key(db: Session, tenant: uuid.UUID, sync_id: int | None, today: date) -> str:
+    """Clave de idempotencia: mismos datos, reglas, día y configuración, misma ejecución."""
+    return "|".join(
+        (
+            str(sync_id),
+            str(load_controls().version),
+            RULES_VERSION,
+            today.isoformat(),
+            config_fingerprint(db, tenant),
+        )
+    )
 
 
 def _result_state(outcome: Outcome) -> str:
@@ -238,7 +293,7 @@ def run_audit(
     if cut["sincronizacion_id"] is None:
         raise NoSnapshot("Todavía no hay una sincronización completada: no hay datos que revisar.")
     catalog = load_controls().version
-    key = f"{cut['sincronizacion_id']}|{catalog}|{RULES_VERSION}|{today.isoformat()}"
+    key = run_key(db, tenant, cut["sincronizacion_id"], today)
     created = db.execute(
         text(
             "INSERT INTO audit_runs (tenant_id, sync_run_id, clave, corte, version_catalogo, "
@@ -317,9 +372,7 @@ def run_audit(
 def record_failure(db: Session, tenant: uuid.UUID, today: date, error: Exception) -> None:
     """Deja constancia de una ejecución que falló, sin el detalle técnico del error."""
     cut = data_cut(db, tenant)
-    key = (
-        f"{cut['sincronizacion_id']}|{load_controls().version}|{RULES_VERSION}|{today.isoformat()}"
-    )
+    key = run_key(db, tenant, cut["sincronizacion_id"], today)
     db.execute(
         text(
             "INSERT INTO audit_runs (tenant_id, sync_run_id, clave, corte, version_catalogo, "
