@@ -290,3 +290,18 @@ La herramienta `auditoria` tiene un tipo nuevo, `fiscal_resumen`, con `empresa` 
 
 **Verificado:** 5 pruebas del motor (sin nada cargado dice que falta cada cosa y ningún control tiene resultado; caso A con declaración y sin casillas → F04 no probado y lo pide, con las casillas → incidencia con 210,00 abiertos; la deuda del caso D aparece en la misma vista; sin tipo de sociedades lo dice y otro ejercicio está vacío; empresa inexistente); en la interfaz, esquema (rechaza enlaces externos y estados inventados), la herramienta del asistente (lo que falta, controles sin ejecutar y deuda desconocida sin cero) y las instrucciones; y en el recorrido de extremo a extremo la vista muestra lo que falta antes que nada.
 
+## Parámetros fiscales: primera verificación (27/11/2026)
+
+Revisor: **David Fernández Espada**, de Sentidiño Soluciones, S.L., que asume la responsabilidad de esta versión inicial. Se contrastó cada valor con el texto consolidado del BOE (valor, artículo y fecha desde la que está en vigor la redacción actual).
+
+| Parámetro | Valor | Estado | Por qué |
+| :--- | :---: | :--- | :--- |
+| IVA, tipo general (art. 90.Uno) | 21 % | **Verificado** | El texto coincide y la redacción no cambia desde 2012 |
+| Recargo de equivalencia, general, reducido y superreducido (art. 161) | 5,2 %, 1,4 % y 0,50 % | **Verificados** | Ídem |
+| IVA, tipo reducido y superreducido (art. 91) | 10 % y 4 % | Borrador | El artículo tiene redacciones de octubre de 2026 y otra que entra en vigor el 1/12/2026: no se verifica hasta contrastar qué cambia cada una |
+| Impuesto sobre Sociedades, tipo general (art. 29) | 25 % | Borrador | Es el tipo general, pero las entidades con cifra de negocios inferior a 1 millón de euros tributan por una escala del 17 % y el 20 % que no está parametrizada. Usarlo como único tipo daría un resultado equivocado a una pyme |
+| Pago fraccionado del IS (art. 40.2) | 18 % | Borrador | Redacciones recientes sin contrastar |
+| Retenciones (art. 101 de la ley del IRPF) | 15 %, 19 %, 19 %, 35 % | Borrador | Su redacción vigente cambia el 1/1/2027; sin contrastar |
+
+Efecto: **el IVA general y los tres recargos ya calculan** (en el catálogo, en la pantalla de parámetros y para cualquier control que los use). Ningún control actual los usa todavía; F04, F06 y F08 solo comparan importes. Los ocho en borrador siguen sin calcular; el cliente puede ajustarlos a mano con motivo. Un cambio legal posterior añade una versión con su fecha en lugar de editar la línea.
+
