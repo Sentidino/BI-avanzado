@@ -48,6 +48,21 @@ Reglas:
 
 Añadir o cambiar una recomendación es editar el YAML; un hecho nuevo sí requiere código en `engine/bi_plus/recomendaciones.py`.
 
+## TAB-3 · Chat experto
+
+No es un asistente nuevo: es el de siempre (mismas herramientas, misma verificación de cifras, mismos límites y registro de uso), con contexto y papel.
+
+| Pieza | Qué hace |
+| :--- | :--- |
+| Herramienta `auditoria` | Dos tipos nuevos de solo lectura: `situacion` y `recomendaciones`, con `empresa` opcional |
+| Instrucciones | Sección «Tablero de gerencia: consultor y auditor»: explicar en llano, no comparar con el sector, recomendar solo lo que da el catálogo, no estimar ahorros, separar lo fiable de lo que no, como mucho tres puntos, no sustituir a la asesoría |
+| Contexto | En las pantallas de BI+ la pregunta viaja con la pantalla y la empresa elegida (`?empresa=`) |
+| «Pregunta al experto» | Bloque con preguntas de partida en las dos pantallas del tablero; abren el panel con la pregunta escrita |
+
+Reglas que se mantienen: la IA no calcula ni inventa cifras (el servidor rechaza cualquier número que no venga de una herramienta), no ejecuta revisiones ni crea acciones, y quien solo ve su cartera comercial no accede a nada de BI+.
+
+Pendiente: repetir la batería de evaluación contra el modelo real con preguntas del tablero. Necesita la clave de Anthropic de producción; aquí solo se prueba con el sustituto local.
+
 ## Verificado
 
 - Motor: `tests/test_bi_plus_situacion.py` (8 pruebas) con el libro de prueba y cifras a mano: ingresos 3.400 frente a 1.000, EBITDA 2.610 frente a 700, resultado neto 2.505, margen bruto 90,59 %, bancos 12.875 frente a 11.210; empresas sin mezclar; hallazgos filtrados por empresa; cliente sin datos; 404 de una empresa inexistente; importes como cadenas.
@@ -59,3 +74,8 @@ TAB-2:
 - Motor: `tests/test_bi_plus_recomendaciones.py` (8 pruebas): catálogo válido y sin cifras; operadores, incluido «sin dato no se decide»; libro de prueba (aplican sin revisión, sin territorio y margen bruto del 100 % al 90,59 %); un gasto de 9.000 deja el EBITDA en -6.390 y dispara las de resultados; convertir en acción una sola vez (409 la segunda, 422 si no aplica, 404 de empresa inexistente, vuelve a proponerse al descartar).
 - Interfaz: esquema (rechaza importes numéricos y enlaces externos) y menú.
 - Extremo a extremo: la recomendación de asignar responsable aparece con su evidencia, se lleva al plan y enlaza a la acción creada. Revisada en claro y a 390 px sin desbordamiento horizontal.
+
+TAB-3:
+
+- Interfaz: 5 pruebas nuevas (la herramienta devuelve la situación de una sola empresa con cifras exactas y su lectura; sin año anterior completo no ofrece periodo de comparación; las recomendaciones llegan con evidencia y sin importes de ahorro; quien solo ve su cartera no accede; las instrucciones fijan el papel y sus límites).
+- Extremo a extremo: desde «Mejoras y recomendaciones», la pregunta sugerida abre el asistente, este consulta `recomendaciones` y responde con una del motor; el sustituto local comprueba que la pregunta lleva el contexto de la pantalla.

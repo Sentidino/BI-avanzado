@@ -303,6 +303,12 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   const owner = page.getByRole("article", { name: "Asignar responsable a los hallazgos que no lo tienen" });
   await expect(owner).toContainText("Hallazgos sin responsable");
   await expect(owner).toContainText("Cómo saber si funciona");
+  // Chat experto: la pregunta sale de la pantalla y el asistente responde con una recomendación del motor.
+  await page.getByRole("region", { name: "Pregunta al experto" }).getByRole("button", { name: "¿Qué tres cosas debería mejorar primero y por qué?" }).click();
+  const assistant = page.getByRole("dialog", { name: "Asistente" });
+  await assistant.getByRole("button", { name: "Enviar la pregunta" }).click();
+  await expect(assistant.getByText(/Como consultor, empezaría por esto: /)).toBeVisible({ timeout: 60_000 });
+  await assistant.getByRole("button", { name: "Cerrar el asistente" }).click();
   await owner.getByRole("button", { name: "Llevar al plan de mejora" }).click();
   await expect(owner.getByRole("link", { name: "Ya está en el plan de mejora" })).toBeVisible();
   await owner.getByRole("link", { name: "Ya está en el plan de mejora" }).click();

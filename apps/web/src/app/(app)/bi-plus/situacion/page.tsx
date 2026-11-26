@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { SeverityBadge } from "@/components/bi-plus/badges";
 import { KpiDelta } from "@/components/dashboard/kpi-card";
+import { AskExpert } from "@/components/bi-plus/ask-expert";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getSituation } from "@/lib/bi-plus";
@@ -129,6 +130,8 @@ async function Board({ search }: { search: Promise<{ empresa?: string }> }) {
           ))}
         </>
       )}
+
+      <AskExpert questions={["¿Cómo está mi empresa, explicado de forma sencilla?", "¿Qué indicador debería preocuparme más y por qué?", "¿Puedo fiarme de estas cifras?", "¿Qué significa el fondo de maniobra y cómo está el mío?"]} />
 
       <section aria-label="Qué conviene atender" className="grid gap-4">
         <SectionTitle title="Qué conviene atender" lead="Hallazgos de la revisión contable que siguen sin resolver, de esta empresa o comunes a todas." />
