@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from engine.bi_plus import audit, fiscal, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
+from engine.bi_plus.situacion import situacion
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/bi-plus", tags=["bi-plus"])
@@ -427,4 +428,15 @@ def retire_tax_rule(tenant: TenantId, db: Db, rule_pk: int) -> dict[str, Any]:
         return result
     except audit.AuditError as error:
         db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/situacion")
+def company_status(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Tablero de situación de una empresa: indicadores, fiabilidad, hallazgos y fiscalidad."""
+    try:
+        return situacion(db, tenant, date.today(), empresa)
+    except audit.AuditError as error:
         raise _raise(error) from error

@@ -473,14 +473,19 @@ def list_findings(
     order: str,
     page: int,
     per_page: int,
+    company: int | None = None,
 ) -> dict[str, Any]:
     limit_statement_time(db)
     where = ["f.tenant_id = :t"]
+    if company is not None:
+        where.append("(f.empresa_id = :company OR f.empresa_id IS NULL)")
     params: dict[str, Any] = {
         "t": tenant,
         "last": _latest_id(db, tenant),
         "pending": list(PENDING_STATES),
     }
+    if company is not None:
+        params["company"] = company
     for column, values, name in (
         ("f.estado", states, "e"),
         ("f.severidad", severities, "s"),
@@ -744,14 +749,20 @@ PENDING_STATES = (
 )
 
 
-def findings_summary(db: Session, tenant: uuid.UUID, today: date) -> dict[str, int]:
-    """Hallazgos por resolver, los vencidos y los que no tienen responsable."""
+def findings_summary(
+    db: Session, tenant: uuid.UUID, today: date, company: int | None = None
+) -> dict[str, int]:
+    """Hallazgos por resolver, los vencidos y los que no tienen responsable.
+
+    Con `company`, los de esa empresa y los que no son de ninguna en concreto.
+    """
     row = db.execute(
         text(
             "SELECT count(*), count(*) FILTER (WHERE vence < :today), "
             "       count(*) FILTER (WHERE responsable_id IS NULL) "
-            "  FROM audit_findings WHERE tenant_id = :t AND estado = ANY(:states)"
+            "  FROM audit_findings WHERE tenant_id = :t AND estado = ANY(:states) "
+            "   AND (CAST(:c AS bigint) IS NULL OR empresa_id = :c OR empresa_id IS NULL)"
         ),
-        {"t": tenant, "today": today, "states": list(PENDING_STATES)},
+        {"t": tenant, "today": today, "states": list(PENDING_STATES), "c": company},
     ).one()
     return {"pendientes": int(row[0]), "vencidos": int(row[1]), "sin_responsable": int(row[2])}

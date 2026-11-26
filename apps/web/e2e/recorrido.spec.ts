@@ -285,6 +285,17 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.reload();
   await expect(page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ })).toContainText("Regla verificada y vigente");
   await expect(page.getByText("Revisor: Ana Asesora")).toBeVisible();
+  // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.
+  await adminNav.getByRole("link", { name: "Situación de la empresa" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Situación de la empresa");
+  const results = page.getByRole("region", { name: "Resultados de los últimos doce meses" });
+  await expect(results.getByRole("heading", { name: "Ingresos", exact: true })).toBeVisible();
+  await expect(results.getByRole("heading", { name: "EBITDA", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Caja y circulante" }).getByText("Cómo se calcula").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fiabilidad de los datos" })).toContainText(/\d+ de 116/);
+  await expect(page.getByRole("region", { name: "Qué conviene atender" })).toContainText("Hallazgos por resolver");
+  await expect(page.getByRole("region", { name: "Situación fiscal" })).toContainText("Territorio fiscal: Península y Baleares");
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);

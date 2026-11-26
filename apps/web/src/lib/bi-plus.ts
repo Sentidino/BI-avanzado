@@ -2,6 +2,8 @@ import "server-only";
 
 import {
   fiscalSchema,
+  situationSchema,
+  type Situation,
   taxRuleSchema,
   taxSettingsSchema,
   actionSchema,
@@ -188,4 +190,10 @@ export async function verifyTaxRule(tenantId: string, userId: string, id: number
 export async function retireTaxRule(tenantId: string, id: number): Promise<TaxRule> {
   await requireModuleData("bi_plus");
   return parse(taxRuleSchema, await engineFetch(`/bi-plus/fiscal/reglas/${id}/retirar`, { tenantId, method: "POST" }), "la regla");
+}
+
+export async function getSituation(tenantId: string, empresa?: number): Promise<Situation> {
+  await requireModuleData("bi_plus");
+  const query = empresa === undefined ? "" : `?empresa=${empresa}`;
+  return parse(situationSchema, await engineFetch(`/bi-plus/situacion${query}`, { tenantId, timeoutMs: 30_000 }), "la situación de la empresa");
 }
