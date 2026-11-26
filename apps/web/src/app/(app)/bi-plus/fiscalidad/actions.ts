@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { cancelDeclaration, cancelParameterOverride, createDeclaration, saveBoxMap, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
+import { cancelAdjustment, cancelDeclaration, createAdjustment, cancelParameterOverride, createDeclaration, saveBoxMap, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -179,18 +179,22 @@ export async function cancelDeclarationAction(_: FiscalActionState, form: FormDa
   }
 }
 
-const BOX_MAPS: Record<string, { concept: string; accounts: boolean }> = {
-  "303": { concept: "cuota_devengada", accounts: false },
-  "111": { concept: "retenciones", accounts: true },
-  "115": { concept: "retenciones", accounts: true },
+const BOX_MAPS: Record<string, boolean> = {
+  "303:cuota_devengada": false,
+  "111:retenciones": true,
+  "115:retenciones": true,
+  "200:resultado_contable": false,
+  "200:base_imponible": false,
+  "200:a_ingresar": false,
 };
 
 /** Qué casillas de un modelo (y, en retenciones, qué cuentas del libro) se concilian: las indica el cliente. */
 export async function saveBoxMapAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
   const user = await requireCapability("fiscal.configurar");
   const model = text(form, "modelo");
-  const known = BOX_MAPS[model];
-  if (!known) return { ok: false, message: "Ese modelo no se concilia todavía." };
+  const concept = text(form, "concepto");
+  const needsAccounts = BOX_MAPS[`${model}:${concept}`];
+  if (needsAccounts === undefined) return { ok: false, message: "Ese modelo y concepto no se concilian todavía." };
   const since = text(form, "vigente_desde");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return { ok: false, message: "Indica desde qué fecha vale esta correspondencia." };
   const list = (key: string) =>
@@ -201,16 +205,58 @@ export async function saveBoxMapAction(_: FiscalActionState, form: FormData): Pr
   if (boxes.length === 0 || boxes.length > 40 || new Set(boxes).size !== boxes.length) return { ok: false, message: "Indica entre una y 40 casillas, sin repetir." };
   if (!boxes.every((box) => /^[0-9A-Za-z.\-]{1,12}$/.test(box))) return { ok: false, message: "Alguna casilla no es válida: usa letras, números, punto o guion." };
   let accounts: string[] | null = null;
-  if (known.accounts) {
+  if (needsAccounts) {
     accounts = list("cuentas");
     if (accounts.length === 0 || accounts.length > 20 || new Set(accounts).size !== accounts.length) return { ok: false, message: "Indica entre una y 20 cuentas del libro, sin repetir." };
     if (!accounts.every((account) => /^\d{1,10}$/.test(account))) return { ok: false, message: "Cada cuenta es un prefijo numérico del plan de cuentas (por ejemplo, 4751)." };
   }
   try {
-    await saveBoxMap(user.tenantId, user.id, { modelo: model, concepto: known.concept, casillas: boxes, cuentas: accounts, vigente_desde: since });
-    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.casillas", entity: "tax_box_map", entityId: `${model}-${known.concept}`, detail: { casillas: boxes, cuentas: accounts, vigente_desde: since }, ip: await clientIp() });
+    await saveBoxMap(user.tenantId, user.id, { modelo: model, concepto: concept, casillas: boxes, cuentas: accounts, vigente_desde: since });
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.casillas", entity: "tax_box_map", entityId: `${model}-${concept}`, detail: { casillas: boxes, cuentas: accounts, vigente_desde: since }, ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad", "layout");
     return { ok: true, message: "Correspondencia guardada. Se aplica desde la próxima revisión." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+/** Ajuste de la base o pago a cuenta del impuesto sobre sociedades. Sin soporte no hay ajuste. */
+export async function createAdjustmentAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.registrar_ajuste");
+  const company = Number.parseInt(text(form, "empresa"), 10);
+  const year = Number.parseInt(text(form, "ejercicio"), 10);
+  const kind = text(form, "tipo");
+  const concept = text(form, "concepto");
+  const support = text(form, "soporte");
+  if (!Number.isInteger(company) || company < 0 || !Number.isInteger(year) || year < 2000 || year > 2100) return { ok: false, message: "La empresa o el ejercicio no son válidos." };
+  if (!["ajuste_base", "pago_a_cuenta"].includes(kind)) return { ok: false, message: "El tipo de ajuste no es válido." };
+  if (concept.length < 3) return { ok: false, message: "Indica el concepto del ajuste." };
+  if (support.length < 10) return { ok: false, message: "Indica el soporte del ajuste (al menos 10 caracteres): sin soporte no hay ajuste." };
+  // Formato español en el formulario; al motor viaja como decimal exacto en texto.
+  const amount = text(form, "importe").replace(/\./g, "").replace(",", ".");
+  if (!/^-?\d{1,15}(\.\d{1,2})?$/.test(amount) || Number(amount) === 0) return { ok: false, message: "El importe no es válido (hasta dos decimales y distinto de cero)." };
+  const body = { empresa: company, ejercicio: year, tipo: kind, concepto: concept, importe: amount, soporte: support };
+  try {
+    await createAdjustment(user.tenantId, user.id, body);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.sociedades.ajuste", entity: "tax_adjustment", entityId: `${company}-${year}`, detail: { tipo: kind, concepto: concept, importe: amount }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Registrado. Se aplica desde la próxima revisión." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+export async function cancelAdjustmentAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.registrar_ajuste");
+  const id = Number(form.get("id"));
+  const reason = text(form, "motivo");
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
+  if (reason.length < 10) return { ok: false, message: "Explica el motivo de la anulación (al menos 10 caracteres)." };
+  try {
+    await cancelAdjustment(user.tenantId, user.id, id, reason);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.sociedades.anular", entity: "tax_adjustment", entityId: String(id), detail: { motivo: reason }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Anulado." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

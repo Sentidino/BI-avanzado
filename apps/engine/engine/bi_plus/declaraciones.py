@@ -52,6 +52,24 @@ CONCEPTS: dict[tuple[str, str], str] = {
         "Retenciones de trabajo y profesionales: casillas del 111 y cuentas del libro."
     ),
     ("115", "retenciones"): "Retenciones de alquileres: casillas del 115 y cuentas del libro.",
+    (
+        "200",
+        "resultado_contable",
+    ): "Resultado contable antes de impuestos que declara el modelo 200.",
+    ("200", "base_imponible"): "Base imponible que declara el modelo 200.",
+    (
+        "200",
+        "a_ingresar",
+    ): "Importe a ingresar (o a devolver, en negativo) que declara el modelo 200.",
+}
+# Nombre corto de cada concepto, para títulos y etiquetas.
+LABELS: dict[tuple[str, str], str] = {
+    ("303", "cuota_devengada"): "cuota devengada",
+    ("111", "retenciones"): "retenciones",
+    ("115", "retenciones"): "retenciones",
+    ("200", "resultado_contable"): "resultado contable",
+    ("200", "base_imponible"): "base imponible",
+    ("200", "a_ingresar"): "importe a ingresar",
 }
 # Conceptos cuyo lado del libro lo indica el cliente (prefijos de cuenta). En el 303 es la 477.
 NEEDS_ACCOUNTS = {("111", "retenciones"), ("115", "retenciones")}
@@ -368,6 +386,7 @@ def box_maps(db: Session, tenant: uuid.UUID) -> dict[str, Any]:
                 "modelo": model,
                 "concepto": concept,
                 "descripcion": description,
+                "etiqueta": LABELS[(model, concept)],
                 "necesita_cuentas": (model, concept) in NEEDS_ACCOUNTS,
                 "historial": box_map(db, tenant, model, concept),
             }

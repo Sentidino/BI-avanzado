@@ -154,13 +154,14 @@ export function CancelDeclaration({ id }: { id: number }) {
 }
 
 /** Qué casillas de un modelo (y qué cuentas del libro, en retenciones) se concilian. Las indica el cliente. */
-export function BoxMapForm({ modelo, casillas, cuentas, vigenteDesde, necesitaCuentas }: { modelo: string; casillas: string[]; cuentas: string[] | null; vigenteDesde: string | null; necesitaCuentas: boolean }) {
+export function BoxMapForm({ modelo, concepto, etiqueta, casillas, cuentas, vigenteDesde, necesitaCuentas }: { modelo: string; concepto: string; etiqueta: string; casillas: string[]; cuentas: string[] | null; vigenteDesde: string | null; necesitaCuentas: boolean }) {
   const [state, action, pending] = useActionState<FiscalActionState, FormData>(saveBoxMapAction, null);
   return (
-    <form action={action} aria-label={`Correspondencia del modelo ${modelo}`} className="grid gap-3 sm:max-w-xl">
+    <form action={action} aria-label={`Correspondencia del modelo ${modelo}: ${etiqueta}`} className="grid gap-3 sm:max-w-xl">
       <input type="hidden" name="modelo" value={modelo} />
+      <input type="hidden" name="concepto" value={concepto} />
       <label className="grid gap-1 text-[13px] font-medium">
-        Casillas del modelo {modelo}
+        Casillas del modelo {modelo} ({etiqueta})
         <input name="casillas" required defaultValue={casillas.join(", ")} placeholder="Separadas por comas" className={field} />
         <span className="text-xs font-normal text-muted-foreground">Son las del formulario que presentas; la aplicación no las conoce de antemano y no las supone.</span>
       </label>

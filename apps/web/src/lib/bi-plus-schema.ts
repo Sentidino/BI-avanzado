@@ -561,6 +561,7 @@ export const boxMapsSchema = z.object({
       modelo: z.string(),
       concepto: z.string(),
       descripcion: z.string(),
+      etiqueta: z.string(),
       /** Retenciones: también hay que indicar qué cuentas del libro se comparan. */
       necesita_cuentas: z.boolean(),
       historial: z.array(z.object({ vigente_desde: z.string(), casillas: z.array(z.string()), cuentas: z.array(z.string()).nullable(), actualizado: z.string() })),
@@ -568,3 +569,46 @@ export const boxMapsSchema = z.object({
   ),
 });
 export type BoxMaps = z.infer<typeof boxMapsSchema>;
+
+const taxAdjustment = z.object({
+  id: z.number(),
+  empresa_id: z.number(),
+  ejercicio: z.number(),
+  tipo: z.enum(["ajuste_base", "pago_a_cuenta"]),
+  concepto: z.string(),
+  importe: decimal,
+  soporte: z.string(),
+  creado_por: z.string().nullable(),
+  creado: z.string(),
+  anulado: z.boolean(),
+  motivo_anulacion: z.string().nullable(),
+});
+export type TaxAdjustment = z.infer<typeof taxAdjustment>;
+
+/** Puente del resultado contable al importe a ingresar del impuesto sobre sociedades. */
+export const corporateBridgeSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  ejercicio: z.number(),
+  motivo: z.string().nullable(),
+  /** null: no hay puente (sin empresa, territorio, régimen foral o sin resultado publicado). */
+  puente: z
+    .object({
+      periodo: range,
+      resultado_contable: decimal,
+      impuesto_contabilizado: decimal,
+      ajustes: z.array(taxAdjustment),
+      total_ajustes: decimal,
+      base_imponible: decimal,
+      tipo: z.object({ valor: decimal.nullable(), origen: z.enum(["cliente", "catalogo"]).nullable(), motivo: z.string().nullable() }),
+      /** null sin tipo verificado ni ajuste del cliente: no se evalúa, no se supone. */
+      cuota: decimal.nullable(),
+      pagos_a_cuenta: z.array(taxAdjustment),
+      total_pagos: decimal,
+      a_ingresar: decimal.nullable(),
+      notas: z.array(z.string()),
+    })
+    .nullable(),
+  historial: z.array(taxAdjustment),
+});
+export type CorporateBridge = z.infer<typeof corporateBridgeSchema>;

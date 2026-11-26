@@ -46,3 +46,5 @@ Desde 05b-6 se pueden cargar a mano las declaraciones presentadas, con su versi√
 Desde 05b-8 se concilia el libro de IVA con el modelo 303 (F04) y se revisan las rectificativas (F10): ver [05b](05b-arquitectura.md).
 
 Desde 05b-9 se concilian las retenciones del libro con los modelos 111 y 115 (F06): ver [05b](05b-arquitectura.md).
+
+Desde 05b-10 hay un puente del resultado contable al importe a ingresar del impuesto sobre sociedades, con ajustes con soporte, y el control F08 contra el modelo 200: ver [05b](05b-arquitectura.md).

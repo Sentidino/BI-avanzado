@@ -11,6 +11,8 @@ import {
   taxParametersSchema,
   declarationsSchema,
   boxMapsSchema,
+  corporateBridgeSchema,
+  type CorporateBridge,
   type BoxMaps,
   type TaxDeclarations,
   type TaxParameters,
@@ -261,4 +263,23 @@ export async function getBoxMaps(tenantId: string): Promise<BoxMaps> {
 export async function saveBoxMap(tenantId: string, userId: string, body: { modelo: string; concepto: string; casillas: string[]; cuentas: string[] | null; vigente_desde: string }): Promise<void> {
   await requireModuleData("bi_plus");
   await engineFetch("/bi-plus/fiscal/casillas", { tenantId, method: "PUT", body: { ...body, user_id: userId } });
+}
+
+export async function getCorporateBridge(tenantId: string, empresa?: number, ejercicio?: number): Promise<CorporateBridge> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  if (empresa !== undefined) params.set("empresa", String(empresa));
+  if (ejercicio !== undefined) params.set("ejercicio", String(ejercicio));
+  const query = params.size ? `?${params}` : "";
+  return parse(corporateBridgeSchema, await engineFetch(`/bi-plus/fiscal/sociedades${query}`, { tenantId, timeoutMs: 30_000 }), "el puente del impuesto sobre sociedades");
+}
+
+export async function createAdjustment(tenantId: string, userId: string, body: Record<string, unknown>): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/fiscal/sociedades/ajustes", { tenantId, method: "POST", body: { ...body, user_id: userId } });
+}
+
+export async function cancelAdjustment(tenantId: string, userId: string, id: number, motivo: string): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch(`/bi-plus/fiscal/sociedades/ajustes/${id}/anular`, { tenantId, method: "POST", body: { motivo, user_id: userId } });
 }

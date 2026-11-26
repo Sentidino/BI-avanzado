@@ -97,6 +97,13 @@ CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
         "FROM tax_box_map WHERE tenant_id = :t",
     ),
     (
+        "ajustes_de_sociedades",
+        "SELECT COALESCE(md5(string_agg(concat_ws(':', id::text, empresa_id::text, "
+        "ejercicio::text, tipo, importe::text, (anulado IS NOT NULL)::text), ',' "
+        "ORDER BY id)), '') "
+        "FROM tax_adjustments WHERE tenant_id = :t",
+    ),
+    (
         "declaraciones",
         "SELECT COALESCE(md5(string_agg(concat_ws(':', d.id::text, (d.anulado IS NOT NULL)::text, "
         "(SELECT md5(string_agg(b.casilla || '=' || b.importe::text, ',' ORDER BY b.casilla)) "
