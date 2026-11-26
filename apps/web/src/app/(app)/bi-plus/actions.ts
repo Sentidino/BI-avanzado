@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { assignFinding, changeFindingState, runAudit } from "@/lib/bi-plus";
+import { assignFinding, changeFindingState, recommendationToAction, runAudit } from "@/lib/bi-plus";
 import { FINDING_STATUS_LABELS, type FindingStatus } from "@/lib/bi-plus-labels";
 import { failureCause, EngineError } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -99,6 +99,22 @@ export async function assignFindingAction(_: BiPlusActionState, form: FormData):
     revalidatePath(`/bi-plus/hallazgos/${id}`);
     revalidatePath("/bi-plus/hallazgos");
     return { ok: true, message: owner || due ? "Asignación guardada." : "Asignación quitada." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+/** Lleva una recomendación vigente al plan de mejora. Los textos y la evidencia los pone el motor. */
+export async function recommendationToActionAction(_: BiPlusActionState, form: FormData): Promise<BiPlusActionState> {
+  const user = await requireRole("cliente_admin");
+  const id = String(form.get("id") ?? "");
+  const empresa = Number.parseInt(String(form.get("empresa") ?? ""), 10);
+  if (!/^REC-[A-Z]{3}-\d{2}$/.test(id) || !Number.isInteger(empresa) || empresa < 0) return { ok: false, message: "Recomendación no válida." };
+  try {
+    const action = await recommendationToAction(user.tenantId, id, empresa);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.plan.crear", entity: "improvement_action", entityId: String(action.id), detail: { recomendacion: id, empresa }, ip: await clientIp() });
+    revalidatePath("/bi-plus", "layout");
+    return { ok: true, message: "Añadida al plan de mejora como propuesta." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

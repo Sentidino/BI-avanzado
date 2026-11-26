@@ -26,8 +26,36 @@ Reglas:
 
 Limitación conocida: la situación fiscal es todavía el marco de 05a (sin declaraciones cargadas ni conciliaciones); TAB-4 la amplía cuando exista la pantalla fiscal por empresa y periodo.
 
+## TAB-2 · Mejoras y recomendaciones (`/bi-plus/recomendaciones`)
+
+Las recomendaciones son datos: `packages/catalog/bi-plus/recomendaciones.yaml` (15, de consultor y de auditor). El motor calcula los hechos de una empresa y evalúa las condiciones; ni el catálogo ni la IA calculan cifras.
+
+| Pieza | Qué hace |
+| :--- | :--- |
+| `GET /bi-plus/recomendaciones?empresa=` | Recomendaciones que aplican hoy, con los hechos que las disparan como evidencia, y las que no se han podido evaluar con su motivo |
+| `POST /bi-plus/recomendaciones/{id}/accion` | Crea la acción en el plan de mejora (estado «propuesta», importes a cero) con el texto del catálogo y la evidencia del día |
+| Migración 0036 | `improvement_actions.origen` (`REC-…:empresa`), para no proponer dos veces la misma |
+
+Reglas:
+
+- **Condiciones objetivas.** Un saldo negativo, un indicador que empeora frente a los doce meses anteriores, un recuento mayor que cero, un hecho mayor que otro. Sin umbrales ni medias del sector.
+- **Tres resultados.** Aplica, no aplica o no evaluable. Si falta un hecho (o no hay año anterior completo) no se afirma nada y se dice por qué.
+- **Sin importes inventados.** Los textos del catálogo no llevan cifras (hay una prueba que lo impide). El ahorro lo cuantifica quien asume la acción en el plan.
+- **Cada recomendación explica** por qué importa, en qué datos se basa, qué hacer, cómo saber si funciona y sus límites.
+- **Una sola vez.** Una recomendación con acción abierta enlaza a ella; si la acción se descarta, vuelve a poder proponerse.
+- **Permisos.** Ver: módulo BI+. Llevar al plan: administrador del cliente, con registro de auditoría.
+- **Catálogo validado al cargar.** Un hecho u operador desconocido impide arrancar la evaluación.
+
+Añadir o cambiar una recomendación es editar el YAML; un hecho nuevo sí requiere código en `engine/bi_plus/recomendaciones.py`.
+
 ## Verificado
 
 - Motor: `tests/test_bi_plus_situacion.py` (8 pruebas) con el libro de prueba y cifras a mano: ingresos 3.400 frente a 1.000, EBITDA 2.610 frente a 700, resultado neto 2.505, margen bruto 90,59 %, bancos 12.875 frente a 11.210; empresas sin mezclar; hallazgos filtrados por empresa; cliente sin datos; 404 de una empresa inexistente; importes como cadenas.
 - Interfaz: esquema de la respuesta (acepta `null`, rechaza números y lecturas desconocidas) y menú.
 - Extremo a extremo: la página carga tras sincronizar y revisar, con sus cuatro bloques y sin errores. Revisada a mano en claro, oscuro y 390 px (sin desbordamiento horizontal).
+
+TAB-2:
+
+- Motor: `tests/test_bi_plus_recomendaciones.py` (8 pruebas): catálogo válido y sin cifras; operadores, incluido «sin dato no se decide»; libro de prueba (aplican sin revisión, sin territorio y margen bruto del 100 % al 90,59 %); un gasto de 9.000 deja el EBITDA en -6.390 y dispara las de resultados; convertir en acción una sola vez (409 la segunda, 422 si no aplica, 404 de empresa inexistente, vuelve a proponerse al descartar).
+- Interfaz: esquema (rechaza importes numéricos y enlaces externos) y menú.
+- Extremo a extremo: la recomendación de asignar responsable aparece con su evidencia, se lleva al plan y enlaza a la acción creada. Revisada en claro y a 390 px sin desbordamiento horizontal.

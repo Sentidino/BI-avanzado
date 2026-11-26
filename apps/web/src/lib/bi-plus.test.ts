@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -326,5 +326,36 @@ describe("situación de la empresa que llega del motor", () => {
     expect(situationSchema.safeParse(block({ ...indicator, valor: null, variacion: null, variacion_pct: null, lectura: "no_evaluable" })).success).toBe(true);
     expect(situationSchema.safeParse(block({ ...indicator, valor: 3400 })).success).toBe(false);
     expect(situationSchema.safeParse(block({ ...indicator, lectura: "bien" })).success).toBe(false);
+  });
+});
+
+describe("recomendaciones que llegan del motor", () => {
+  const item = {
+    id: "REC-LIQ-01",
+    rol: "consultor",
+    area: "liquidez",
+    prioridad: "alta",
+    titulo: "Corregir el fondo de maniobra negativo",
+    por_que: "Las deudas a corto plazo superan al activo corriente.",
+    acciones: ["Revisar la previsión de tesorería."],
+    como_medir: "Fondo de maniobra al cierre de cada mes.",
+    limitaciones: "Puede ser estructural.",
+    enlace: "/tesoreria",
+    evidencias: [{ hecho: "fondo_maniobra", nombre: "Fondo de maniobra", unidad: "moneda", valor: "-1200.50", lectura: "empeora", motivo: null }],
+    accion_id: null,
+  };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo", moneda: "EUR" }], empresa: { id: 1, nombre: "Empresa Demo", moneda: "EUR" }, motivo: null, periodo: { desde: "2026-01-01", hasta: "2026-12-31" }, evaluadas: 15, recomendaciones: [item], no_evaluables: [{ id: "REC-AUD-01", titulo: "Resolver hallazgos", motivo: "Todavía no hay ninguna revisión." }] };
+
+  it("acepta la respuesta del motor, con evidencias numéricas y de sí o no", () => {
+    expect(recommendationsSchema.safeParse(body).success).toBe(true);
+    const flag = { ...item, evidencias: [{ hecho: "cuadre_correcto", nombre: "Cuadre con Odoo correcto", unidad: "booleano", valor: false, lectura: null, motivo: null }] };
+    expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [flag] }).success).toBe(true);
+    expect(recommendationsSchema.safeParse({ ...body, empresas: [], empresa: null, periodo: undefined, recomendaciones: [], no_evaluables: [], evaluadas: 0, motivo: "Sin datos." }).success).toBe(true);
+  });
+
+  it("rechaza importes como número y enlaces que salgan de la aplicación", () => {
+    expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, evidencias: [{ ...item.evidencias[0], valor: -1200.5 }] }] }).success).toBe(false);
+    expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, enlace: "https://example.com" }] }).success).toBe(false);
+    expect(recommendationsSchema.safeParse({ ...body, recomendaciones: [{ ...item, rol: "vidente" }] }).success).toBe(false);
   });
 });

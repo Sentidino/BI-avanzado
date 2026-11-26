@@ -1069,6 +1069,12 @@ class ImprovementAction(Base):
             name="ck_improvement_actions_importes",
         ),
         Index("ix_improvement_actions_tenant", "tenant_id", "estado", "vence"),
+        Index(
+            "ix_improvement_actions_origen",
+            "tenant_id",
+            "origen",
+            postgresql_where=text("origen IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -1092,6 +1098,8 @@ class ImprovementAction(Base):
     coste_recurrente_anual: Mapped[Decimal] = mapped_column(Numeric(24, 2), server_default="0")
     mes_inicio_efecto: Mapped[int] = mapped_column(SmallInteger, server_default="1")
     grupo_solape: Mapped[str | None] = mapped_column(String(60))
+    # Recomendación de la que nace (`REC-…:empresa`); sin origen si se escribió a mano.
+    origen: Mapped[str | None] = mapped_column(String(80))
     metrica_validacion: Mapped[str | None] = mapped_column(Text)
     limitaciones: Mapped[str | None] = mapped_column(Text)
     estado: Mapped[str] = mapped_column(String(12), server_default="propuesta")

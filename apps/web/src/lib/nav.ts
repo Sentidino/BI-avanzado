@@ -27,6 +27,7 @@ export type NavIcon =
   | "hallazgos"
   | "diagnostico"
   | "situacion"
+  | "recomendaciones"
   | "plan"
   | "fiscal"
   | "cierre"
@@ -77,6 +78,7 @@ const CRM: NavItem[] = [
 /** Sentidiño BI+: solo lo que ya funciona. Las demás áreas aparecen cuando se construyan. */
 const BI_PLUS: NavItem[] = [
   { href: "/bi-plus/situacion", label: "Situación de la empresa", icon: "situacion" },
+  { href: "/bi-plus/recomendaciones", label: "Mejoras y recomendaciones", icon: "recomendaciones" },
   { href: "/bi-plus", label: "Centro de auditoría", icon: "auditoria", exact: true },
   { href: "/bi-plus/hallazgos", label: "Hallazgos", icon: "hallazgos" },
   { href: "/bi-plus/diagnostico", label: "Diagnóstico de negocio", icon: "diagnostico" },

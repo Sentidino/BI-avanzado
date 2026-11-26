@@ -296,6 +296,19 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByRole("region", { name: "Qué conviene atender" })).toContainText("Hallazgos por resolver");
   await expect(page.getByRole("region", { name: "Situación fiscal" })).toContainText("Territorio fiscal: Península y Baleares");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Mejoras y recomendaciones: cada una con su evidencia; se lleva al plan una sola vez.
+  await adminNav.getByRole("link", { name: "Mejoras y recomendaciones" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mejoras y recomendaciones");
+  await expect(page.getByText(/\d+ de 15 recomendaciones del catálogo aplican hoy/)).toBeVisible();
+  const owner = page.getByRole("article", { name: "Asignar responsable a los hallazgos que no lo tienen" });
+  await expect(owner).toContainText("Hallazgos sin responsable");
+  await expect(owner).toContainText("Cómo saber si funciona");
+  await owner.getByRole("button", { name: "Llevar al plan de mejora" }).click();
+  await expect(owner.getByRole("link", { name: "Ya está en el plan de mejora" })).toBeVisible();
+  await owner.getByRole("link", { name: "Ya está en el plan de mejora" }).click();
+  await expect(page).toHaveURL(/\/bi-plus\/plan\/\d+$/);
+  await expect(page.getByRole("heading", { level: 2 }).first()).toContainText("Asignar responsable a los hallazgos que no lo tienen");
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
