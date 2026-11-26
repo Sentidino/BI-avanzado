@@ -288,6 +288,27 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await page.reload();
   await expect(page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ })).toContainText("Regla verificada y vigente");
   await expect(page.getByText("Revisor: Ana Asesora")).toBeVisible();
+  // Parámetros fiscales: el catálogo común está en borrador y no calcula; un ajuste manual del cliente sí.
+  await page.getByRole("link", { name: "Ver los parámetros fiscales (tipos y porcentajes)" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Parámetros fiscales");
+  const generalRate = page.getByRole("row", { name: /IVA, tipo general/ });
+  await expect(generalRate).toContainText("21 %");
+  await expect(generalRate).toContainText("Borrador");
+  await expect(generalRate).toContainText("No se aplica");
+  await expect(generalRate.getByRole("link", { name: "Artículo 90.Uno" })).toHaveAttribute("href", /^https:\/\/www\.boe\.es\//);
+  await expect(page.getByRole("row", { name: /Recargo de equivalencia, general/ })).toContainText("5,2 %");
+  const adjust = page.getByRole("form", { name: "Ajuste manual de un parámetro" });
+  await adjust.getByLabel(/^Parámetro/).fill("iva.tipo_general");
+  await adjust.getByLabel("Valor", { exact: true }).fill("21");
+  await adjust.getByLabel("Vigente desde", { exact: true }).fill("2026-01-01");
+  await adjust.getByLabel(/^Motivo/).fill("Tipo confirmado por la asesoría del cliente.");
+  await adjust.getByRole("button", { name: "Guardar ajuste" }).click();
+  await expect(adjust.getByText(/Ajuste guardado/)).toBeVisible();
+  await expect(generalRate).toContainText("Ajuste manual de este cliente");
+  await page.getByRole("button", { name: "Anular" }).click();
+  await expect(generalRate).toContainText("No se aplica");
+  await expect(page.getByText("No hay ningún ajuste manual.")).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Situación de la empresa: indicadores con su lectura, fiabilidad, hallazgos y fiscalidad.
   await adminNav.getByRole("link", { name: "Situación de la empresa" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Situación de la empresa");

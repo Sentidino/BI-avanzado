@@ -1156,6 +1156,45 @@ class TaxProfile(Base):
     )
 
 
+class TaxParameterOverride(Base):
+    """Ajuste manual de un parámetro fiscal por un cliente. No se borra: se anula."""
+
+    __tablename__ = "tax_parameter_overrides"
+    __table_args__ = (
+        CheckConstraint(
+            "vigente_hasta IS NULL OR vigente_hasta >= vigente_desde",
+            name="ck_tax_parameter_overrides_vigencia",
+        ),
+        CheckConstraint(
+            "unidad IS NULL OR unidad IN ('porcentaje', 'moneda', 'dias', 'unidades')",
+            name="ck_tax_parameter_overrides_unidad",
+        ),
+        CheckConstraint("length(motivo) >= 10", name="ck_tax_parameter_overrides_motivo"),
+        Index("ix_tax_parameter_overrides_tenant", "tenant_id", "parametro", "vigente_desde"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    parametro: Mapped[str] = mapped_column(String(80))
+    empresa_id: Mapped[int | None] = mapped_column(BigInteger)
+    nombre: Mapped[str | None] = mapped_column(String(200))
+    unidad: Mapped[str | None] = mapped_column(String(20))
+    valor: Mapped[Decimal] = mapped_column(Numeric(24, 6))
+    vigente_desde: Mapped[date] = mapped_column(Date)
+    vigente_hasta: Mapped[date | None] = mapped_column(Date)
+    motivo: Mapped[str] = mapped_column(Text)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    anulado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    anulado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
 class TaxRule(Base):
     """Regla normativa versionada. Solo `verified`, con revisor y fecha, activa cálculo jurídico."""
 

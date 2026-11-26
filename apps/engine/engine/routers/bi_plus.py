@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, fiscal, plan
+from engine.bi_plus import audit, fiscal, parametros, plan
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
@@ -370,6 +370,7 @@ def tax_matrix(
         return {
             **fiscal.matrix(db, tenant, date.today(), empresa),
             "reglas": fiscal.list_rules(db, tenant),
+            "reglas_comunes": parametros.common_rules_view(date.today()),
         }
     except audit.AuditError as error:
         raise _raise(error) from error
@@ -486,6 +487,74 @@ def recommendation_to_action(
         result = to_action(db, tenant, date.today(), body.empresa, recommendation_id)
         db.commit()
         return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/parametros")
+def tax_parameters(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Parámetros fiscales de una empresa: catálogo común y ajuste manual del cliente."""
+    try:
+        return parametros.listing(db, tenant, date.today(), empresa)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+class ParameterOverrideBody(BaseModel):
+    parametro: str = Field(pattern=parametros.ID_PATTERN, max_length=80)
+    empresa: int | None = Field(default=None, ge=0)
+    # Decimal exacto como cadena: nunca coma flotante.
+    valor: str = Field(pattern=r"^-?\d{1,15}(\.\d{1,6})?$")
+    vigente_desde: date
+    vigente_hasta: date | None = None
+    motivo: str = Field(min_length=10, max_length=2000)
+    nombre: str | None = Field(default=None, min_length=3, max_length=200)
+    unidad: Literal["porcentaje", "moneda", "dias", "unidades"] | None = None
+    user_id: str | None = None
+
+
+@router.post("/fiscal/parametros/ajustes")
+def create_parameter_override(
+    tenant: TenantId, db: Db, body: ParameterOverrideBody
+) -> dict[str, Any]:
+    try:
+        result = parametros.save_override(
+            db,
+            tenant,
+            parameter=body.parametro,
+            company=body.empresa,
+            value=Decimal(body.valor),
+            since=body.vigente_desde,
+            until=body.vigente_hasta,
+            reason=body.motivo.strip(),
+            actor=uuid.UUID(body.user_id) if body.user_id else None,
+            name=body.nombre,
+            unit=body.unidad,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+class CancelOverrideBody(BaseModel):
+    user_id: str | None = None
+
+
+@router.post("/fiscal/parametros/ajustes/{override_id}/anular")
+def cancel_parameter_override(
+    tenant: TenantId, db: Db, override_id: int, body: CancelOverrideBody
+) -> dict[str, bool]:
+    try:
+        parametros.cancel_override(
+            db, tenant, override_id, uuid.UUID(body.user_id) if body.user_id else None
+        )
+        db.commit()
+        return {"ok": True}
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error

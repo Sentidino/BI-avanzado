@@ -338,6 +338,12 @@ def matrix(
     by_tax: dict[str, list[str]] = {}
     for rule_id, version, tax in active:
         by_tax.setdefault(tax, []).append(f"{rule_id} v{version}")
+    # Reglas del catálogo común: valen para todos los clientes del territorio.
+    from engine.bi_plus.parametros import load_common_rules
+
+    for rule in load_common_rules().reglas:
+        if rule.active(territory, today):
+            by_tax.setdefault(rule.impuesto, []).append(f"{rule.regla} v{rule.version} (común)")
     rows = []
     for key, name, tax in OBLIGATIONS:
         reason: str

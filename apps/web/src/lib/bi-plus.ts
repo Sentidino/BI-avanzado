@@ -8,6 +8,8 @@ import {
   type Recommendations,
   taxRuleSchema,
   taxProfilesSchema,
+  taxParametersSchema,
+  type TaxParameters,
   actionSchema,
   planSchema,
   auditSettingsSchema,
@@ -211,4 +213,19 @@ export async function getRecommendations(tenantId: string, empresa?: number): Pr
 export async function recommendationToAction(tenantId: string, id: string, empresa: number): Promise<ImprovementAction> {
   await requireModuleData("bi_plus");
   return parse(actionSchema, await engineFetch(`/bi-plus/recomendaciones/${encodeURIComponent(id)}/accion`, { tenantId, method: "POST", body: { empresa } }), "la acción");
+}
+
+export async function getTaxParameters(tenantId: string, empresa?: number): Promise<TaxParameters> {
+  await requireModuleData("bi_plus");
+  return parse(taxParametersSchema, await engineFetch(`/bi-plus/fiscal/parametros${empresa === undefined ? "" : `?empresa=${empresa}`}`, { tenantId }), "los parámetros fiscales");
+}
+
+export async function createParameterOverride(tenantId: string, userId: string, body: ActionInput): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch("/bi-plus/fiscal/parametros/ajustes", { tenantId, method: "POST", body: { ...body, user_id: userId } });
+}
+
+export async function cancelParameterOverride(tenantId: string, userId: string, id: number): Promise<void> {
+  await requireModuleData("bi_plus");
+  await engineFetch(`/bi-plus/fiscal/parametros/ajustes/${id}/anular`, { tenantId, method: "POST", body: { user_id: userId } });
 }

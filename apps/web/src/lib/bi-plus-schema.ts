@@ -332,6 +332,24 @@ export const fiscalSchema = z.object({
     }),
   ),
   reglas: z.array(taxRuleSchema),
+  /** Reglas del catálogo común, que llegan a todos los clientes con el despliegue. */
+  reglas_comunes: z.array(
+    z.object({
+      regla: z.string(),
+      version: z.number(),
+      jurisdiccion: z.enum(TERRITORIES),
+      impuesto: z.enum(TAXES),
+      base_legal: z.string(),
+      articulo: z.string(),
+      url_oficial: z.string(),
+      vigente_desde: z.string().nullable(),
+      vigente_hasta: z.string().nullable(),
+      estado: z.enum(["draft", "verified"]),
+      revisor: z.string().nullable(),
+      verificado: z.string().nullable(),
+      vigente: z.boolean(),
+    }),
+  ),
 });
 export type FiscalOverview = z.infer<typeof fiscalSchema>;
 
@@ -430,3 +448,56 @@ export const recommendationsSchema = z.object({
   no_evaluables: z.array(z.object({ id: z.string(), titulo: z.string(), motivo: z.string() })),
 });
 export type Recommendations = z.infer<typeof recommendationsSchema>;
+
+const parameterUnit = z.enum(["porcentaje", "moneda", "dias", "unidades"]);
+const parameterOverride = z.object({
+  id: z.number(),
+  parametro: z.string(),
+  empresa_id: z.number().nullable(),
+  nombre: z.string().nullable(),
+  unidad: parameterUnit.nullable(),
+  valor: decimal,
+  vigente_desde: z.string(),
+  vigente_hasta: z.string().nullable(),
+  motivo: z.string(),
+  autor: z.string().nullable(),
+  creado: z.string(),
+});
+
+/** Parámetros fiscales de una empresa: el del catálogo común y el ajuste manual del cliente. */
+export const taxParametersSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  version_catalogo: z.number(),
+  territorio: z.enum(TERRITORIES).nullable(),
+  parametros: z.array(
+    z.object({
+      id: z.string(),
+      impuesto: z.enum(TAXES),
+      nombre: z.string(),
+      unidad: parameterUnit,
+      catalogo: z
+        .object({
+          valor: decimal,
+          estado: z.enum(["draft", "verified"]),
+          base_legal: z.string(),
+          articulo: z.string(),
+          // Solo fuentes oficiales: nunca se enlaza a otra cosa.
+          url_oficial: z.string().regex(/^https:\/\/(www\.boe\.es|sede\.agenciatributaria\.gob\.es)\//),
+          vigente_desde: z.string().nullable(),
+          vigente_hasta: z.string().nullable(),
+          notas: z.string().nullable(),
+          revisor: z.string().nullable(),
+          verificado: z.string().nullable(),
+          utilizable: z.boolean(),
+        })
+        .nullable(),
+      ajuste: parameterOverride.nullable(),
+      /** Valor que se usa para calcular; null si ninguno es utilizable. */
+      valor_aplicado: decimal.nullable(),
+      origen: z.enum(["cliente", "catalogo"]).nullable(),
+    }),
+  ),
+  ajustes: z.array(parameterOverride),
+});
+export type TaxParameters = z.infer<typeof taxParametersSchema>;

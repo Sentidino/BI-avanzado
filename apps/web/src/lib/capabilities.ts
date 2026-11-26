@@ -10,6 +10,8 @@ export const CAPABILITIES = {
   "fiscal.configurar": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Cargar o corregir una declaración presentada. */
   "fiscal.cargar_declaracion": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Ajustar a mano un parámetro fiscal para este cliente, con motivo. Quien lo ajusta responde de él. */
+  "fiscal.ajustar_parametro": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Crear, verificar y retirar reglas normativas: solo Sentidiño, con revisor profesional. */
   "fiscal.verificar_regla": ["sentidino_admin"],
 } as const satisfies Record<string, readonly Role[]>;

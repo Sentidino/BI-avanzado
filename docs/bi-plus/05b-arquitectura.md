@@ -70,3 +70,35 @@ Reglas:
 
 Verificado: 5 pruebas nuevas del motor (perfil por empresa, 404 y 422, fecha de inicio e historial, F01 por empresa y por fecha de factura, sin perfil no hay «conforme», copia de datos de la migración y su vuelta atrás); pruebas del esquema en la interfaz; y en el recorrido de extremo a extremo la administración guarda el perfil y la asesoría añade uno futuro que queda en el historial sin sustituir al vigente.
 
+## 05b-4 · Parámetros y reglas fiscales en dos capas (hecho)
+
+Decisión D9. Hay una base de datos por cliente, así que «propagar a todos» no puede ser una escritura: la capa común vive en el repositorio y llega con el despliegue.
+
+| Capa | Dónde | Quién la cambia |
+| :--- | :--- | :--- |
+| 1. Común | `packages/catalog/fiscal/parametros.yaml` y `reglas.yaml` | Sentidiño, por pull request, con revisor profesional |
+| 2. Cliente | `tax_parameter_overrides` (migración 0039) y `tax_rules` | Administración del cliente o su asesoría (parámetros); Sentidiño (reglas) |
+
+Qué valor se usa para calcular, para un parámetro, una empresa y una fecha (`parametros.resolve`):
+
+1. El ajuste manual del cliente vigente en esa fecha (el de la empresa antes que el de todas).
+2. Si no hay, el del catálogo que esté verificado, en vigor y sea del territorio de la empresa.
+3. Si no hay, ninguno: el control que lo necesite queda «pendiente de regla».
+
+Reglas:
+
+- **Un borrador se enseña, pero no calcula.** `verified` exige revisor, fecha de verificación y fecha de entrada en vigor; la fuente tiene que ser el BOE o la sede de la AEAT. Un catálogo que no lo cumpla detiene el despliegue.
+- **Un cambio legal no edita la línea:** añade otra versión con su `vigente_desde` y cierra la anterior. Dos versiones no pueden solaparse.
+- **El ajuste manual exige motivo** (10 caracteres o más), autor y vigencia; no caben dos vigentes a la vez para lo mismo; no se borra, se anula. Quien lo hace responde de él: Sentidiño no lo verifica. Capacidad `fiscal.ajustar_parametro`, con registro de auditoría.
+- **Parámetros propios del cliente:** identificador con prefijo `cliente.`, con nombre y unidad.
+- Los ajustes entran en la huella de configuración de la revisión.
+- Una regla común verificada activa su obligación en todos los clientes del territorio; las del cliente siguen valiendo.
+
+Contenido inicial: 12 parámetros (IVA, Impuesto sobre Sociedades y retenciones) copiados del texto consolidado del BOE el 26/11/2026, con su artículo y enlace, **todos en borrador**. No cubren regímenes especiales, tipos transitorios ni territorios forales, y varios no tienen contrastada la fecha de efectos. Ninguna regla común todavía.
+
+Pendiente de Sentidiño: el revisor profesional que verifique estos valores. Hasta entonces solo calculan los ajustes manuales de cada cliente. Desde este entorno no se llega a la sede de la AEAT.
+
+Pantalla: `/bi-plus/fiscalidad/parametros` (valor del catálogo con su fuente, valor que se aplica hoy y ajustes del cliente). Todavía ningún control consume estos parámetros: los usarán F04, F06 y F08.
+
+Verificado: 7 pruebas del motor (catálogo real válido y en borrador; validaciones de verificado, fuente y solapes; borrador no calcula y verificado sí, por territorio y por fecha; versión nueva desde su fecha; el ajuste gana, por empresa, sin duplicados y anulable; parámetro propio y ajuste con fecha de fin; regla común verificada activa la obligación); esquema en la interfaz (rechaza fuentes no oficiales); y en el recorrido de extremo a extremo el 21 % aparece en borrador y «no se aplica», se ajusta a mano, pasa a aplicarse y se anula.
+

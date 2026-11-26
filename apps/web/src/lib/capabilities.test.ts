@@ -8,6 +8,7 @@ describe("permisos por capacidad", () => {
   it("la asesoría configura la fiscalidad y carga declaraciones, pero no verifica reglas", () => {
     expect(can("asesoria", "fiscal.configurar")).toBe(true);
     expect(can("asesoria", "fiscal.cargar_declaracion")).toBe(true);
+    expect(can("asesoria", "fiscal.ajustar_parametro")).toBe(true);
     expect(can("asesoria", "fiscal.verificar_regla")).toBe(false);
   });
 
