@@ -323,12 +323,15 @@ Territory = Literal[
 Tax = Literal["iva", "is", "retenciones", "irpf", "otros"]
 
 
-@router.get("/fiscal/ajustes")
-def get_tax_settings(tenant: TenantId, db: Db) -> dict[str, Any]:
-    return fiscal.get_settings(db, tenant)
+@router.get("/fiscal/perfiles")
+def get_tax_profiles(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Perfil fiscal vigente e historial de cada empresa."""
+    return fiscal.list_profiles(db, tenant, date.today())
 
 
-class TaxSettingsBody(BaseModel):
+class TaxProfileBody(BaseModel):
+    empresa: int = Field(ge=0)
+    vigente_desde: date
     territorio: Territory | None = None
     criterio_caja: bool | None = None
     sii: bool | None = None
@@ -336,24 +339,40 @@ class TaxSettingsBody(BaseModel):
     user_id: str | None = None
 
 
-@router.put("/fiscal/ajustes")
-def save_tax_settings(tenant: TenantId, db: Db, body: TaxSettingsBody) -> dict[str, Any]:
+@router.put("/fiscal/perfiles")
+def save_tax_profile(tenant: TenantId, db: Db, body: TaxProfileBody) -> dict[str, Any]:
     actor = uuid.UUID(body.user_id) if body.user_id else None
     try:
-        result = fiscal.save_settings(
-            db, tenant, body.territorio, body.criterio_caja, body.sii, body.prorrata, actor
+        fiscal.save_profile(
+            db,
+            tenant,
+            body.empresa,
+            body.vigente_desde,
+            body.territorio,
+            body.criterio_caja,
+            body.sii,
+            body.prorrata,
+            actor,
         )
         db.commit()
-        return result
+        return fiscal.list_profiles(db, tenant, date.today())
     except audit.AuditError as error:
         db.rollback()
         raise _raise(error) from error
 
 
 @router.get("/fiscal")
-def tax_matrix(tenant: TenantId, db: Db) -> dict[str, Any]:
-    """Obligaciones fiscales, su estado y las reglas normativas registradas."""
-    return {**fiscal.matrix(db, tenant, date.today()), "reglas": fiscal.list_rules(db, tenant)}
+def tax_matrix(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Obligaciones fiscales de una empresa, su estado y las reglas normativas registradas."""
+    try:
+        return {
+            **fiscal.matrix(db, tenant, date.today(), empresa),
+            "reglas": fiscal.list_rules(db, tenant),
+        }
+    except audit.AuditError as error:
+        raise _raise(error) from error
 
 
 class RuleBody(BaseModel):

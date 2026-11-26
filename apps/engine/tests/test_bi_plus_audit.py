@@ -318,7 +318,12 @@ def test_un_cambio_de_configuracion_el_mismo_dia_da_una_ejecucion_nueva(
     assert second["reutilizada"] is False and second["id"] != first["id"]
     # Cambia el territorio fiscal: otra ejecución, y F01 pasa de «no probado» a evaluarse.
     assert rule(second, "F01")["estado"] == "no_probado"
-    client.put("/bi-plus/fiscal/ajustes", headers=headers, json={"territorio": "navarra"})
+    saved = client.put(
+        "/bi-plus/fiscal/perfiles",
+        headers=headers,
+        json={"empresa": 1, "vigente_desde": "2000-01-01", "territorio": "navarra"},
+    )
+    assert saved.status_code == 200
     third = run(engine, tenant)
     assert third["id"] != second["id"] and rule(third, "F01")["estado"] == "no_aplica"
     # Cambia el plan de cuentas: otra ejecución.

@@ -48,3 +48,25 @@ Rol nuevo `asesoria` (migración 0037, que solo amplía los valores admitidos en
 
 Verificado: 6 pruebas unitarias de roles y capacidades; una prueba del motor (el rol se admite y uno desconocido no); y en el recorrido de extremo a extremo se crea una asesoría que entra, guarda el territorio fiscal, no ve el formulario de reglas y es rechazada en Usuarios y al crear acciones del plan.
 
+## 05b-3 · Perfil fiscal por empresa y fecha (hecho)
+
+Decisión D8. El territorio y el régimen (criterio de caja, SII, prorrata) dejan de ser del cliente y pasan a ser de cada empresa de Odoo, con fecha de inicio.
+
+| Pieza | Qué hace |
+| :--- | :--- |
+| Migración 0038 | Crea `tax_profiles (tenant_id, empresa_id, vigente_desde, …)` con clave única por empresa y fecha, copia el ajuste que tenía el cliente a todas sus empresas «desde siempre» (1900-01-01) y elimina `tax_settings`. Se puede deshacer |
+| `GET /bi-plus/fiscal/perfiles` | Perfil vigente hoy e historial de cada empresa |
+| `PUT /bi-plus/fiscal/perfiles` | Guarda el perfil de una empresa desde una fecha: la misma fecha lo corrige, otra añade uno nuevo |
+| `GET /bi-plus/fiscal?empresa=` | La matriz de obligaciones es de una empresa |
+
+Reglas:
+
+- **Perfil vigente:** el más reciente cuya fecha de inicio ya ha llegado. Uno con fecha futura queda en el historial y no se aplica todavía.
+- **F01 evalúa cada factura con el perfil de su empresa en la fecha de la factura.** Una empresa foral, canaria, ceutí o melillense no recibe la regla estatal de IVA. Si falta el perfil de alguna empresa, sus facturas no se evalúan y el control no puede salir «conforme».
+- **Nada se supone:** una empresa sin perfil tiene todas sus obligaciones «pendientes».
+- La huella de configuración de la revisión incluye los perfiles: cambiarlos da una ejecución nueva.
+- El tablero «Situación de la empresa», las recomendaciones y el asistente (`fiscal` con `empresa`) usan el perfil de la empresa elegida.
+- Guardar exige la capacidad `fiscal.configurar` (administración o asesoría) y queda en el registro de auditoría.
+
+Verificado: 5 pruebas nuevas del motor (perfil por empresa, 404 y 422, fecha de inicio e historial, F01 por empresa y por fecha de factura, sin perfil no hay «conforme», copia de datos de la migración y su vuelta atrás); pruebas del esquema en la interfaz; y en el recorrido de extremo a extremo la administración guarda el perfil y la asesoría añade uno futuro que queda en el historial sin sustituir al vigente.
+

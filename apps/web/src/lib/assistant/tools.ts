@@ -168,7 +168,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "auditoria",
     description:
-      "Consulta de solo lectura la auditoría y la consultoría de Sentidiño BI+, con las cifras ya calculadas por el motor. `resumen`: última revisión de controles, su cobertura y cuántos hallazgos quedan por resolver, vencidos o sin responsable. `hallazgos`: lista de hallazgos (filtra por `estado`, `severidad` o `regla`; por defecto los que quedan por resolver). `hallazgo`: la ficha de un hallazgo por `id`, con hechos, explicaciones alternativas, evidencia y propuesta. `plan`: el plan de mejora y su cartera, con lo previsto y lo verificado por separado. `diagnostico`: puente de ventas (volumen, mezcla y precio), rentabilidad con cobertura de costes, estimación de circulante y punto de equilibrio de los últimos 12 meses (opcionalmente de una `empresa`). `fiscal`: territorio, obligaciones y su estado. `situacion`: el tablero «Situación de la empresa» de una `empresa` (resultados y caja de los últimos 12 meses frente a los 12 anteriores con su lectura, fiabilidad de los datos, hallazgos principales y marco fiscal); es el mejor punto de partida para «cómo está la empresa». `recomendaciones`: las mejoras del catálogo que aplican hoy a una `empresa`, cada una con su evidencia, qué hacer, cómo medirlo y sus límites, y las que no se han podido evaluar. Solo está disponible para quien tiene acceso a Sentidiño BI+.",
+      "Consulta de solo lectura la auditoría y la consultoría de Sentidiño BI+, con las cifras ya calculadas por el motor. `resumen`: última revisión de controles, su cobertura y cuántos hallazgos quedan por resolver, vencidos o sin responsable. `hallazgos`: lista de hallazgos (filtra por `estado`, `severidad` o `regla`; por defecto los que quedan por resolver). `hallazgo`: la ficha de un hallazgo por `id`, con hechos, explicaciones alternativas, evidencia y propuesta. `plan`: el plan de mejora y su cartera, con lo previsto y lo verificado por separado. `diagnostico`: puente de ventas (volumen, mezcla y precio), rentabilidad con cobertura de costes, estimación de circulante y punto de equilibrio de los últimos 12 meses (opcionalmente de una `empresa`). `fiscal`: perfil fiscal (territorio y régimen) de una `empresa`, sus obligaciones y su estado. `situacion`: el tablero «Situación de la empresa» de una `empresa` (resultados y caja de los últimos 12 meses frente a los 12 anteriores con su lectura, fiabilidad de los datos, hallazgos principales y marco fiscal); es el mejor punto de partida para «cómo está la empresa». `recomendaciones`: las mejoras del catálogo que aplican hoy a una `empresa`, cada una con su evidencia, qué hacer, cómo medirlo y sus límites, y las que no se han podido evaluar. Solo está disponible para quien tiene acceso a Sentidiño BI+.",
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -178,7 +178,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
         estado: { type: "array", items: { type: "string", enum: ["abierto", "en_revision", "confirmado", "descartado", "accion_pendiente", "pendiente_verificacion", "cerrado"] }, description: "Solo con tipo `hallazgos`." },
         severidad: { type: "array", items: { type: "string", enum: ["critica", "alta", "media", "leve"] }, description: "Solo con tipo `hallazgos`." },
         regla: { type: "string", description: "Identificador de un control, por ejemplo G01 o F01. Solo con tipo `hallazgos`." },
-        empresa: { type: "integer", description: "Identificador de empresa. Con tipo `diagnostico`, `situacion` o `recomendaciones`; sin él, estos dos últimos devuelven la primera empresa y la lista de las disponibles." },
+        empresa: { type: "integer", description: "Identificador de empresa. Con tipo `diagnostico`, `fiscal`, `situacion` o `recomendaciones`; sin él, estos tres últimos devuelven la primera empresa y la lista de las disponibles." },
         limite: { type: "integer", description: "Máximo de hallazgos, hasta 15. Solo con tipo `hallazgos`." },
       },
       required: ["tipo"],
@@ -534,7 +534,7 @@ export async function runTool(
             output = compactDiagnostic(await getDiagnostic(context.tenantId, { ...(input.empresa !== undefined ? { empresa: input.empresa } : {}), dias_cobro: 10, dias_inventario: 10, dias_pago: 10 }));
             break;
           case "fiscal":
-            output = compactFiscal(await getFiscal(context.tenantId));
+            output = compactFiscal(await getFiscal(context.tenantId, input.empresa));
             break;
           case "situacion":
             output = compactSituation(await getSituation(context.tenantId, input.empresa));

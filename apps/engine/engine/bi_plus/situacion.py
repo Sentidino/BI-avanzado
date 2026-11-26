@@ -132,6 +132,27 @@ def _indicators(db: Session, tenant: uuid.UUID, company: int, today: date) -> di
     }
 
 
+def _tax_summary(
+    db: Session, tenant: uuid.UUID, today: date, company: int | None
+) -> dict[str, Any]:
+    """Marco fiscal de la empresa del tablero (cada empresa tiene su perfil)."""
+    try:
+        tax = fiscal.matrix(db, tenant, today, company)
+    except NotFound:
+        # La empresa está en el modelo analítico pero no en la copia de Odoo: sin perfil.
+        tax = fiscal.matrix(db, tenant, today, None) | {"perfil": dict(fiscal.EMPTY_PROFILE)}
+    by_state: dict[str, int] = {}
+    for obligation in tax["obligaciones"]:
+        by_state[obligation["estado"]] = by_state.get(obligation["estado"], 0) + 1
+    return {
+        "territorio": tax["perfil"]["territorio"],
+        "obligaciones": len(tax["obligaciones"]),
+        "por_estado": by_state,
+        # Sin declaraciones cargadas todavía no se concilia nada.
+        "declaraciones_cargadas": 0,
+    }
+
+
 def situacion(db: Session, tenant: uuid.UUID, today: date, company: int | None) -> dict[str, Any]:
     companies = _companies(db, tenant)
     cut = data_cut(db, tenant)
@@ -148,17 +169,6 @@ def situacion(db: Session, tenant: uuid.UUID, today: date, company: int | None) 
             else None
         ),
     }
-    tax = fiscal.matrix(db, tenant, today)
-    by_state: dict[str, int] = {}
-    for obligation in tax["obligaciones"]:
-        by_state[obligation["estado"]] = by_state.get(obligation["estado"], 0) + 1
-    tax_summary = {
-        "territorio": tax["ajustes"]["territorio"],
-        "obligaciones": len(tax["obligaciones"]),
-        "por_estado": by_state,
-        # Sin declaraciones cargadas todavía no se concilia nada.
-        "declaraciones_cargadas": 0,
-    }
     if not companies:
         return {
             "empresas": [],
@@ -167,7 +177,7 @@ def situacion(db: Session, tenant: uuid.UUID, today: date, company: int | None) 
             "indicadores": None,
             "fiabilidad": reliability,
             "atencion": {"resumen": audit.findings_summary(db, tenant, today), "principales": []},
-            "fiscal": tax_summary,
+            "fiscal": _tax_summary(db, tenant, today, None),
         }
     chosen = next((c for c in companies if c["id"] == company), None) if company else companies[0]
     if chosen is None:
@@ -194,5 +204,5 @@ def situacion(db: Session, tenant: uuid.UUID, today: date, company: int | None) 
             "total": top["total"],
             "principales": top["hallazgos"],
         },
-        "fiscal": tax_summary,
+        "fiscal": _tax_summary(db, tenant, today, chosen["id"]),
     }

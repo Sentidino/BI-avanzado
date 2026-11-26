@@ -17,11 +17,29 @@ TODAY = date.today()
 NEXT = TODAY + timedelta(days=1)
 
 
+def company(engine: Engine, tenant: str, odoo_id: int = 1, name: str = "Empresa Demo") -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO raw.res_company (tenant_id, odoo_id, name, currency_id, "
+                "currency_id_name) VALUES (:t, :i, :n, 1, 'EUR') ON CONFLICT DO NOTHING"
+            ),
+            {"t": tenant, "i": odoo_id, "n": name},
+        )
+
+
 def settings(
-    client: TestClient, headers: dict[str, str], territory: str | None, **extra: Any
+    client: TestClient,
+    headers: dict[str, str],
+    territory: str | None,
+    empresa: int = 1,
+    since: str = "2000-01-01",
+    **extra: Any,
 ) -> None:
     response = client.put(
-        "/bi-plus/fiscal/ajustes", headers=headers, json={"territorio": territory, **extra}
+        "/bi-plus/fiscal/perfiles",
+        headers=headers,
+        json={"empresa": empresa, "vigente_desde": since, "territorio": territory, **extra},
     )
     assert response.status_code == 200, response.text
 
@@ -33,16 +51,18 @@ def invoice(
     tax: str,
     booked: str | None,
     kind: str = "out_invoice",
+    empresa: int = 1,
+    days_ago: int = 30,
 ) -> None:
-    day = TODAY - timedelta(days=30)
+    day = TODAY - timedelta(days=days_ago)
     insert(
         engine, "raw.account_move", tenant_id=tenant, odoo_id=odoo_id, name=f"F/{odoo_id}",
-        move_type=kind, state="posted", date=day, company_id=1, amount_tax=Decimal(tax),
+        move_type=kind, state="posted", date=day, company_id=empresa, amount_tax=Decimal(tax),
     )  # fmt: skip
     if booked is not None:
         insert(
             engine, "raw.account_move_line", tenant_id=tenant, odoo_id=odoo_id * 10, move_id=odoo_id,
-            date=day, company_id=1, parent_state="posted", account_id=477000, journal_id=1,
+            date=day, company_id=empresa, parent_state="posted", account_id=477000, journal_id=1,
             debit=max(Decimal(booked), Decimal(0)), credit=max(-Decimal(booked), Decimal(0)),
             balance=Decimal(booked), display_type="tax",
         )  # fmt: skip
@@ -54,6 +74,7 @@ def base(
 ) -> tuple[Engine, str, dict[str, str]]:
     engine, tenant = db
     prepare(engine, tenant, ledger=False)
+    company(engine, tenant)
     insert(
         engine, "raw.account_account", tenant_id=tenant, odoo_id=477000, code="477000",
         name="Hacienda Pública, IVA repercutido", account_type="liability_current",
@@ -114,32 +135,91 @@ def test_f01_conforme_si_todo_cuadra(
     assert run(engine, tenant)["F01"]["estado"] == "conforme"
 
 
-def test_ajustes_fiscales_no_suponen_nada(
+def test_el_perfil_es_de_cada_empresa_y_no_supone_nada(
     db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
 ) -> None:
-    _, tenant = db
+    engine, tenant = db
     headers = {**auth_headers, "X-Tenant-Id": tenant}
-    first = client.get("/bi-plus/fiscal/ajustes", headers=headers).json()
-    assert first == {
-        "territorio": None,
-        "criterio_caja": None,
-        "sii": None,
-        "prorrata": None,
-        "actualizado": None,
+    company(engine, tenant, 1, "Empresa Demo")
+    company(engine, tenant, 2, "Filial Navarra")
+    first = client.get("/bi-plus/fiscal/perfiles", headers=headers).json()
+    assert [(c["id"], c["vigente"], c["historial"]) for c in first["empresas"]] == [
+        (1, None, []),
+        (2, None, []),
+    ]
+    bad = {"empresa": 1, "vigente_desde": "2000-01-01", "territorio": "marte"}
+    assert client.put("/bi-plus/fiscal/perfiles", headers=headers, json=bad).status_code == 422
+    missing = {"empresa": 99, "vigente_desde": "2000-01-01", "territorio": "navarra"}
+    assert client.put("/bi-plus/fiscal/perfiles", headers=headers, json=missing).status_code == 404
+    settings(client, headers, "peninsula_baleares", empresa=1)
+    settings(client, headers, "navarra", empresa=2, criterio_caja=False)
+    saved = {
+        c["id"]: c
+        for c in client.get("/bi-plus/fiscal/perfiles", headers=headers).json()["empresas"]
     }
-    assert (
-        client.put(
-            "/bi-plus/fiscal/ajustes", headers=headers, json={"territorio": "marte"}
-        ).status_code
-        == 422
-    )
-    settings(client, headers, "navarra", criterio_caja=False)
-    saved = client.get("/bi-plus/fiscal/ajustes", headers=headers).json()
-    assert (
-        saved["territorio"] == "navarra"
-        and saved["criterio_caja"] is False
-        and saved["sii"] is None
-    )
+    assert saved[1]["vigente"]["territorio"] == "peninsula_baleares"
+    assert saved[2]["vigente"]["territorio"] == "navarra"
+    assert saved[2]["vigente"]["criterio_caja"] is False and saved[2]["vigente"]["sii"] is None
+    # La matriz es de una empresa: cada una con su territorio.
+    one = client.get("/bi-plus/fiscal?empresa=1", headers=headers).json()
+    two = client.get("/bi-plus/fiscal?empresa=2", headers=headers).json()
+    assert one["empresa"]["id"] == 1 and one["perfil"]["territorio"] == "peninsula_baleares"
+    assert {o["estado"] for o in two["obligaciones"]} == {"no_aplica_regla_estatal"}
+    assert client.get("/bi-plus/fiscal?empresa=99", headers=headers).status_code == 404
+
+
+def test_el_perfil_tiene_fecha_de_inicio_e_historial(
+    db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    engine, tenant = db
+    headers = {**auth_headers, "X-Tenant-Id": tenant}
+    company(engine, tenant)
+    settings(client, headers, "peninsula_baleares", since="2000-01-01", sii=False)
+    settings(client, headers, "peninsula_baleares", since=NEXT.isoformat(), sii=True)
+    [row] = client.get("/bi-plus/fiscal/perfiles", headers=headers).json()["empresas"]
+    # El que empieza mañana está en el historial, pero hoy sigue vigente el anterior.
+    assert [p["vigente_desde"] for p in row["historial"]] == [NEXT.isoformat(), "2000-01-01"]
+    assert row["vigente"]["vigente_desde"] == "2000-01-01" and row["vigente"]["sii"] is False
+    # Guardar la misma fecha corrige ese perfil, no añade otro.
+    settings(client, headers, "canarias", since="2000-01-01")
+    [row] = client.get("/bi-plus/fiscal/perfiles", headers=headers).json()["empresas"]
+    assert len(row["historial"]) == 2 and row["vigente"]["territorio"] == "canarias"
+    assert row["vigente"]["sii"] is None
+
+
+def test_f01_usa_el_perfil_de_cada_empresa_en_la_fecha_de_la_factura(
+    base: tuple[Engine, str, dict[str, str]], client: TestClient
+) -> None:
+    engine, tenant, headers = base
+    company(engine, tenant, 2, "Filial Navarra")
+    settings(client, headers, "peninsula_baleares", empresa=1)
+    settings(client, headers, "navarra", empresa=2)
+    invoice(engine, tenant, 1, "21.00", "-21.00", empresa=1)  # cuadra
+    invoice(engine, tenant, 2, "21.00", None, empresa=2)  # foral: no se le aplica la regla
+    result = run(engine, tenant)["F01"]
+    assert result["estado"] == "conforme" and result["evaluados"] == 1
+    assert "Navarra" in result["motivo"]
+    # La empresa 1 era canaria hasta hace 60 días: una factura de hace 90 no se evalúa con IVA.
+    settings(client, headers, "canarias", empresa=1, since="2000-01-01")
+    since = (TODAY - timedelta(days=60)).isoformat()
+    settings(client, headers, "peninsula_baleares", empresa=1, since=since)
+    invoice(engine, tenant, 3, "21.00", None, empresa=1, days_ago=90)
+    result = run(engine, tenant)["F01"]
+    assert result["estado"] == "conforme" and result["evaluados"] == 1
+    assert "Canarias" in result["motivo"]
+
+
+def test_f01_no_da_por_conforme_si_falta_el_perfil_de_una_empresa(
+    base: tuple[Engine, str, dict[str, str]], client: TestClient
+) -> None:
+    engine, tenant, headers = base
+    company(engine, tenant, 2, "Filial sin perfil")
+    settings(client, headers, "peninsula_baleares", empresa=1)
+    invoice(engine, tenant, 1, "21.00", "-21.00", empresa=1)
+    invoice(engine, tenant, 2, "21.00", "-21.00", empresa=2)
+    result = run(engine, tenant)["F01"]
+    assert result["estado"] == "no_probado" and result["evaluados"] == 1
+    assert "sin territorio fiscal" in result["motivo"]
 
 
 RULE = {
@@ -248,6 +328,11 @@ def test_nueva_version_y_matriz_por_territorio_y_vigencia(
     engine, tenant = db
     headers = {**auth_headers, "X-Tenant-Id": tenant}
     sentidino = make_user(engine, tenant, "sentidino_admin", "s@x.es")
+    # Sin empresas no hay nada que evaluar.
+    empty = client.get("/bi-plus/fiscal", headers=headers).json()
+    assert empty["empresa"] is None
+    assert {o["estado"] for o in empty["obligaciones"]} == {"pendiente"}
+    company(engine, tenant)
 
     def matrix() -> dict[str, dict[str, Any]]:
         body = client.get("/bi-plus/fiscal", headers=headers).json()
