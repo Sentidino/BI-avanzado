@@ -350,7 +350,7 @@ def test_un_dato_inesperado_cierra_la_sincronizacion_con_error(
     assert result["ok"] is False and result["done"] is True
     assert result["status"]["runs"][0]["status"] == "error"
     # El mensaje es genérico: el dato que rompió no viaja a la interfaz.
-    assert "0202" not in str(result)
+    assert "0202-13-45" not in str(result) and "fecha imposible" not in str(result)
     monkeypatch.setattr(SyncRunner, "_step", original)
     assert sync(api)["status"]["runs"][0]["status"] == "correcta"
 
