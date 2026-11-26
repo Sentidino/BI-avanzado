@@ -1,16 +1,21 @@
-export const ROLES = ["sentidino_admin", "cliente_admin", "lector"] as const;
+export const ROLES = ["sentidino_admin", "cliente_admin", "asesoria", "lector"] as const;
 
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   sentidino_admin: "Administrador de Sentidiño",
   cliente_admin: "Administrador del cliente",
+  asesoria: "Asesoría",
   lector: "Lector",
 };
 
-/** Cada rol incluye los permisos de los que tiene por debajo. */
+/**
+ * Cada rol incluye los permisos de los que tiene por debajo. La asesoría consulta como un lector;
+ * lo que puede hacer de más (fiscalidad) no cabe en esta escala y se decide por capacidad.
+ */
 const LEVEL: Record<Role, number> = {
   lector: 1,
+  asesoria: 1,
   cliente_admin: 2,
   sentidino_admin: 3,
 };

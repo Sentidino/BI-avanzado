@@ -25,11 +25,13 @@ export const MODULE_DESCRIPTIONS: Record<Module, string> = {
 /** Sin configurar nada, cada rol ve lo que veía antes de existir los módulos. */
 export const DEFAULT_ROLE_MODULES: Record<Exclude<Role, "sentidino_admin">, Module[]> = {
   lector: ["finanzas"],
+  // La asesoría trabaja sobre la contabilidad y la fiscalidad.
+  asesoria: ["finanzas", "bi_plus"],
   cliente_admin: ["finanzas"],
 };
 
 /** Roles cuyos módulos se configuran. Sentidiño lo ve todo para poder dar soporte. */
-export const CONFIGURABLE_ROLES = ["lector", "cliente_admin"] as const;
+export const CONFIGURABLE_ROLES = ["lector", "asesoria", "cliente_admin"] as const;
 export type ConfigurableRole = (typeof CONFIGURABLE_ROLES)[number];
 
 export function isModule(value: unknown): value is Module {

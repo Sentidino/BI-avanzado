@@ -331,6 +331,40 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(form.getByText(/Usuario creado/)).toBeVisible();
   await expect(page.getByText(/carla@cliente-e2e\.es · Lector · CRM/)).toBeVisible();
 
+  // Asesoría: consulta como un lector y además configura la fiscalidad; no administra ni verifica reglas.
+  await form.locator("input[name=nombre]").fill("Elena Asesora");
+  await form.locator("input[name=email]").fill("elena@asesoria-e2e.es");
+  await form.locator("input[name=password]").fill("contraseña-de-elena-1");
+  await form.locator("select[name=rol]").selectOption("asesoria");
+  await form.getByLabel(/^Los de su rol \(Finanzas, Sentidiño BI\+\)/).check();
+  await form.getByRole("button", { name: "Crear usuario" }).click();
+  await expect(page.getByText(/elena@asesoria-e2e\.es · Asesoría/)).toBeVisible();
+  const elena = await browser.newPage();
+  await elena.goto("/login");
+  await elena.fill("#email", "elena@asesoria-e2e.es");
+  await elena.fill("#password", "contraseña-de-elena-1");
+  await elena.click("button[type=submit]");
+  await elena.waitForURL("**/resumen**");
+  const advisorNav = elena.getByRole("navigation", { name: "Principal" });
+  await expect(advisorNav.getByRole("link", { name: "Fiscalidad" })).toBeVisible();
+  await expect(advisorNav.getByRole("link", { name: "Ajustes" })).toHaveCount(0);
+  await elena.goto("/bi-plus/fiscalidad");
+  await expect(elena.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
+  await expect(elena.getByRole("button", { name: "Crear en borrador" })).toHaveCount(0);
+  await elena.goto("/ajustes/fiscalidad");
+  await expect(elena.getByRole("navigation", { name: "Ajustes" }).getByRole("link")).toHaveText(["Fiscalidad"]);
+  await elena.getByLabel(/^Territorio fiscal/).selectOption("canarias");
+  await elena.getByRole("button", { name: "Guardar" }).click();
+  await expect(elena.getByText(/Ajustes fiscales guardados/)).toBeVisible();
+  await elena.getByLabel(/^Territorio fiscal/).selectOption("peninsula_baleares");
+  await elena.getByRole("button", { name: "Guardar" }).click();
+  await expect(elena.getByText(/Ajustes fiscales guardados/)).toBeVisible();
+  await elena.goto("/ajustes/usuarios");
+  await expect(elena).toHaveURL(/\/sin-permiso/);
+  await elena.goto("/bi-plus/plan/nueva");
+  await expect(elena).toHaveURL(/\/sin-permiso/);
+  await elena.close();
+
   const carla = await browser.newPage();
   await carla.goto("/login");
   await carla.fill("#email", "carla@cliente-e2e.es");
@@ -632,7 +666,7 @@ test("datos del cliente: se exportan sin secretos y se borran por completo", asy
   const data = JSON.parse(text) as { cliente: string; tablas: Record<string, unknown[]> };
   expect(data.cliente).toBe("Cliente E2E, S.L.");
   // La administradora y Carla, la del paso de módulos.
-  expect(data.tablas.users).toHaveLength(2);
+  expect(data.tablas.users).toHaveLength(3);
   for (const secret of [ADMIN.password, "contraseña-de-carla-1", ODOO.apiKey, "$2b$", "$2a$"]) expect(text).not.toContain(secret);
 
   // Borrar exige escribir el nombre exacto.

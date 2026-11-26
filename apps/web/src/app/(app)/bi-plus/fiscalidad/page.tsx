@@ -7,9 +7,9 @@ import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/c
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getFiscal } from "@/lib/bi-plus";
 import { OBLIGATION_STATE_LABELS, RULE_STATUS_LABELS, TAX_LABELS, TERRITORY_LABELS } from "@/lib/bi-plus-labels";
+import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
 import { formatDate } from "@/lib/format";
-import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Fiscalidad" };
@@ -19,7 +19,7 @@ async function Fiscal() {
   const loaded = await attempt(getFiscal(user.tenantId));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/fiscalidad" />;
   const { ajustes, obligaciones, reglas } = loaded.data;
-  const sentidino = hasRole(user.role, "sentidino_admin");
+  const sentidino = can(user.role, "fiscal.verificar_regla");
   return (
     <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
       {ajustes.territorio === null ? (
@@ -27,7 +27,7 @@ async function Fiscal() {
           <AlertTitle>Falta indicar el territorio fiscal</AlertTitle>
           <AlertDescription>
             Sin territorio no se evalúa ninguna regla: todo queda en revisión humana.{" "}
-            {hasRole(user.role, "cliente_admin") ? (
+            {can(user.role, "fiscal.configurar") ? (
               <Link href="/ajustes/fiscalidad" className="font-medium text-foreground underline underline-offset-4">
                 Indicarlo en Ajustes
               </Link>

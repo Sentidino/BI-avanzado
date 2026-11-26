@@ -5,14 +5,14 @@ import { DashboardError } from "@/components/dashboard/states";
 import { getTaxSettings } from "@/lib/bi-plus";
 import { attempt } from "@/lib/engine";
 import { formatDateTime } from "@/lib/format";
-import { requireRole } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 import { TaxSettingsForm } from "./form";
 
 export const metadata: Metadata = { title: "Fiscalidad" };
 
 async function Settings() {
-  const user = await requireRole("cliente_admin");
+  const user = await requireCapability("fiscal.configurar");
   const loaded = await attempt(getTaxSettings(user.tenantId));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/ajustes/fiscalidad" />;
   const { territorio, criterio_caja, sii, prorrata, actualizado } = loaded.data;

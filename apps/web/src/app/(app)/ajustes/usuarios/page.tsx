@@ -27,6 +27,7 @@ async function Users() {
   const [users, people, configured] = await Promise.all([listUsers(actor.tenantId), salespeople(actor.tenantId), roleModules(actor.tenantId)]);
   const byRole: Record<ConfigurableRole, Module[]> = {
     lector: configured.lector ?? DEFAULT_ROLE_MODULES.lector,
+    asesoria: configured.asesoria ?? DEFAULT_ROLE_MODULES.asesoria,
     cliente_admin: configured.cliente_admin ?? DEFAULT_ROLE_MODULES.cliente_admin,
   };
   // Un administrador del cliente no da el rol de Sentidiño.

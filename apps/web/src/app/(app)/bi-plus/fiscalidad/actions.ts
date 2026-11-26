@@ -7,7 +7,7 @@ import { createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
-import { requireRole } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 export type FiscalActionState = { ok: boolean; message: string } | null;
 
@@ -18,7 +18,7 @@ const isDate = (value: string | null) => value === null || /^\d{4}-\d{2}-\d{2}$/
 
 /** Alta de una regla en borrador. Solo Sentidiño: las reglas fiscales las revisa un profesional antes de activarse. */
 export async function createRuleAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
-  const user = await requireRole("sentidino_admin");
+  const user = await requireCapability("fiscal.verificar_regla");
   const jurisdiction = text(form, "jurisdiccion");
   const tax = text(form, "impuesto");
   const dates = [optional(form, "fecha_publicacion"), optional(form, "vigente_desde"), optional(form, "vigente_hasta")];
@@ -51,7 +51,7 @@ export async function createRuleAction(_: FiscalActionState, form: FormData): Pr
 }
 
 export async function verifyRuleAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
-  const user = await requireRole("sentidino_admin");
+  const user = await requireCapability("fiscal.verificar_regla");
   const id = Number(form.get("id"));
   const reviewer = text(form, "revisor");
   if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
@@ -66,7 +66,7 @@ export async function verifyRuleAction(_: FiscalActionState, form: FormData): Pr
 }
 
 export async function retireRuleAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
-  const user = await requireRole("sentidino_admin");
+  const user = await requireCapability("fiscal.verificar_regla");
   const id = Number(form.get("id"));
   if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
   try {
