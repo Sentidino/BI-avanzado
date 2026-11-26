@@ -62,9 +62,10 @@ function Delta({ absolute, percent, unit }: { absolute: string | null | undefine
 }
 
 async function Report({ search }: { search: PageProps<"/informes/perdidas-y-ganancias">["searchParams"] }) {
+  // Primero la sesión (dato dinámico) y después la fecha de hoy: Next no admite `new Date()` antes.
+  const user = await getCurrentUser();
   const raw = await search;
   const state = parseFilters(raw, todayInMadrid());
-  const user = await getCurrentUser();
   const base = { metricas: METRICS, periodo: state.range, filtros: engineFilters(state) };
   const loaded = await attempt(
     Promise.all([
