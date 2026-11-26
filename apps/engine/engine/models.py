@@ -20,6 +20,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -1125,20 +1126,24 @@ TERRITORIOS = (
 _TERRITORIES_SQL = ", ".join(f"'{t}'" for t in TERRITORIOS)
 
 
-class TaxSettings(Base):
-    """Territorio y régimen fiscal de cada cliente. Sin indicar (NULL) nunca se supone nada."""
+class TaxProfile(Base):
+    """Perfil fiscal de una empresa desde una fecha. Sin indicar (NULL) nunca se supone nada."""
 
-    __tablename__ = "tax_settings"
+    __tablename__ = "tax_profiles"
     __table_args__ = (
         CheckConstraint(
             f"territorio IS NULL OR territorio IN ({_TERRITORIES_SQL})",
-            name="ck_tax_settings_territorio",
+            name="ck_tax_profiles_territorio",
         ),
+        UniqueConstraint("tenant_id", "empresa_id", "vigente_desde", name="uq_tax_profiles"),
     )
 
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
     )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    vigente_desde: Mapped[date] = mapped_column(Date)
     territorio: Mapped[str | None] = mapped_column(String(24))
     criterio_caja: Mapped[bool | None] = mapped_column(Boolean)
     sii: Mapped[bool | None] = mapped_column(Boolean)

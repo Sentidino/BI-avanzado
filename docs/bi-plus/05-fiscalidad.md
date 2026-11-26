@@ -38,3 +38,5 @@ Motor: F01 sin territorio, forales y otros territorios, redondeo frente a difere
 ### Siguiente
 
 05b: carga de declaraciones y conciliación con los modelos 303 y 390, y el puente del impuesto sobre sociedades, con las reglas ya verificadas.
+
+Desde 05b-3 el territorio y el régimen son de cada empresa y tienen fecha de inicio (`tax_profiles`), no del cliente: ver [05b](05b-arquitectura.md).

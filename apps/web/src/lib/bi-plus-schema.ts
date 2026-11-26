@@ -272,15 +272,22 @@ export const planSchema = z.object({
 });
 export type ImprovementPlan = z.infer<typeof planSchema>;
 
-/** Ajustes fiscales del cliente. Un valor sin indicar es null: nunca se supone nada. */
-export const taxSettingsSchema = z.object({
+/** Perfil fiscal de una empresa desde una fecha. Un valor sin indicar es null: nunca se supone nada. */
+export const taxProfileSchema = z.object({
+  vigente_desde: z.string().nullable(),
   territorio: z.enum(TERRITORIES).nullable(),
   criterio_caja: z.boolean().nullable(),
   sii: z.boolean().nullable(),
   prorrata: z.boolean().nullable(),
   actualizado: z.string().nullable(),
 });
-export type TaxSettings = z.infer<typeof taxSettingsSchema>;
+export type TaxProfile = z.infer<typeof taxProfileSchema>;
+
+/** Perfil vigente e historial de cada empresa de Odoo. */
+export const taxProfilesSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string(), vigente: taxProfileSchema.nullable(), historial: z.array(taxProfileSchema) })),
+});
+export type TaxProfiles = z.infer<typeof taxProfilesSchema>;
 
 export const taxRuleSchema = z.object({
   id: z.number(),
@@ -307,7 +314,9 @@ export const taxRuleSchema = z.object({
 export type TaxRule = z.infer<typeof taxRuleSchema>;
 
 export const fiscalSchema = z.object({
-  ajustes: taxSettingsSchema,
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  perfil: taxProfileSchema,
   obligaciones: z.array(
     z.object({
       id: z.string(),

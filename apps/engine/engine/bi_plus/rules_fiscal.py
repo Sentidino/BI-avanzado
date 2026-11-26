@@ -6,9 +6,9 @@ contable interna: no compara con ninguna declaración (modelos 303 o 390), porqu
 declaraciones cargadas, y sin los impuestos ni las etiquetas fiscales de Odoo no puede comprobar
 tipos ni bases.
 
-- Solo se evalúa si el cliente ha indicado su territorio y este es la península y Baleares: un
-  cliente foral no recibe reglas estatales, y en Canarias, Ceuta y Melilla el impuesto indirecto
-  es otro (IGIC, IPSI).
+- Cada factura se evalúa con el perfil fiscal de su empresa en la fecha de la factura, y solo si
+  el territorio es la península y Baleares: una empresa foral no recibe reglas estatales, y en
+  Canarias, Ceuta y Melilla el impuesto indirecto es otro (IGIC, IPSI). Sin perfil, no se evalúa.
 - Una diferencia de hasta `ROUNDING` por factura es redondeo, no error: se cuenta pero no abre
   hallazgo. Por encima, y de la materialidad del cliente, es una diferencia material.
 """
@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus.fiscal import FORAL, TERRITORIES
+from engine.bi_plus.fiscal import TERRITORIES, effective, profiles
 from engine.bi_plus.rules import ZERO, Case, Group, Outcome, Rule, _impact, _plural, _top
 from engine.bi_plus.rules_pb import _money, threshold
 
@@ -30,35 +30,14 @@ WINDOW_DAYS = 365
 
 
 def f01(db: Session, tenant: Any, today: date) -> Outcome:
-    territory = db.execute(
-        text("SELECT territorio FROM tax_settings WHERE tenant_id = :t"), {"t": tenant}
-    ).scalar_one_or_none()
-    if territory is None:
+    history = profiles(db, tenant)
+    if not any(p["territorio"] for items in history.values() for p in items):
         return Outcome(
             0,
             0,
-            motivo="Falta indicar el territorio fiscal del cliente en Ajustes: no se evalúa nada.",
+            motivo="Falta indicar el territorio fiscal de las empresas en Ajustes: no se evalúa"
+            " nada.",
             forzado="NOT_TESTED",
-        )
-    if territory in FORAL:
-        return Outcome(
-            0,
-            0,
-            motivo=(
-                f"{TERRITORIES[territory]}: no se aplica ninguna regla estatal; haría falta una"
-                " regla de la Hacienda foral."
-            ),
-            forzado="NOT_APPLICABLE",
-        )
-    if territory != "peninsula_baleares":
-        return Outcome(
-            0,
-            0,
-            motivo=(
-                f"{TERRITORIES[territory]}: el impuesto indirecto es otro (IGIC o IPSI) y esta"
-                " regla de IVA no se aplica."
-            ),
-            forzado="NOT_APPLICABLE",
         )
     limit = threshold(db, tenant)
     since = today - timedelta(days=WINDOW_DAYS)
@@ -88,7 +67,20 @@ def f01(db: Session, tenant: Any, today: date) -> Outcome:
         )
     by_company: dict[int | None, list[Case]] = defaultdict(list)
     rounding: dict[int | None, int] = defaultdict(int)
+    evaluated = 0
+    without_profile: set[int | None] = set()
+    other_regime: set[str] = set()
     for company, move, name, day, expected, booked in rows:
+        # El régimen es el de la empresa en la fecha de la factura, no el de hoy.
+        profile = effective(history.get(company, []), day) if company is not None else None
+        territory = profile["territorio"] if profile else None
+        if territory is None:
+            without_profile.add(company)
+            continue
+        if territory != "peninsula_baleares":
+            other_regime.add(territory)
+            continue
+        evaluated += 1
         difference = Decimal(booked) - Decimal(expected)
         if abs(difference) < Decimal("0.005"):
             continue
@@ -149,7 +141,27 @@ def f01(db: Session, tenant: Any, today: date) -> Outcome:
                 total_casos=len(cases),
             )
         )
-    return Outcome(len(rows), len(rows), groups)
+    notes = []
+    if without_profile:
+        notes.append(
+            f"Facturas de {len(without_profile)} empresa(s) sin territorio fiscal en su fecha:"
+            " no se evalúan."
+        )
+    if other_regime:
+        names = ", ".join(sorted(TERRITORIES[t] for t in other_regime))
+        notes.append(f"{names}: no se aplica la regla estatal de IVA (régimen foral, IGIC o IPSI).")
+    reason = " ".join(notes) or None
+    if evaluated == 0:
+        # Nada evaluable: «no probado» si falta algún perfil; si no, la regla no aplica.
+        return Outcome(
+            len(rows),
+            0,
+            motivo=reason,
+            forzado="NOT_TESTED" if without_profile else "NOT_APPLICABLE",
+        )
+    # Con facturas sin perfil la población no está cubierta entera: no puede salir «conforme».
+    population = len(rows) - (0 if without_profile else len(rows) - evaluated)
+    return Outcome(population, evaluated, groups, motivo=reason)
 
 
 RULES: dict[str, Rule] = {

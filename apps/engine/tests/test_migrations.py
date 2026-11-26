@@ -200,3 +200,43 @@ def test_el_rol_asesoria_se_admite_y_los_desconocidos_no(db: tuple[Engine, str])
         conn.execute(insert_user, {"t": tenant, "e": "asesoria@prueba.es", "r": "asesoria"})
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(insert_user, {"t": tenant, "e": "otro@prueba.es", "r": "superusuario"})
+
+
+def test_la_0038_copia_el_ajuste_fiscal_a_cada_empresa(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    config = alembic_config()
+    command.downgrade(config, "0037")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO raw.res_company (tenant_id, odoo_id, name) "
+                "VALUES (:t, 1, 'Uno'), (:t, 2, 'Dos')"
+            ),
+            {"t": tenant},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO tax_settings (tenant_id, territorio, criterio_caja) "
+                "VALUES (:t, 'navarra', false)"
+            ),
+            {"t": tenant},
+        )
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT empresa_id, vigente_desde::text, territorio, criterio_caja, sii "
+                "FROM tax_profiles WHERE tenant_id = :t ORDER BY empresa_id"
+            ),
+            {"t": tenant},
+        ).all()
+    assert [tuple(r) for r in rows] == [
+        (1, "1900-01-01", "navarra", False, None),
+        (2, "1900-01-01", "navarra", False, None),
+    ]
+    assert "tax_settings" not in inspect(engine).get_table_names()
+    # Deshacerla devuelve un ajuste por cliente.
+    command.downgrade(config, "0037")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT territorio FROM tax_settings")).scalar_one() == "navarra"
+    command.upgrade(config, "head")

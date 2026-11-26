@@ -132,10 +132,14 @@ export function compactFiscal(data: FiscalOverview) {
   const byStatus = { draft: 0, verified: 0, retired: 0 };
   for (const rule of data.reglas) byStatus[rule.estado] += 1;
   return {
-    territorio: data.ajustes.territorio,
-    criterio_caja: data.ajustes.criterio_caja,
-    sii: data.ajustes.sii,
-    prorrata: data.ajustes.prorrata,
+    empresa: data.empresa,
+    empresas_disponibles: data.empresas,
+    nota_empresa: "El perfil fiscal es de cada empresa y tiene fecha de inicio; no lo extiendas a otras empresas.",
+    perfil_vigente_desde: data.perfil.vigente_desde,
+    territorio: data.perfil.territorio,
+    criterio_caja: data.perfil.criterio_caja,
+    sii: data.perfil.sii,
+    prorrata: data.perfil.prorrata,
     obligaciones: data.obligaciones.map((o) => ({ id: o.id, nombre: o.nombre, estado: o.estado, motivo: o.motivo, reglas: o.reglas, declaracion: o.declaracion, cumplimiento: o.cumplimiento, fecha_limite: o.fecha_limite })),
     reglas_registradas: byStatus,
     nota: "Control preventivo, no asesoramiento. Sin declaración cargada no hay cumplimiento ni fecha límite verificada.",

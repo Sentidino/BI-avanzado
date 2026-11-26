@@ -14,17 +14,41 @@ import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Fiscalidad" };
 
-async function Fiscal() {
+async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
+  const params = await search;
   const user = await getCurrentUser();
-  const loaded = await attempt(getFiscal(user.tenantId));
+  const wanted = Number.parseInt(params.empresa ?? "", 10);
+  const loaded = await attempt(getFiscal(user.tenantId, Number.isInteger(wanted) && wanted >= 0 ? wanted : undefined));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/fiscalidad" />;
-  const { ajustes, obligaciones, reglas } = loaded.data;
+  const { empresas, empresa, perfil: ajustes, obligaciones, reglas } = loaded.data;
   const sentidino = can(user.role, "fiscal.verificar_regla");
   return (
     <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
-      {ajustes.territorio === null ? (
+      {empresas.length > 1 && empresa ? (
+        <form method="get" className="flex items-end gap-2">
+          <label className="grid gap-1 text-[13px] font-medium">
+            Empresa
+            <select name="empresa" defaultValue={empresa.id} className="h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+              {empresas.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="h-9 cursor-pointer rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted">
+            Ver
+          </button>
+        </form>
+      ) : null}
+      {empresa === null ? (
         <Alert>
-          <AlertTitle>Falta indicar el territorio fiscal</AlertTitle>
+          <AlertTitle>Todavía no hay empresas</AlertTitle>
+          <AlertDescription>El perfil fiscal es de cada empresa de Odoo. Sincroniza primero.</AlertDescription>
+        </Alert>
+      ) : ajustes.territorio === null ? (
+        <Alert>
+          <AlertTitle>Falta indicar el territorio fiscal de {empresa.nombre}</AlertTitle>
           <AlertDescription>
             Sin territorio no se evalúa ninguna regla: todo queda en revisión humana.{" "}
             {can(user.role, "fiscal.configurar") ? (
@@ -37,7 +61,10 @@ async function Fiscal() {
           </AlertDescription>
         </Alert>
       ) : (
-        <p className="text-[13px] text-muted-foreground">Territorio fiscal: {TERRITORY_LABELS[ajustes.territorio]}.</p>
+        <p className="text-[13px] text-muted-foreground">
+          {empresa.nombre}. Territorio fiscal: {TERRITORY_LABELS[ajustes.territorio]}
+          {ajustes.vigente_desde ? `, vigente desde el ${formatDate(ajustes.vigente_desde)}` : ""}.
+        </p>
       )}
 
       <section aria-labelledby="matriz" className="grid gap-3">
@@ -127,7 +154,7 @@ async function Fiscal() {
   );
 }
 
-export default function Page() {
+export default function Page({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
   return (
     <div className="grid gap-6">
       <PageHeader
@@ -135,7 +162,7 @@ export default function Page() {
         lead="Control preventivo de coherencia contable-fiscal según el territorio del cliente y reglas verificadas. No presenta declaraciones ni es asesoramiento vinculante."
       />
       <Suspense fallback={<DashboardSkeleton />}>
-        <Fiscal />
+        <Fiscal search={searchParams} />
       </Suspense>
     </div>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxSettingsSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -285,11 +285,20 @@ describe("marco fiscal que llega del motor", () => {
     estado: "draft",
     actualizado: "2026-11-26T10:00:00+00:00",
   };
-  const body = { ajustes: { territorio: null, criterio_caja: null, sii: null, prorrata: null, actualizado: null }, obligaciones: [obligation], reglas: [rule] };
+  const profile = { vigente_desde: null, territorio: null, criterio_caja: null, sii: null, prorrata: null, actualizado: null };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, perfil: profile, obligaciones: [obligation], reglas: [rule] };
 
   it("acepta ajustes sin indicar, una obligación sin cumplimiento y una regla en borrador", () => {
     expect(fiscalSchema.safeParse(body).success).toBe(true);
-    expect(taxSettingsSchema.safeParse(body.ajustes).success).toBe(true);
+    expect(taxProfileSchema.safeParse(profile).success).toBe(true);
+    // Sin empresas sincronizadas no hay empresa elegida.
+    expect(fiscalSchema.safeParse({ ...body, empresas: [], empresa: null }).success).toBe(true);
+  });
+
+  it("cada empresa tiene su perfil vigente y su historial", () => {
+    const saved = { ...profile, vigente_desde: "2024-01-01", territorio: "navarra", criterio_caja: false, actualizado: "2026-11-26T10:00:00+00:00" };
+    expect(taxProfilesSchema.safeParse({ empresas: [{ id: 1, nombre: "Uno", vigente: saved, historial: [saved] }, { id: 2, nombre: "Dos", vigente: null, historial: [] }] }).success).toBe(true);
+    expect(taxProfilesSchema.safeParse({ empresas: [{ id: 1, nombre: "Uno", vigente: null }] }).success).toBe(false);
   });
 
   it("rechaza marcar cumplimiento o dar una fecha límite sin fuente", () => {
@@ -299,7 +308,7 @@ describe("marco fiscal que llega del motor", () => {
   });
 
   it("rechaza un territorio o un estado de regla desconocidos", () => {
-    expect(taxSettingsSchema.safeParse({ ...body.ajustes, territorio: "marte" }).success).toBe(false);
+    expect(taxProfileSchema.safeParse({ ...profile, territorio: "marte" }).success).toBe(false);
     expect(fiscalSchema.safeParse({ ...body, reglas: [{ ...rule, estado: "aprobada" }] }).success).toBe(false);
   });
 });

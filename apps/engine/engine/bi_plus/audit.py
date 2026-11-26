@@ -80,8 +80,9 @@ CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
     ),
     (
         "ajustes_fiscales",
-        "SELECT COALESCE(string_agg(concat_ws('/', territorio, criterio_caja::text, sii::text, "
-        "prorrata::text), ''), '') FROM tax_settings WHERE tenant_id = :t",
+        "SELECT COALESCE(md5(string_agg(concat_ws('/', empresa_id::text, vigente_desde::text, "
+        "territorio, criterio_caja::text, sii::text, prorrata::text), ',' "
+        "ORDER BY empresa_id, vigente_desde)), '') FROM tax_profiles WHERE tenant_id = :t",
     ),
     (
         "reglas_fiscales",

@@ -7,7 +7,7 @@ import {
   recommendationsSchema,
   type Recommendations,
   taxRuleSchema,
-  taxSettingsSchema,
+  taxProfilesSchema,
   actionSchema,
   planSchema,
   auditSettingsSchema,
@@ -21,7 +21,7 @@ import {
   type AuditSettings,
   type FiscalOverview,
   type TaxRule,
-  type TaxSettings,
+  type TaxProfiles,
   type ImprovementAction,
   type ImprovementPlan,
   type Diagnostic,
@@ -164,19 +164,21 @@ export async function changeActionState(tenantId: string, id: number, body: Acti
   return parse(actionSchema, await engineFetch(`/bi-plus/plan/${id}/estado`, { tenantId, method: "POST", body }), "la acción");
 }
 
-export async function getFiscal(tenantId: string): Promise<FiscalOverview> {
+export async function getFiscal(tenantId: string, empresa?: number): Promise<FiscalOverview> {
   await requireModuleData("bi_plus");
-  return parse(fiscalSchema, await engineFetch("/bi-plus/fiscal", { tenantId }), "la situación fiscal");
+  return parse(fiscalSchema, await engineFetch(`/bi-plus/fiscal${empresa === undefined ? "" : `?empresa=${empresa}`}`, { tenantId }), "la situación fiscal");
 }
 
-export async function getTaxSettings(tenantId: string): Promise<TaxSettings> {
+export async function getTaxProfiles(tenantId: string): Promise<TaxProfiles> {
   await requireModuleData("bi_plus");
-  return parse(taxSettingsSchema, await engineFetch("/bi-plus/fiscal/ajustes", { tenantId }), "los ajustes fiscales");
+  return parse(taxProfilesSchema, await engineFetch("/bi-plus/fiscal/perfiles", { tenantId }), "los perfiles fiscales");
 }
 
-export async function saveTaxSettings(tenantId: string, userId: string, body: { territorio: string | null; criterio_caja: boolean | null; sii: boolean | null; prorrata: boolean | null }): Promise<TaxSettings> {
+export type TaxProfileInput = { empresa: number; vigente_desde: string; territorio: string | null; criterio_caja: boolean | null; sii: boolean | null; prorrata: boolean | null };
+
+export async function saveTaxProfile(tenantId: string, userId: string, body: TaxProfileInput): Promise<TaxProfiles> {
   await requireModuleData("bi_plus");
-  return parse(taxSettingsSchema, await engineFetch("/bi-plus/fiscal/ajustes", { tenantId, method: "PUT", body: { ...body, user_id: userId } }), "los ajustes fiscales");
+  return parse(taxProfilesSchema, await engineFetch("/bi-plus/fiscal/perfiles", { tenantId, method: "PUT", body: { ...body, user_id: userId } }), "los perfiles fiscales");
 }
 
 export async function createTaxRule(tenantId: string, body: ActionInput): Promise<TaxRule> {

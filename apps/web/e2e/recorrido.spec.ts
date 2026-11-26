@@ -262,9 +262,12 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // Fiscalidad: sin territorio no se evalúa nada; una regla solo se activa verificada y con revisor.
   await page.goto("/ajustes/fiscalidad");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
-  await page.getByLabel(/^Territorio fiscal/).selectOption("peninsula_baleares");
-  await page.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText(/Ajustes fiscales guardados/)).toBeVisible();
+  // El perfil es de cada empresa y lleva fecha de inicio.
+  const profile = page.getByRole("form", { name: /^Perfil fiscal de / }).first();
+  await profile.getByLabel(/^Vigente desde/).fill("2020-01-01");
+  await profile.getByLabel(/^Territorio fiscal/).selectOption("peninsula_baleares");
+  await profile.getByRole("button", { name: "Guardar" }).click();
+  await expect(profile.getByText(/Perfil fiscal guardado/)).toBeVisible();
   await page.goto("/bi-plus");
   await adminNav.getByRole("link", { name: "Fiscalidad" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fiscalidad");
@@ -353,12 +356,16 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(elena.getByRole("button", { name: "Crear en borrador" })).toHaveCount(0);
   await elena.goto("/ajustes/fiscalidad");
   await expect(elena.getByRole("navigation", { name: "Ajustes" }).getByRole("link")).toHaveText(["Fiscalidad"]);
-  await elena.getByLabel(/^Territorio fiscal/).selectOption("canarias");
-  await elena.getByRole("button", { name: "Guardar" }).click();
-  await expect(elena.getByText(/Ajustes fiscales guardados/)).toBeVisible();
-  await elena.getByLabel(/^Territorio fiscal/).selectOption("peninsula_baleares");
-  await elena.getByRole("button", { name: "Guardar" }).click();
-  await expect(elena.getByText(/Ajustes fiscales guardados/)).toBeVisible();
+  // Añade un perfil que empieza el año que viene: queda en el historial y hoy sigue vigente el anterior.
+  const advisorProfile = elena.getByRole("form", { name: /^Perfil fiscal de / }).first();
+  await expect(advisorProfile.getByLabel(/^Vigente desde/)).toHaveValue("2020-01-01");
+  await advisorProfile.getByLabel(/^Vigente desde/).fill("2099-01-01");
+  await advisorProfile.getByLabel(/^Territorio fiscal/).selectOption("canarias");
+  await advisorProfile.getByRole("button", { name: "Guardar" }).click();
+  await expect(advisorProfile.getByText(/Perfil fiscal guardado/)).toBeVisible();
+  await elena.reload();
+  await expect(elena.getByText(/Desde el 1 ene 2099: Canarias/)).toBeVisible();
+  await expect(elena.getByRole("form", { name: /^Perfil fiscal de / }).first().getByLabel(/^Territorio fiscal/)).toHaveValue("peninsula_baleares");
   await elena.goto("/ajustes/usuarios");
   await expect(elena).toHaveURL(/\/sin-permiso/);
   await elena.goto("/bi-plus/plan/nueva");
