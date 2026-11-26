@@ -56,10 +56,12 @@ const CASH: [string, string, boolean?][] = [
 const rows = (spec: [string, string, boolean?][], data: Record<string, string[]>): StatementRow[] =>
   spec.map(([id, label, strong]) => ({ id, label, values: data[id] ?? [], ...(strong ? { strong } : {}) }));
 
-async function Scenario({ id }: { id: number }) {
+async function Scenario({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
   const user = await getCurrentUser();
   const loaded = await attempt(getScenario(user.tenantId, id));
-  if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={`/bi-plus/escenarios/${id}`} />;
+  if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/escenarios" />;
   const data = loaded.data;
   const r = data.resultados;
   return (
@@ -142,9 +144,7 @@ async function Scenario({ id }: { id: number }) {
   );
 }
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id <= 0) notFound();
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="grid gap-6">
       <PageHeader title="Escenario" lead="Cuenta de resultados, balance y caja proyectados sobre una base real congelada." />
@@ -152,7 +152,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         Volver a los escenarios
       </Link>
       <Suspense fallback={<DashboardSkeleton />}>
-        <Scenario id={id} />
+        <Scenario params={params} />
       </Suspense>
     </div>
   );
