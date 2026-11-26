@@ -708,3 +708,52 @@ export const applicabilitySchema = z.object({
   nota: z.string(),
 });
 export type Applicability = z.infer<typeof applicabilitySchema>;
+
+const causeNode = z.object({
+  id: z.string(),
+  nombre: z.string(),
+  valor: decimal,
+  productos: z.array(z.object({ producto_id: z.number().nullable(), producto: z.string(), valor: decimal })),
+  hipotesis: z.array(z.string()),
+  falta_evidencia: z.array(z.string()),
+});
+
+/** Puente de margen por coste unitario y árbol de causas de cada empresa (04d). */
+export const marginBridgeSchema = z.object({
+  periodo_actual: z.object({ desde: z.string(), hasta: z.string() }),
+  corte: controlsSchema.shape.corte,
+  empresas: z.array(
+    z.object({
+      empresa_id: z.number().nullable(),
+      empresa: z.string().nullable(),
+      moneda: z.string().nullable(),
+      margen_anterior: decimal,
+      margen_actual: decimal,
+      variacion: decimal,
+      residuo: decimal,
+      puente: z.array(bridgeStep),
+      arbol: z.object({ id: z.string(), nombre: z.string(), valor: decimal, hijos: z.array(causeNode) }),
+      productos_comparables: z.number(),
+      productos_total: z.number(),
+      productos: z.array(
+        z.object({
+          producto_id: z.number().nullable(),
+          producto: z.string(),
+          margen_anterior: decimal,
+          margen_actual: decimal,
+          precio_unitario_anterior: decimal,
+          precio_unitario_actual: decimal,
+          coste_unitario_anterior: decimal,
+          coste_unitario_actual: decimal,
+          efecto_volumen: decimal,
+          efecto_mezcla: decimal,
+          efecto_precio: decimal,
+          efecto_coste_unitario: decimal,
+        }),
+      ),
+      cobertura: z.object({ ventas_actual: decimal, ventas_con_coste: decimal, porcentaje: z.string().nullable() }),
+      notas: z.array(z.string()),
+    }),
+  ),
+});
+export type MarginBridge = z.infer<typeof marginBridgeSchema>;

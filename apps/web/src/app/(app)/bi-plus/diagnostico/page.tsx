@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { MarginBridge } from "@/components/bi-plus/margin-bridge";
 import { SalesBridge } from "@/components/bi-plus/sales-bridge";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { DataTable } from "@/components/data-table/data-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getDiagnostic } from "@/lib/bi-plus";
+import { getDiagnostic, getMarginBridge } from "@/lib/bi-plus";
 import { attempt } from "@/lib/engine";
 import { formatDate, formatEurosExact, formatPercent } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
@@ -27,7 +28,8 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
   const user = await getCurrentUser();
   const query = { dias_cobro: days(params.dias_cobro), dias_inventario: days(params.dias_inventario), dias_pago: days(params.dias_pago) };
   const empresa = Number.parseInt(params.empresa ?? "", 10);
-  const loaded = await attempt(getDiagnostic(user.tenantId, { ...query, ...(Number.isInteger(empresa) && empresa >= 0 ? { empresa } : {}) }));
+  const scope = Number.isInteger(empresa) && empresa >= 0 ? { empresa } : {};
+  const [loaded, marginLoaded] = await Promise.all([attempt(getDiagnostic(user.tenantId, { ...query, ...scope })), attempt(getMarginBridge(user.tenantId, scope.empresa))]);
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/diagnostico" />;
   const data = loaded.data;
   if (data.empresas.length === 0) {
@@ -86,6 +88,37 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
           <p className="text-[13px] text-muted-foreground">
             Residuo de redondeo: {formatEurosExact(company.residuo)}. Hay {company.productos_comparables} productos comparables de {company.productos_total}; el detalle muestra los de más efecto.
           </p>
+
+          {(() => {
+            const margin = marginLoaded.ok ? marginLoaded.data.empresas.find((m) => m.empresa_id === company.empresa_id) : undefined;
+            if (!marginLoaded.ok) return <p className="text-[13px] text-muted-foreground">No se ha podido calcular el puente de margen: {marginLoaded.error}</p>;
+            if (!margin) return null;
+            return (
+              <div className="grid gap-3">
+                <SectionTitle title="Puente de margen y causas" lead="Qué mueve el margen bruto: precio, coste unitario, volumen y mezcla. Las explicaciones son hipótesis con la evidencia que falta, no causas confirmadas." />
+                <MarginBridge steps={margin.puente} moneda={margin.moneda} />
+                <p className="text-[13px] text-muted-foreground">
+                  Residuo de redondeo: {formatEurosExact(margin.residuo)}. {margin.productos_comparables} productos comparables de {margin.productos_total}. Ventas con coste vinculado: {margin.cobertura.porcentaje === null ? "no evaluable" : formatPercent(Number(margin.cobertura.porcentaje) * 100)}.
+                </p>
+                <ul className="grid gap-2">
+                  {margin.arbol.hijos
+                    .filter((node) => node.hipotesis.length > 0)
+                    .map((node) => (
+                      <li key={node.id} className="rounded-xl border bg-card p-4 text-[13px]">
+                        <p className="font-medium">
+                          {node.nombre}: <span className="tabular-nums">{formatEurosExact(node.valor)}</span>
+                        </p>
+                        {node.productos.length > 0 ? (
+                          <p className="mt-1 text-muted-foreground">Pesan más: {node.productos.map((p) => `${p.producto} (${formatEurosExact(p.valor)})`).join(", ")}.</p>
+                        ) : null}
+                        <p className="mt-1 text-muted-foreground">Hipótesis: {node.hipotesis.join(" ")}</p>
+                        <p className="mt-1 text-muted-foreground">Para confirmarlo falta: {node.falta_evidencia.join(" ")}</p>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            );
+          })()}
 
           <div className="grid gap-3">
             <SectionTitle title="Detalle por producto" lead="Efecto de cada producto comparable en el volumen, la mezcla y el precio." />

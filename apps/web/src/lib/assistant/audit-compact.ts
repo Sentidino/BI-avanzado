@@ -3,7 +3,7 @@
  * calculado el motor para que quepa en el contexto, conservando las cifras tal como vienen
  * (cadenas decimales exactas). Lo que no está evaluado se dice, nunca se rellena.
  */
-import type { Applicability, AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, FiscalSummary, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
+import type { Applicability, MarginBridge, AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, FiscalSummary, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
 
 const EVIDENCE_ROWS = 10;
 const PRODUCT_ROWS = 5;
@@ -230,5 +230,27 @@ export function compactApplicability(data: Applicability) {
     impuestos_usados: data.impuestos.slice(0, 12).map((t) => ({ nombre: t.nombre, lineas: t.lineas, documentos: t.documentos, desde: t.primera, hasta: t.ultima })),
     sector: data.sector,
     nota: data.nota,
+  };
+}
+
+export function compactMarginBridge(data: MarginBridge) {
+  return {
+    periodo_actual: data.periodo_actual,
+    empresas: data.empresas.map((c) => ({
+      empresa: c.empresa,
+      moneda: c.moneda,
+      margen_anterior: c.margen_anterior,
+      margen_actual: c.margen_actual,
+      variacion: c.variacion,
+      puente: c.puente,
+      arbol: c.arbol.hijos
+        .filter((n) => n.hipotesis.length > 0)
+        .map((n) => ({ efecto: n.nombre, valor: n.valor, pesan_mas: n.productos, hipotesis: n.hipotesis, falta_evidencia: n.falta_evidencia })),
+      productos_comparables: c.productos_comparables,
+      productos_total: c.productos_total,
+      cobertura_coste: c.cobertura,
+      notas: c.notas,
+    })),
+    nota: "Las explicaciones son hipótesis con la evidencia que falta; no las presentes como causas confirmadas.",
   };
 }

@@ -226,6 +226,9 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByRole("form", { name: "Días de la estimación de circulante" })).toBeVisible();
   // La rentabilidad muestra la cobertura de costes y nunca un margen sin coste vinculado.
   await expect(page.getByText(/de las ventas \(.* de .*\) tiene un coste de ventas vinculado/).first()).toBeVisible();
+  // Puente de margen: efectos con coste vinculado y causas como hipótesis, nunca como hechos.
+  await expect(page.getByRole("heading", { name: "Puente de margen y causas" }).first()).toBeVisible();
+  await expect(page.getByText(/Las explicaciones son hipótesis/).first()).toBeVisible();
   await page.getByLabel("Días de cobro ganados").fill("20");
   await page.getByRole("button", { name: "Recalcular" }).click();
   await expect(page).toHaveURL(/dias_cobro=20/);
