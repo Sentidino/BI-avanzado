@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from engine.bi_plus import (
+    aplicabilidad,
     audit,
     declaraciones,
     deuda,
@@ -851,6 +852,17 @@ def cancel_debt_event(
         return {"ok": True}
     except audit.AuditError as error:
         db.rollback()
+        raise _raise(error) from error
+
+
+@router.get("/fiscal/aplicabilidad")
+def fiscal_applicability(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Pistas de aplicabilidad territorial y de régimen según los impuestos que usan los datos."""
+    try:
+        return aplicabilidad.detect(db, tenant, date.today(), empresa)
+    except audit.AuditError as error:
         raise _raise(error) from error
 
 

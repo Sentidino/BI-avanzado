@@ -3,7 +3,7 @@
  * calculado el motor para que quepa en el contexto, conservando las cifras tal como vienen
  * (cadenas decimales exactas). Lo que no está evaluado se dice, nunca se rellena.
  */
-import type { AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, FiscalSummary, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
+import type { Applicability, AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, FiscalSummary, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
 
 const EVIDENCE_ROWS = 10;
 const PRODUCT_ROWS = 5;
@@ -217,5 +217,18 @@ export function compactFiscalSummary(data: FiscalSummary) {
     })),
     revision: data.revision ?? null,
     nota: "Un control «no_probado» o «sin_ejecutar» no está aprobado. Esta vista no afirma cumplimiento ni vencimiento: no hay fechas límite verificadas. Control preventivo, no asesoramiento.",
+  };
+}
+
+export function compactApplicability(data: Applicability) {
+  if (data.empresa === null) return { empresa: null, empresas_disponibles: data.empresas, senales: [] };
+  return {
+    empresa: data.empresa,
+    empresas_disponibles: data.empresas,
+    territorio_indicado: data.territorio,
+    senales: data.senales.map((s) => ({ nivel: s.nivel, titulo: s.titulo, detalle: s.detalle, evidencia: s.evidencia.slice(0, 3) })),
+    impuestos_usados: data.impuestos.slice(0, 12).map((t) => ({ nombre: t.nombre, lineas: t.lineas, documentos: t.documentos, desde: t.primera, hasta: t.ultima })),
+    sector: data.sector,
+    nota: data.nota,
   };
 }

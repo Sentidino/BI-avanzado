@@ -14,6 +14,8 @@ import {
   corporateBridgeSchema,
   taxDebtSchema,
   fiscalSummarySchema,
+  applicabilitySchema,
+  type Applicability,
   type FiscalSummary,
   type TaxDebt,
   type CorporateBridge,
@@ -314,4 +316,10 @@ export async function getFiscalSummary(tenantId: string, empresa?: number, ejerc
   if (ejercicio !== undefined) params.set("ejercicio", String(ejercicio));
   const query = params.size ? `?${params}` : "";
   return parse(fiscalSummarySchema, await engineFetch(`/bi-plus/fiscal/resumen${query}`, { tenantId, timeoutMs: 30_000 }), "la situación fiscal");
+}
+
+export async function getApplicability(tenantId: string, empresa?: number): Promise<Applicability> {
+  await requireModuleData("bi_plus");
+  const query = empresa !== undefined ? `?empresa=${empresa}` : "";
+  return parse(applicabilitySchema, await engineFetch(`/bi-plus/fiscal/aplicabilidad${query}`, { tenantId, timeoutMs: 30_000 }), "la aplicabilidad fiscal");
 }

@@ -276,6 +276,9 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByText(/No hay declaraciones cargadas del ejercicio/)).toBeVisible();
   await expect(page.getByText("F04", { exact: true })).toBeVisible();
   await expect(page.getByText("Un control sin probar no es un control aprobado.")).toBeVisible();
+  // Aplicabilidad: sin apuntes con impuestos no hay evidencia, y el sector no se deduce.
+  await expect(page.getByRole("heading", { name: "¿Encaja el perfil con tus datos?" })).toBeVisible();
+  await expect(page.getByText(/Odoo no trae la actividad \(CNAE\)/)).toBeVisible();
   const iva = page.getByRole("row", { name: /IVA: autoliquidación \(modelo 303\)/ });
   await expect(iva).toContainText("Sin regla verificada");
   await expect(iva).toContainText("No verificada"); // sin fecha límite inventada
