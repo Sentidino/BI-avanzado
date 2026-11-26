@@ -30,9 +30,10 @@ vi.mock("@/lib/bi-plus", () => ({
   getSituation: vi.fn(),
   getRecommendations: vi.fn(),
   getFiscalSummary: vi.fn(),
+  getApplicability: vi.fn(),
 }));
 
-import { getDiagnostic, getFinding, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
+import { getApplicability, getDiagnostic, getFinding, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
 
 import { TOOLS, newToolContext, runTool } from "./tools";
 
@@ -93,12 +94,12 @@ describe("herramienta auditoria del asistente", () => {
 
   it("quien solo ve su cartera comercial no accede a nada de BI+", async () => {
     state.scope.comercial = 7;
-    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones", "fiscal_resumen"] as const) {
+    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones", "fiscal_resumen", "aplicabilidad"] as const) {
       const result = await runTool("auditoria", { tipo }, newToolContext("t1"));
       expect(result.isError, tipo).toBe(true);
       expect(result.content).toContain("No disponible para este usuario");
     }
-    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations, getFiscalSummary]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations, getFiscalSummary, getApplicability]) expect(fn).not.toHaveBeenCalled();
   });
 
   it("sin acceso al módulo, el error del motor llega como «no disponible»", async () => {
@@ -196,5 +197,24 @@ describe("herramienta auditoria del asistente", () => {
     expect(output.nota).toContain("no afirma cumplimiento ni vencimiento");
     expect(context.data).toHaveLength(1);
     expect((await runTool("auditoria", { tipo: "fiscal_resumen", ejercicio: 1999 }, newToolContext("t1"))).isError).toBe(true);
+  });
+
+  it("aplicabilidad: devuelve pistas con su evidencia y el sector sin evaluar", async () => {
+    vi.mocked(getApplicability).mockResolvedValue({
+      empresas: [{ id: 1, nombre: "Demo" }],
+      empresa: { id: 1, nombre: "Demo" },
+      territorio: "peninsula_baleares",
+      impuestos: [{ impuesto_id: 5, nombre: "IGIC 7%", uso: "sale", grupo: "IGIC", clases: ["igic"], lineas: 3, documentos: 2, primera: "2026-01-01", ultima: "2026-02-01" }],
+      senales: [{ codigo: "territorio_incoherente", nivel: "alto", titulo: "Hay IGIC", detalle: "Revisar", evidencia: ["a", "b", "c", "d"] }],
+      sector: { estado: "no_evaluable", motivo: "Falta la actividad." },
+      nota: "Pistas.",
+    } as never);
+    const result = await runTool("auditoria", { tipo: "aplicabilidad", empresa: 1 }, newToolContext("t1"));
+    expect(result.isError).toBe(false);
+    expect(getApplicability).toHaveBeenCalledWith("t1", 1);
+    const output = JSON.parse(result.content);
+    expect(output.senales[0].evidencia).toHaveLength(3);
+    expect(output.sector.estado).toBe("no_evaluable");
+    expect(output.impuestos_usados[0].nombre).toBe("IGIC 7%");
   });
 });

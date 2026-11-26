@@ -684,3 +684,27 @@ export const fiscalSummarySchema = z.object({
   nota: z.string().optional(),
 });
 export type FiscalSummary = z.infer<typeof fiscalSummarySchema>;
+
+/** Pistas de aplicabilidad territorial y de régimen según los impuestos que usan los datos (05c). */
+export const applicabilitySchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  territorio: z.string().nullable(),
+  impuestos: z.array(
+    z.object({
+      impuesto_id: z.number(),
+      nombre: z.string().nullable(),
+      uso: z.string().nullable(),
+      grupo: z.string().nullable(),
+      clases: z.array(z.string()),
+      lineas: z.number(),
+      documentos: z.number(),
+      primera: z.string().nullable(),
+      ultima: z.string().nullable(),
+    }),
+  ),
+  senales: z.array(z.object({ codigo: z.string(), nivel: z.enum(["info", "aviso", "alto"]), titulo: z.string(), detalle: z.string(), evidencia: z.array(z.string()) })),
+  sector: z.object({ estado: z.string(), motivo: z.string() }),
+  nota: z.string(),
+});
+export type Applicability = z.infer<typeof applicabilitySchema>;

@@ -14,6 +14,7 @@ describe("instrucciones del asistente para el tablero de gerencia", () => {
 
   it("las instrucciones fiscales mandan empezar por lo que falta y prohíben afirmar vencimientos", () => {
     expect(SYSTEM_PROMPT).toContain("fiscal_resumen");
+    expect(SYSTEM_PROMPT).toContain("aplicabilidad");
     for (const rule of ["Cuenta primero lo que falta para poder concluir", "«No probado» no es «correcto»", "Nunca digas que una deuda está vencida", "Una orden de domiciliación no es el cargo efectivo"]) {
       expect(SYSTEM_PROMPT, rule).toContain(rule);
     }

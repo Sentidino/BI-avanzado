@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { RuleActions, RuleForm } from "@/components/bi-plus/rule-forms";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getFiscal, getFiscalSummary } from "@/lib/bi-plus";
+import { getApplicability, getFiscal, getFiscalSummary } from "@/lib/bi-plus";
 import { OBLIGATION_STATE_LABELS, RULE_STATUS_LABELS, TAX_LABELS, TERRITORY_LABELS } from "@/lib/bi-plus-labels";
 import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
@@ -18,6 +18,45 @@ const CONTROL_STATES = { conforme: "Conforme", incidencia: "Con incidencia", rev
 const PERIODS: Record<string, string> = { "1T": "1.er trimestre", "2T": "2.º trimestre", "3T": "3.er trimestre", "4T": "4.º trimestre", "0A": "Anual", "1P": "1.er pago fraccionado", "2P": "2.º pago fraccionado", "3P": "3.er pago fraccionado" };
 const periodLabel = (value: string) => PERIODS[value] ?? `Mes ${Number(value)}`;
 const DEBT_STATES = { saldada: "Saldada", pendiente: "Con saldo pendiente", exceso: "Pagado de más", sin_deuda: "Sin deuda a ingresar" } as const;
+
+const SIGNAL_LEVELS = { alto: "Revisar", aviso: "Aviso", info: "Información" } as const;
+
+/** Pistas de aplicabilidad: lo que muestran los datos de Odoo frente al territorio indicado. */
+async function Applicability({ empresa }: { empresa: number }) {
+  const user = await getCurrentUser();
+  const loaded = await attempt(getApplicability(user.tenantId, empresa));
+  if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/fiscalidad" />;
+  const data = loaded.data;
+  if (data.empresa === null) return null;
+  return (
+    <section aria-labelledby="aplicabilidad" className="grid gap-4">
+      <SectionTitle id="aplicabilidad" title="¿Encaja el perfil con tus datos?" lead="Contrasta el territorio indicado con los impuestos que usan los apuntes publicados de los últimos dos años. Son pistas por el nombre de los impuestos de Odoo: no cambian nada y decide una persona." />
+      {data.senales.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">No hay señales: los impuestos usados no contradicen el territorio indicado.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {data.senales.map((signal) => (
+            <li key={signal.codigo} className="rounded-xl border bg-card p-4 text-[13px]">
+              <p className="font-medium">
+                <span className="mr-2 rounded-full border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{SIGNAL_LEVELS[signal.nivel]}</span>
+                {signal.titulo}
+              </p>
+              <p className="mt-1 text-muted-foreground">{signal.detalle}</p>
+              {signal.evidencia.length > 0 ? (
+                <ul className="mt-2 grid gap-0.5 text-muted-foreground">
+                  {signal.evidencia.slice(0, 3).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[13px] text-muted-foreground">Sector: {data.sector.motivo}</p>
+    </section>
+  );
+}
 
 /** Situación del ejercicio: lo que hay, cómo van los controles y, sobre todo, lo que falta para concluir. */
 async function Summary({ empresa, ejercicio }: { empresa?: number; ejercicio?: number }) {
@@ -135,6 +174,11 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string; ejercici
         </form>
       ) : null}
       {empresa ? <Summary empresa={empresa.id} ejercicio={Number.isInteger(wantedYear) && wantedYear >= 2000 && wantedYear <= 2100 ? wantedYear : undefined} /> : null}
+      {empresa ? (
+        <Suspense fallback={<DashboardSkeleton />}>
+          <Applicability empresa={empresa.id} />
+        </Suspense>
+      ) : null}
       {empresa === null ? (
         <Alert>
           <AlertTitle>Todavía no hay empresas</AlertTitle>
