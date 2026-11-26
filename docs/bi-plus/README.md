@@ -5,6 +5,7 @@ Sección de Sentidiño BI para auditoría interna contable, financiera y operati
 - **Especificación**: `especificacion/00` a `08`, tal como la entregó Sentidiño (25/11/2026). Los nombres de entidades y rutas que contiene son contratos lógicos; la equivalencia real está en el inventario.
 - **Inventario y decisiones**: [`01-inventario.md`](01-inventario.md).
 - **Diseño y pantallas**: [`02-ux.md`](02-ux.md).
+- **Decisiones de arquitectura de fiscalidad y tablero**: [`05b-arquitectura.md`](05b-arquitectura.md).
 - **Catálogo de controles y equivalencias de KPIs**: `packages/catalog/bi-plus/`. Lo vigila `apps/engine/tests/test_bi_plus_catalog.py`.
 
 ## Fases

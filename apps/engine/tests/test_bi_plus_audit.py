@@ -297,3 +297,111 @@ def test_endpoints(
         "/bi-plus/hallazgos", headers={**auth_headers, "X-Tenant-Id": str(uuid.uuid4())}
     )
     assert other.status_code == 200 and other.json()["total"] == 0
+
+
+def test_un_cambio_de_configuracion_el_mismo_dia_da_una_ejecucion_nueva(
+    db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    engine, tenant = db
+    headers = {**auth_headers, "X-Tenant-Id": tenant}
+    load_ledger(engine, tenant)
+    unbalanced(engine, tenant)
+    sync(engine, tenant)
+    first = run(engine, tenant)
+    assert run(engine, tenant)["reutilizada"] is True  # nada ha cambiado: la misma
+    # Cambia la materialidad: la revisión de hoy ya no vale.
+    saved = client.put(
+        "/bi-plus/ajustes", headers=headers, json={"materialidad": "500", "marco": "pgc"}
+    )
+    assert saved.status_code == 200
+    second = run(engine, tenant)
+    assert second["reutilizada"] is False and second["id"] != first["id"]
+    # Cambia el territorio fiscal: otra ejecución, y F01 pasa de «no probado» a evaluarse.
+    assert rule(second, "F01")["estado"] == "no_probado"
+    client.put("/bi-plus/fiscal/ajustes", headers=headers, json={"territorio": "navarra"})
+    third = run(engine, tenant)
+    assert third["id"] != second["id"] and rule(third, "F01")["estado"] == "no_aplica"
+    # Cambia el plan de cuentas: otra ejecución.
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE account_lines SET linea = NULL, origen = 'manual' "
+                "WHERE tenant_id = :t AND cuenta_id = 100000"
+            ),
+            {"t": tenant},
+        )
+    fourth = run(engine, tenant)
+    assert fourth["id"] != third["id"] and rule(fourth, "G05")["estado"] == "incidencia"
+    # Sin más cambios vuelve a ser idempotente, y la última ejecución es la que se enseña.
+    assert run(engine, tenant)["id"] == fourth["id"]
+    latest = client.get("/bi-plus/ejecuciones/ultima", headers=headers).json()
+    assert latest["ejecucion"]["id"] == fourth["id"]
+    # El hallazgo es el mismo en todas: no se duplica por repetir la revisión.
+    with engine.begin() as conn:
+        count = conn.execute(
+            text("SELECT count(*) FROM audit_findings WHERE regla = 'G01'")
+        ).scalar_one()
+    assert count == 1
+
+
+def test_la_huella_de_configuracion_no_depende_de_otro_cliente(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    with Session(engine) as session:
+        before = audit.config_fingerprint(session, uuid.UUID(tenant))
+        other = session.execute(
+            text("INSERT INTO tenants (slug, name) VALUES ('otro', 'Otro') RETURNING id")
+        ).scalar_one()
+        session.execute(
+            text("INSERT INTO audit_settings (tenant_id, materialidad) VALUES (:t, 900)"),
+            {"t": other},
+        )
+        session.commit()
+        assert audit.config_fingerprint(session, uuid.UUID(tenant)) == before
+        assert audit.config_fingerprint(session, other) != before
+
+
+def test_un_control_por_periodos_abre_un_hallazgo_por_periodo(db: tuple[Engine, str]) -> None:
+    """La huella de un hallazgo es regla, empresa y clave: con el periodo en la clave, un
+    trimestre no pisa a otro. Es la convención de los controles fiscales por periodo."""
+    from decimal import Decimal
+
+    from engine.bi_plus.rules import Case, Group, Outcome, Rule
+
+    engine, tenant = db
+    load_ledger(engine, tenant)
+    sync(engine, tenant)
+
+    def periodic(_db: Session, _tenant: object, _today: date) -> Outcome:
+        groups = [
+            Group(
+                clave=f"303|2026-T{quarter}",
+                empresa_id=1,
+                titulo=f"Diferencia en el trimestre {quarter}",
+                naturaleza="anomalia",
+                severidad="media",
+                confianza="media",
+                estado_regla="REVIEW",
+                importe_observado=Decimal("210.00"),
+                hechos=[],
+                hipotesis=[],
+                falta_evidencia=[],
+                impacto=[],
+                propuesta="Revisar.",
+                prueba_cierre="Sin diferencia.",
+                casos=[Case("account.move", quarter, f"V-{quarter}", None, Decimal("210.00"))],
+                total_casos=1,
+            )
+            for quarter in (2, 3)
+        ]
+        return Outcome(2, 2, groups)
+
+    with Session(engine) as session:
+        audit.run_audit(
+            session, uuid.UUID(tenant), TODAY, rules={"F04": Rule("F04", 1, "Prueba", periodic)}
+        )
+        session.commit()
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text("SELECT huella FROM audit_findings WHERE regla = 'F04' ORDER BY huella")
+        ).all()
+    assert [r[0] for r in rows] == ["F04|1|303|2026-T2", "F04|1|303|2026-T3"]

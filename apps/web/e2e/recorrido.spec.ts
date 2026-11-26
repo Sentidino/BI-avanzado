@@ -179,7 +179,7 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByText(/\d+ sin responsable/)).toBeVisible();
   // Repetirla sin datos nuevos no duplica nada: devuelve la misma ejecución.
   await page.getByRole("button", { name: "Ejecutar revisión" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "No hay datos nuevos desde la última revisión de hoy" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "No hay datos ni ajustes nuevos desde la última revisión de hoy" })).toBeVisible();
   const controls = page.getByRole("table", { name: "Catálogo de controles de la auditoría contable" });
   await expect(controls.getByRole("rowheader", { name: "G01", exact: true })).toBeVisible();
   // Un control sin implementar nunca figura como conforme; uno ejecutado sí tiene su resultado.

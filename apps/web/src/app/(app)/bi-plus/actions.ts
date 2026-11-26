@@ -35,7 +35,7 @@ export async function runAuditAction(): Promise<BiPlusActionState> {
     return {
       ok: true,
       message: run.reutilizada
-        ? "No hay datos nuevos desde la última revisión de hoy: se muestra esa misma ejecución."
+        ? "No hay datos ni ajustes nuevos desde la última revisión de hoy: se muestra esa misma ejecución."
         : `Revisión completada: ${run.cobertura.ejecutados} controles ejecutados, ${run.cobertura.incidencias} con incidencia.`,
     };
   } catch (error) {
