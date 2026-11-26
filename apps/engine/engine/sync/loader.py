@@ -73,6 +73,11 @@ def convert(field: Field, value: Any) -> dict[str, Any]:
         if kind == "m2o_named":
             row[f"{name}_name"] = _clean_text(str(pair[1])) if pair else None
         return row
+    if kind == "m2m":
+        # Odoo devuelve la lista de ids; vacía si no hay ninguno. Otra cosa es «sin dato».
+        if not isinstance(value, list | tuple):
+            return {name: None}
+        return {name: [int(item) for item in value]}
     if kind == "bool":
         return {name: bool(value) if value is not None else None}
     if empty:

@@ -37,6 +37,8 @@ _TYPES: dict[FieldKind, TypeEngine[Any]] = {
     "datetime": DateTime(timezone=True),
     "m2o": BigInteger(),
     "m2o_named": BigInteger(),
+    # Lista de ids. Una lista vacía se guarda como []: «sin ninguno» no es «sin dato».
+    "m2m": JSONB(none_as_null=True),
     # Un valor vacío se guarda como NULL de SQL, no como el literal JSON null.
     "json": JSONB(none_as_null=True),
 }
@@ -103,6 +105,10 @@ Index(
     _bank_lines.c.journal_id,
     _bank_lines.c.date,
 )
+_taxes = RAW_TABLES["account.tax"]
+Index("ix_raw_tax_uso", _taxes.c.tenant_id, _taxes.c.company_id, _taxes.c.type_tax_use)
+_repartition = RAW_TABLES["account.tax.repartition.line"]
+Index("ix_raw_tax_reparto", _repartition.c.tenant_id, _repartition.c.tax_id)
 _so_opp = RAW_TABLES["sale.order"]
 Index("ix_raw_so_oportunidad", _so_opp.c.tenant_id, _so_opp.c.opportunity_id)
 _sol = RAW_TABLES["sale.order.line"]

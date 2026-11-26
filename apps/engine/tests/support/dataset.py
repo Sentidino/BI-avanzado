@@ -100,6 +100,11 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
                     name="Factura",
                     display_type="product" if account == 700 else "payment_term",
                     analytic_distribution={"7": 100.0} if account == 700 else False,
+                    # La base lleva su impuesto y su casilla; la cuota, de qué impuesto sale.
+                    tax_ids=[1] if account == 700 else [],
+                    tax_tag_ids=[101] if account == 700 else ([102] if account == 477 else []),
+                    tax_line_id=[1, "IVA 21% (Bienes)"] if account == 477 else False,
+                    tax_base_amount=float(base) if account == 477 else 0.0,
                 )
             )
 
@@ -262,6 +267,45 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
             )
         ],
         "account.account": accounts,
+        "account.tax.group": [rec(id=1, name="IVA 21%", sequence=10)],
+        "account.tax": [
+            rec(
+                id=1,
+                name="IVA 21% (Bienes)",
+                type_tax_use="sale",
+                amount_type="percent",
+                amount=21.0,
+                price_include=False,
+                tax_group_id=[1, "IVA 21%"],
+                company_id=[1, "Empresa Demo"],
+                active=True,
+            ),
+            rec(id=2, name="IVA 21% soportado", type_tax_use="purchase", amount=21.0, active=False),
+        ],
+        "account.account.tag": [
+            rec(id=101, name="+mod303[07]", applicability="taxes", tax_negate=False, active=True),
+            rec(id=102, name="+mod303[09]", applicability="taxes", tax_negate=False, active=True),
+        ],
+        "account.tax.repartition.line": [
+            rec(
+                id=11,
+                tax_id=[1, "IVA 21% (Bienes)"],
+                document_type="invoice",
+                repartition_type="base",
+                factor_percent=100.0,
+                tag_ids=[101],
+            ),
+            rec(
+                id=12,
+                tax_id=[1, "IVA 21% (Bienes)"],
+                document_type="invoice",
+                repartition_type="tax",
+                factor_percent=100.0,
+                account_id=[477, "477"],
+                tag_ids=[102],
+                use_in_tax_closing=True,
+            ),
+        ],
         "account.journal": journals,
         "account.analytic.account": [rec(id=7, name="Proyecto A", plan_id=[1, "Proyectos"])],
         "account.analytic.line": [],

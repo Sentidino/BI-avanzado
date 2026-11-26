@@ -103,6 +103,50 @@ def test_carga_completa(api: TestClient, migrated_db: Engine) -> None:
     assert scalar(migrated_db, "SELECT count(*) FROM mart.fact_oportunidades") == 1
 
 
+def test_impuestos_y_etiquetas_fiscales(api: TestClient, migrated_db: Engine) -> None:
+    """Impuestos, etiquetas (casillas), reparto, y los impuestos y etiquetas de cada apunte."""
+    state = models(sync(api))
+    assert state["account.tax"]["rows"] == 2, "incluye el impuesto archivado"
+    assert state["account.account.tag"]["rows"] == 2
+    assert state["account.tax.repartition.line"]["rows"] == 2
+    with migrated_db.connect() as conn:
+        tax = conn.execute(
+            text(
+                "SELECT name, type_tax_use, amount, tax_group_id_name, price_include_override "
+                "FROM raw.account_tax WHERE odoo_id = 1"
+            )
+        ).one()
+        # El porcentaje es NUMERIC exacto; un campo que esta versión de Odoo no tiene queda NULL.
+        assert tuple(tax) == ("IVA 21% (Bienes)", "sale", Decimal(21), "IVA 21%", None)
+        split = conn.execute(
+            text(
+                "SELECT repartition_type, tag_ids, account_id FROM raw.account_tax_repartition_line"
+                " ORDER BY odoo_id"
+            )
+        ).all()
+        assert [tuple(r) for r in split] == [("base", [101], None), ("tax", [102], 477)]
+        lines = conn.execute(
+            text(
+                "SELECT account_id, tax_ids, tax_tag_ids, tax_line_id, tax_base_amount "
+                "FROM raw.account_move_line WHERE move_id = 1 ORDER BY odoo_id"
+            )
+        ).all()
+    assert [tuple(r) for r in lines] == [
+        (430, [], [], None, Decimal(0)),
+        (700, [1], [101], None, Decimal(0)),
+        (477, [], [102], 1, Decimal("100.10")),
+    ]
+    # La base de una línea de cuota se puede sumar por casilla sin pasar por float.
+    total = scalar(
+        migrated_db,
+        "SELECT sum(tax_base_amount) FROM raw.account_move_line "
+        "WHERE tax_tag_ids @> '[102]'::jsonb AND parent_state = 'posted'",
+    )
+    assert total == Decimal("100.10") + Decimal("0.20") + Decimal("2500.00") + Decimal(
+        "999.99"
+    ) + Decimal("333.33")
+
+
 def test_datos_de_crm_hasta_el_modelo(api: TestClient, migrated_db: Engine) -> None:
     """Origen, canales, etapas, actividades, pedido de la oportunidad y foto semanal."""
     sync(api)
@@ -486,6 +530,10 @@ def test_muchos_registros_en_el_mismo_segundo(migrated_db: Engine, tenant: str) 
         ("m2o_named", [5, "Nombre"], {"x": 5, "x_name": "Nombre"}),
         ("m2o_named", False, {"x": None, "x_name": None}),
         ("json", {"7": Decimal("33.33")}, {"x": {"7": "33.33"}}),
+        ("m2m", [3, 7], {"x": [3, 7]}),
+        # «Sin ninguno» es una lista vacía; «sin dato» es NULL.
+        ("m2m", [], {"x": []}),
+        ("m2m", False, {"x": None}),
     ],
 )
 def test_conversion_de_valores_de_odoo(kind: str, value: Any, expected: dict[str, Any]) -> None:

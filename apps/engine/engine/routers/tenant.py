@@ -21,6 +21,7 @@ FIELD_KINDS = {
     "datetime": "fecha y hora",
     "m2o": "referencia",
     "m2o_named": "referencia con nombre",
+    "m2m": "lista de referencias",
     "json": "estructura",
 }
 

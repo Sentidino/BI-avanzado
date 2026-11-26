@@ -102,3 +102,21 @@ Pantalla: `/bi-plus/fiscalidad/parametros` (valor del catálogo con su fuente, v
 
 Verificado: 7 pruebas del motor (catálogo real válido y en borrador; validaciones de verificado, fuente y solapes; borrador no calcula y verificado sí, por territorio y por fecha; versión nueva desde su fecha; el ajuste gana, por empresa, sin duplicados y anulable; parámetro propio y ajuste con fecha de fin; regla común verificada activa la obligación); esquema en la interfaz (rechaza fuentes no oficiales); y en el recorrido de extremo a extremo el 21 % aparece en borrador y «no se aplica», se ajusta a mano, pasa a aplicarse y se anula.
 
+## 05b-5 · Impuestos y etiquetas fiscales de Odoo (hecho)
+
+Solo lectura sobre Odoo. Los controles fiscales necesitan saber qué impuesto lleva cada línea, a qué casilla apunta y cuál es su base; hasta ahora solo se copiaba el impuesto de las líneas de cuota.
+
+| Qué se copia | Modelo de Odoo | Para qué |
+| :--- | :--- | :--- |
+| Impuestos y sus grupos | `account.tax`, `account.tax.group` | Tipo, uso (venta o compra), si va incluido en el precio, exigibilidad |
+| Etiquetas fiscales | `account.account.tag` | Las casillas de los modelos (por ejemplo, las del 303) |
+| Reparto de cada impuesto | `account.tax.repartition.line` | Qué parte es base y qué parte cuota, a qué cuenta y con qué etiquetas |
+| En cada apunte | `account.move.line` | `tax_ids`, `tax_tag_ids`, `tax_base_amount`, `tax_group_id`, `tax_repartition_line_id`, `tax_tag_invert` |
+
+- **Tipo de campo nuevo `m2m`** en la especificación de la sincronización: una lista de identificadores guardada como JSONB. Una lista vacía significa «ninguno»; NULL, «sin dato».
+- **Nombres de campo contrastados con el código de Odoo 16, 17, 18 y 19.** Los que no existan en la versión del cliente quedan a NULL, como en el resto de la sincronización (por ejemplo, `tax_negate` y `tax_tag_invert` ya no existen en la 19, y `invoice_label` y `price_include_override` no existen en la 16).
+- **Relectura única de los apuntes.** La migración 0040 reinicia el cursor de `account.move.line`: la siguiente sincronización vuelve a leer todos los apuntes para rellenar las columnas nuevas. En un cliente con mucho volumen esa sincronización tarda más que las habituales.
+- No se copia ningún dato personal nuevo. La lista de campos de `/privacidad` se actualiza sola, porque sale de la misma especificación.
+
+Verificado: prueba de la conversión del tipo nuevo; sincronización completa con un impuesto, sus etiquetas y su reparto, comprobando lo que queda en cada apunte y la suma exacta de bases por casilla; y la migración reinicia solo el cursor de los apuntes. Falta comprobarlo contra un Odoo real con la localización española instalada.
+
