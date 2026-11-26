@@ -6,14 +6,25 @@
 # Reglas de este fichero:
 # - Cada valor se copia del texto consolidado del BOE, con su artículo y su enlace. Nada de memoria.
 # - `estado: draft` es un borrador: se muestra, pero NO se usa en ningún cálculo.
-# - `estado: verified` exige `revisor` (profesional que lo ha contrastado) y `verificado` (fecha).
-#   Solo un parámetro verificado y en vigor en la fecha de la operación se usa para calcular.
+# - `estado: verified` exige `revisor` (la persona que lo ha contrastado y responde de él) y
+#   `verificado` (fecha). Solo un parámetro verificado y en vigor en la fecha de la operación se
+#   usa para calcular.
 # - Un cambio legal no edita la línea: añade otra con el mismo `id` y su `vigente_desde`, y
 #   cierra la anterior con `vigente_hasta`.
-# - `vigente_desde` vacío significa que la fecha de efectos no se ha contrastado todavía.
 #
-# Todos los valores de abajo se leyeron del BOE el 26/11/2026 y están en borrador a la espera de
-# revisor. No cubren regímenes especiales, tipos transitorios ni territorios forales.
+# Estado de la verificación (27/11/2026). Revisor: David Fernández Espada, de Sentidiño
+# Soluciones, S.L., que asume la responsabilidad de esta versión inicial.
+# - VERIFICADOS (4 de 12): IVA general y los tres recargos de equivalencia. El valor coincide con
+#   el texto consolidado del BOE y la redacción vigente de su artículo no cambia desde 2012.
+# - EN BORRADOR, a propósito:
+#   * IVA reducido y superreducido (art. 91): el BOE tiene redacciones de 2026 del artículo y una
+#     más que entra en vigor el 1/12/2026. No se verifican hasta contrastar qué cambia cada una.
+#   * Impuesto sobre Sociedades, tipo general (art. 29): es el tipo general, pero las entidades con
+#     cifra de negocios inferior a 1 millón de euros tributan por una escala del 17 % y 20 %, que
+#     no está parametrizada. Usarlo como único tipo daría un resultado equivocado a una pyme.
+#   * Pago fraccionado del IS (art. 40.2) y retenciones (art. 101 de la ley del IRPF): su
+#     artículo tiene redacciones recientes o futuras (la del art. 101 entra en vigor el 1/1/2027)
+#     sin contrastar.
 version: 1
 parametros:
   - id: iva.tipo_general
@@ -27,7 +38,9 @@ parametros:
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
     vigente_desde: 2012-09-01
     notas: Redacción con efectos desde el 1 de septiembre de 2012 (Real Decreto-ley 20/2012, art. 23.2).
-    estado: draft
+    estado: verified
+    revisor: David Fernández Espada
+    verificado: 2026-11-27
 
   - id: iva.tipo_reducido
     impuesto: iva
@@ -64,7 +77,9 @@ parametros:
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
     vigente_desde: 2012-09-01
     notas: Redacción con efectos desde el 1 de septiembre de 2012 (Real Decreto-ley 20/2012, art. 23.5).
-    estado: draft
+    estado: verified
+    revisor: David Fernández Espada
+    verificado: 2026-11-27
 
   - id: iva.recargo_equivalencia_reducido
     impuesto: iva
@@ -77,7 +92,9 @@ parametros:
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
     vigente_desde: 2012-09-01
     notas: Redacción con efectos desde el 1 de septiembre de 2012 (Real Decreto-ley 20/2012, art. 23.5).
-    estado: draft
+    estado: verified
+    revisor: David Fernández Espada
+    verificado: 2026-11-27
 
   - id: iva.recargo_equivalencia_superreducido
     impuesto: iva
@@ -90,7 +107,9 @@ parametros:
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
     vigente_desde: 2012-09-01
     notas: Redacción con efectos desde el 1 de septiembre de 2012 (Real Decreto-ley 20/2012, art. 23.5).
-    estado: draft
+    estado: verified
+    revisor: David Fernández Espada
+    verificado: 2026-11-27
 
   - id: is.tipo_general
     impuesto: is

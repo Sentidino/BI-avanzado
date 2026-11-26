@@ -1,6 +1,6 @@
 # Autorización para extraer declaraciones con IA (versión 1, borrador)
 
-Texto que el cliente acepta antes de subir una declaración tributaria para que Claude lea sus campos (tarea 05b-11). **Es un borrador redactado sin asesoramiento jurídico: debe revisarlo un abogado o el delegado de protección de datos de Sentidiño antes de usarlo con un cliente real.** Los datos entre corchetes están por rellenar o confirmar.
+Texto que el cliente acepta antes de subir una declaración tributaria para que Claude lea sus campos (tarea 05b-11). **Es un borrador redactado sin asesoramiento jurídico: debe revisarlo un abogado o el delegado de protección de datos de Sentidiño antes de usarlo con un cliente real.** Los datos entre corchetes están por rellenar o confirmar; los de Sentidiño Soluciones, S.L. ya constan.
 
 ## Por qué no es un «consentimiento» de los afectados
 
@@ -20,7 +20,7 @@ Por eso el texto es una autorización e instrucción del cliente, firmada por qu
 >
 > Para rellenar los campos de una declaración a partir del documento que subas, Sentidiño BI envía ese documento a Claude, un servicio de inteligencia artificial de Anthropic. Antes de activarlo, lee y acepta lo siguiente en nombre de **[razón social del cliente]**:
 >
-> 1. **Quién trata los datos.** Tu empresa es la responsable del tratamiento. Sentidiño Soluciones [forma jurídica, NIF y domicilio] actúa como encargada, y Anthropic [entidad contratante y domicilio, a confirmar en el contrato vigente] como subencargada, solo para leer el documento y devolver sus campos.
+> 1. **Quién trata los datos.** Tu empresa es la responsable del tratamiento. **Sentidiño Soluciones, S.L.** (NIF B70555461, con domicilio en Calle Rey Abdullah, 5 Bajo, 15004 A Coruña) actúa como encargada, y Anthropic [entidad contratante y domicilio, a confirmar en el contrato vigente] como subencargada, solo para leer el documento y devolver sus campos.
 > 2. **Qué se envía.** El documento que subas, completo. Puede contener datos personales de terceros (por ejemplo, NIF, nombre, retribuciones y retenciones de trabajadores, profesionales o arrendadores) y, en el modelo 190, datos sobre discapacidad o situación familiar, que son especialmente sensibles. Sube solo los documentos necesarios.
 > 3. **Para qué.** Únicamente para extraer los campos de la declaración y que una persona de tu empresa o de tu asesoría los revise y confirme. Ninguna cifra se guarda ni se usa sin esa confirmación. No se toman decisiones automatizadas.
 > 4. **Qué se conserva.** Sentidiño BI no guarda el documento: guarda los campos confirmados, quién los confirmó y una huella del fichero que no permite reconstruirlo. Anthropic conserva lo recibido [plazo y condiciones según su contrato vigente, a confirmar] y [no lo usa para entrenar sus modelos, a confirmar en sus condiciones comerciales vigentes].
@@ -48,7 +48,7 @@ Por cada autorización: cliente, usuario, fecha y hora, IP, versión del texto y
 ## Antes de usarlo, Sentidiño tiene que
 
 1. Hacerlo revisar por un abogado o su delegado de protección de datos.
-2. Rellenar sus datos identificativos y los correos de privacidad.
+2. Indicar los **correos de privacidad** de Sentidiño y del cliente. Los datos identificativos de Sentidiño ya constan: Sentidiño Soluciones, S.L., NIF B70555461, Calle Rey Abdullah, 5 Bajo, 15004 A Coruña.
 3. Confirmar en el contrato vigente con Anthropic: entidad contratante, plazo de conservación, que los datos no se usan para entrenar y el mecanismo de transferencia internacional. Nada de esto se ha comprobado al redactar este borrador.
 4. Firmar con Anthropic el acuerdo de tratamiento de datos e incluirla como subencargada en el contrato con cada cliente (`docs/privacidad.md` ya lo lista como pendiente).
 5. Valorar si hace falta una evaluación de impacto (artículo 35 del RGPD) por tratar datos de discapacidad del modelo 190, y si conviene excluir ese modelo de la extracción automática.

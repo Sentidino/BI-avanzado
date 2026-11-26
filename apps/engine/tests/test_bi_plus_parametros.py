@@ -48,16 +48,41 @@ def value(engine: Engine, tenant: str, parameter: str, empresa: int = 1, day: da
         return resolve(db, uuid.UUID(tenant), parameter, empresa, day)
 
 
-def test_el_catalogo_comun_es_valido_y_todo_esta_en_borrador() -> None:
+VERIFIED_IDS = {
+    "iva.tipo_general",
+    "iva.recargo_equivalencia_general",
+    "iva.recargo_equivalencia_reducido",
+    "iva.recargo_equivalencia_superreducido",
+}
+
+
+def test_el_catalogo_comun_es_valido_y_solo_cuatro_parametros_estan_verificados() -> None:
     catalog = load_parameters()
     assert len(catalog.parametros) == 12
     for item in catalog.parametros:
-        # Sin revisor profesional nada está verificado: ningún valor calcula todavía.
-        assert item.estado == "draft" and item.revisor is None, item.id
         assert item.url_oficial.startswith("https://www.boe.es/buscar/act.php?id=BOE-A-")
         assert item.articulo.startswith("Artículo ")
         # Ningún parámetro estatal se aplica a un territorio foral.
         assert not {"alava", "bizkaia", "gipuzkoa", "navarra"} & set(item.jurisdicciones)
+    verified = {p.id for p in catalog.parametros if p.estado == "verified"}
+    # IVA general y los tres recargos: el resto sigue en borrador a propósito (ver el catálogo).
+    assert verified == VERIFIED_IDS
+    for item in catalog.parametros:
+        if item.id in VERIFIED_IDS:
+            assert item.revisor == "David Fernández Espada" and item.verificado == date(
+                2026, 11, 27
+            )
+            assert item.vigente_desde == date(2012, 9, 1) and item.in_force(date.today())
+        else:
+            assert item.estado == "draft" and item.revisor is None, item.id
+    # Los valores verificados, tal como los da el BOE.
+    values = {p.id: p.valor for p in catalog.parametros}
+    assert values["iva.tipo_general"] == "21"
+    assert values["iva.recargo_equivalencia_general"] == "5.2"
+    assert values["iva.recargo_equivalencia_reducido"] == "1.4"
+    assert values["iva.recargo_equivalencia_superreducido"] == "0.50"
+    # El tipo general del impuesto sobre sociedades no se usa como único tipo: las pymes tienen escala.
+    assert next(p for p in catalog.parametros if p.id == "is.tipo_general").estado == "draft"
     assert load_common_rules().reglas == []
 
 
@@ -115,11 +140,13 @@ def test_un_borrador_no_calcula_y_uno_verificado_si(
     engine, tenant = db
     headers = {**auth_headers, "X-Tenant-Id": tenant}
     company(engine, tenant)
-    # Sin territorio no hay parámetro que valga.
+    # Sin territorio no hay parámetro que valga, ni siquiera uno verificado.
     assert value(engine, tenant, "iva.tipo_general")["valor"] is None
     settings(client, headers, "peninsula_baleares")
-    draft = value(engine, tenant, "iva.tipo_general")
+    draft = value(engine, tenant, "iva.tipo_reducido")
     assert draft["valor"] is None and "borrador" in draft["motivo"]
+    # El IVA general está verificado en el catálogo real y calcula.
+    assert value(engine, tenant, "iva.tipo_general")["valor"] == "21"
     use_catalog(monkeypatch, VERIFIED)
     assert value(engine, tenant, "iva.tipo_general") == {
         "valor": "21",
@@ -225,26 +252,30 @@ def test_parametro_propio_del_cliente_y_ajuste_sobre_un_borrador(
     full = {**custom, "nombre": "Prorrata provisional", "unidad": "porcentaje"}
     assert client.post(url, headers=headers, json=full).status_code == 200
     assert value(engine, tenant, "cliente.prorrata_provisional")["valor"] == "82"
-    # El catálogo real está en borrador: nada calcula hasta que el cliente lo ajusta a mano.
+    # IVA general verificado calcula; el reducido, en borrador, no hasta que el cliente lo ajusta.
     listing = client.get("/bi-plus/fiscal/parametros", headers=headers).json()
     rows = {r["id"]: r for r in listing["parametros"]}
     assert listing["territorio"] == "peninsula_baleares"
-    assert rows["iva.tipo_general"]["valor_aplicado"] is None
-    assert rows["iva.tipo_general"]["catalogo"]["estado"] == "draft"
+    assert rows["iva.tipo_general"]["valor_aplicado"] == "21"
+    assert rows["iva.tipo_general"]["origen"] == "catalogo"
+    assert rows["iva.tipo_reducido"]["valor_aplicado"] is None
+    assert rows["iva.tipo_reducido"]["catalogo"]["estado"] == "draft"
     assert rows["cliente.prorrata_provisional"]["origen"] == "cliente"
     assert rows["cliente.prorrata_provisional"]["catalogo"] is None
     # Un ajuste con fecha de fin deja de aplicarse al pasar.
     past = (TODAY - timedelta(days=1)).isoformat()
     closed = {
-        "parametro": "iva.tipo_general",
-        "valor": "21",
+        "parametro": "iva.tipo_reducido",
+        "valor": "10",
         "vigente_desde": "2020-01-01",
         "vigente_hasta": past,
         "motivo": "Valor contrastado por la asesoría hasta ayer.",
     }
     assert client.post(url, headers=headers, json=closed).status_code == 200
-    assert value(engine, tenant, "iva.tipo_general")["valor"] is None
-    assert value(engine, tenant, "iva.tipo_general", day=TODAY - timedelta(days=5))["valor"] == "21"
+    assert value(engine, tenant, "iva.tipo_reducido")["valor"] is None
+    assert (
+        value(engine, tenant, "iva.tipo_reducido", day=TODAY - timedelta(days=5))["valor"] == "10"
+    )
 
 
 def test_una_regla_comun_verificada_activa_la_obligacion_en_su_territorio(
