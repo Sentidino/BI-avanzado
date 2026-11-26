@@ -23,6 +23,7 @@ from engine.bi_plus import (
 )
 from engine.bi_plus.controls import controls_view, data_cut
 from engine.bi_plus.diagnostico import diagnostico
+from engine.bi_plus.puente_margen import puente_margen
 from engine.bi_plus.recomendaciones import recomendaciones, to_action
 from engine.bi_plus.situacion import situacion
 from engine.routers.odoo import Db, TenantId
@@ -219,6 +220,14 @@ def diagnostic(
         **diagnostico(db, tenant, date.today(), empresa, days),
         "corte": data_cut(db, tenant),
     }
+
+
+@router.get("/diagnostico/margen")
+def margin_bridge_view(
+    tenant: TenantId, db: Db, empresa: Annotated[int | None, Query(ge=0)] = None
+) -> dict[str, Any]:
+    """Puente de margen por coste unitario y árbol de causas de los últimos 12 meses."""
+    return {**puente_margen(db, tenant, date.today(), empresa), "corte": data_cut(db, tenant)}
 
 
 MONEY = r"^\d{1,15}(\.\d{1,2})?$"

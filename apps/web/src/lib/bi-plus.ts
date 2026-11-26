@@ -15,6 +15,8 @@ import {
   taxDebtSchema,
   fiscalSummarySchema,
   applicabilitySchema,
+  marginBridgeSchema,
+  type MarginBridge,
   type Applicability,
   type FiscalSummary,
   type TaxDebt,
@@ -149,6 +151,12 @@ export async function getDiagnostic(tenantId: string, query: DiagnosticQuery): P
   const params = new URLSearchParams({ dias_cobro: String(query.dias_cobro), dias_inventario: String(query.dias_inventario), dias_pago: String(query.dias_pago) });
   if (query.empresa !== undefined) params.set("empresa", String(query.empresa));
   return parse(diagnosticSchema, await engineFetch(`/bi-plus/diagnostico?${params}`, { tenantId, timeoutMs: 30_000 }), "el diagnóstico");
+}
+
+export async function getMarginBridge(tenantId: string, empresa?: number): Promise<MarginBridge> {
+  await requireModuleData("bi_plus");
+  const query = empresa !== undefined ? `?empresa=${empresa}` : "";
+  return parse(marginBridgeSchema, await engineFetch(`/bi-plus/diagnostico/margen${query}`, { tenantId, timeoutMs: 30_000 }), "el puente de margen");
 }
 
 export async function getPlan(tenantId: string): Promise<ImprovementPlan> {

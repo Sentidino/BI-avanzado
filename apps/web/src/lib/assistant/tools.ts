@@ -3,14 +3,14 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { getDiagnostic, getFinding, getApplicability, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
+import { getDiagnostic, getFinding, getApplicability, getMarginBridge, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
 import { getEntries, getInvoices } from "@/lib/dashboard";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { getForecasts, type Forecasts } from "@/lib/forecasts";
 import { queryMetrics, type QueryResult } from "@/lib/metrics";
 import { currentScope, restricted } from "@/lib/scope";
 
-import { compactAuditSummary, compactDiagnostic, compactFinding, compactFindingList, compactFiscal, compactPlan, compactRecommendations, compactSituation, compactFiscalSummary, compactApplicability } from "./audit-compact";
+import { compactAuditSummary, compactDiagnostic, compactFinding, compactFindingList, compactFiscal, compactPlan, compactRecommendations, compactSituation, compactFiscalSummary, compactApplicability, compactMarginBridge } from "./audit-compact";
 
 /**
  * Herramientas del asistente. Todas son de solo lectura y pasan por el motor con el tenant de la
@@ -51,7 +51,7 @@ const inputs = {
     .strict(),
   auditoria: z
     .object({
-      tipo: z.enum(["resumen", "hallazgos", "hallazgo", "plan", "diagnostico", "fiscal", "fiscal_resumen", "aplicabilidad", "situacion", "recomendaciones"]),
+      tipo: z.enum(["resumen", "hallazgos", "hallazgo", "plan", "diagnostico", "fiscal", "fiscal_resumen", "aplicabilidad", "margen", "situacion", "recomendaciones"]),
       id: z.number().int().min(1).optional(),
       estado: z.array(z.enum(["abierto", "en_revision", "confirmado", "descartado", "accion_pendiente", "pendiente_verificacion", "cerrado"])).max(7).optional(),
       severidad: z.array(z.enum(["critica", "alta", "media", "leve"])).max(4).optional(),
@@ -169,17 +169,17 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "auditoria",
     description:
-      "Consulta de solo lectura la auditoría y la consultoría de Sentidiño BI+, con las cifras ya calculadas por el motor. `resumen`: última revisión de controles, su cobertura y cuántos hallazgos quedan por resolver, vencidos o sin responsable. `hallazgos`: lista de hallazgos (filtra por `estado`, `severidad` o `regla`; por defecto los que quedan por resolver). `hallazgo`: la ficha de un hallazgo por `id`, con hechos, explicaciones alternativas, evidencia y propuesta. `plan`: el plan de mejora y su cartera, con lo previsto y lo verificado por separado. `diagnostico`: puente de ventas (volumen, mezcla y precio), rentabilidad con cobertura de costes, estimación de circulante y punto de equilibrio de los últimos 12 meses (opcionalmente de una `empresa`). `fiscal`: perfil fiscal (territorio y régimen) de una `empresa`, sus obligaciones y su estado. `aplicabilidad`: pistas de si el territorio fiscal indicado y las obligaciones encajan con los impuestos que usan los datos de una `empresa` (son pistas por el nombre de los impuestos de Odoo, no conclusiones; el sector no se evalúa). `fiscal_resumen`: la situación fiscal de una `empresa` y un `ejercicio` en una vista: declaraciones que valen, deuda de cada una, estado de los controles fiscales con sus hallazgos abiertos y, sobre todo, lo que falta para poder concluir; es el mejor punto de partida para cualquier pregunta fiscal. `situacion`: el tablero «Situación de la empresa» de una `empresa` (resultados y caja de los últimos 12 meses frente a los 12 anteriores con su lectura, fiabilidad de los datos, hallazgos principales y marco fiscal); es el mejor punto de partida para «cómo está la empresa». `recomendaciones`: las mejoras del catálogo que aplican hoy a una `empresa`, cada una con su evidencia, qué hacer, cómo medirlo y sus límites, y las que no se han podido evaluar. Solo está disponible para quien tiene acceso a Sentidiño BI+.",
+      "Consulta de solo lectura la auditoría y la consultoría de Sentidiño BI+, con las cifras ya calculadas por el motor. `resumen`: última revisión de controles, su cobertura y cuántos hallazgos quedan por resolver, vencidos o sin responsable. `hallazgos`: lista de hallazgos (filtra por `estado`, `severidad` o `regla`; por defecto los que quedan por resolver). `hallazgo`: la ficha de un hallazgo por `id`, con hechos, explicaciones alternativas, evidencia y propuesta. `plan`: el plan de mejora y su cartera, con lo previsto y lo verificado por separado. `diagnostico`: puente de ventas (volumen, mezcla y precio), rentabilidad con cobertura de costes, estimación de circulante y punto de equilibrio de los últimos 12 meses (opcionalmente de una `empresa`). `fiscal`: perfil fiscal (territorio y régimen) de una `empresa`, sus obligaciones y su estado. `margen`: puente del margen bruto de los últimos 12 meses frente a los 12 anteriores (volumen, mezcla, precio y coste unitario) con su árbol de causas como hipótesis y la cobertura de coste (opcionalmente de una `empresa`). `aplicabilidad`: pistas de si el territorio fiscal indicado y las obligaciones encajan con los impuestos que usan los datos de una `empresa` (son pistas por el nombre de los impuestos de Odoo, no conclusiones; el sector no se evalúa). `fiscal_resumen`: la situación fiscal de una `empresa` y un `ejercicio` en una vista: declaraciones que valen, deuda de cada una, estado de los controles fiscales con sus hallazgos abiertos y, sobre todo, lo que falta para poder concluir; es el mejor punto de partida para cualquier pregunta fiscal. `situacion`: el tablero «Situación de la empresa» de una `empresa` (resultados y caja de los últimos 12 meses frente a los 12 anteriores con su lectura, fiabilidad de los datos, hallazgos principales y marco fiscal); es el mejor punto de partida para «cómo está la empresa». `recomendaciones`: las mejoras del catálogo que aplican hoy a una `empresa`, cada una con su evidencia, qué hacer, cómo medirlo y sus límites, y las que no se han podido evaluar. Solo está disponible para quien tiene acceso a Sentidiño BI+.",
     eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
-        tipo: { type: "string", enum: ["resumen", "hallazgos", "hallazgo", "plan", "diagnostico", "fiscal", "fiscal_resumen", "aplicabilidad", "situacion", "recomendaciones"] },
+        tipo: { type: "string", enum: ["resumen", "hallazgos", "hallazgo", "plan", "diagnostico", "fiscal", "fiscal_resumen", "aplicabilidad", "margen", "situacion", "recomendaciones"] },
         id: { type: "integer", description: "Identificador del hallazgo. Solo con tipo `hallazgo`." },
         estado: { type: "array", items: { type: "string", enum: ["abierto", "en_revision", "confirmado", "descartado", "accion_pendiente", "pendiente_verificacion", "cerrado"] }, description: "Solo con tipo `hallazgos`." },
         severidad: { type: "array", items: { type: "string", enum: ["critica", "alta", "media", "leve"] }, description: "Solo con tipo `hallazgos`." },
         regla: { type: "string", description: "Identificador de un control, por ejemplo G01 o F01. Solo con tipo `hallazgos`." },
-        empresa: { type: "integer", description: "Identificador de empresa. Con tipo `diagnostico`, `fiscal`, `fiscal_resumen`, `aplicabilidad`, `situacion` o `recomendaciones`; sin él, los cuatro últimos devuelven la primera empresa y la lista de las disponibles." },
+        empresa: { type: "integer", description: "Identificador de empresa. Con tipo `diagnostico`, `margen`, `fiscal`, `fiscal_resumen`, `aplicabilidad`, `situacion` o `recomendaciones`; sin él, los cuatro últimos devuelven la primera empresa y la lista de las disponibles." },
         ejercicio: { type: "integer", description: "Año del ejercicio. Solo con tipo `fiscal_resumen`; sin él, el año en curso." },
         limite: { type: "integer", description: "Máximo de hallazgos, hasta 15. Solo con tipo `hallazgos`." },
       },
@@ -543,6 +543,9 @@ export async function runTool(
             break;
           case "aplicabilidad":
             output = compactApplicability(await getApplicability(context.tenantId, input.empresa));
+            break;
+          case "margen":
+            output = compactMarginBridge(await getMarginBridge(context.tenantId, input.empresa));
             break;
           case "situacion":
             output = compactSituation(await getSituation(context.tenantId, input.empresa));

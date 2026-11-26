@@ -31,9 +31,10 @@ vi.mock("@/lib/bi-plus", () => ({
   getRecommendations: vi.fn(),
   getFiscalSummary: vi.fn(),
   getApplicability: vi.fn(),
+  getMarginBridge: vi.fn(),
 }));
 
-import { getApplicability, getDiagnostic, getFinding, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
+import { getApplicability, getMarginBridge, getDiagnostic, getFinding, getFiscal, getFiscalSummary, getLatestRun, getPlan, getRecommendations, getSituation, listFindings } from "@/lib/bi-plus";
 
 import { TOOLS, newToolContext, runTool } from "./tools";
 
@@ -94,12 +95,12 @@ describe("herramienta auditoria del asistente", () => {
 
   it("quien solo ve su cartera comercial no accede a nada de BI+", async () => {
     state.scope.comercial = 7;
-    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones", "fiscal_resumen", "aplicabilidad"] as const) {
+    for (const tipo of ["resumen", "hallazgos", "plan", "diagnostico", "fiscal", "situacion", "recomendaciones", "fiscal_resumen", "aplicabilidad", "margen"] as const) {
       const result = await runTool("auditoria", { tipo }, newToolContext("t1"));
       expect(result.isError, tipo).toBe(true);
       expect(result.content).toContain("No disponible para este usuario");
     }
-    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations, getFiscalSummary, getApplicability]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [getLatestRun, listFindings, getPlan, getDiagnostic, getFiscal, getSituation, getRecommendations, getFiscalSummary, getApplicability, getMarginBridge]) expect(fn).not.toHaveBeenCalled();
   });
 
   it("sin acceso al módulo, el error del motor llega como «no disponible»", async () => {
@@ -216,5 +217,31 @@ describe("herramienta auditoria del asistente", () => {
     expect(output.senales[0].evidencia).toHaveLength(3);
     expect(output.sector.estado).toBe("no_evaluable");
     expect(output.impuestos_usados[0].nombre).toBe("IGIC 7%");
+  });
+
+  it("margen: devuelve el puente y las causas como hipótesis", async () => {
+    vi.mocked(getMarginBridge).mockResolvedValue({
+      periodo_actual: { desde: "2025-12-01", hasta: "2026-11-30" },
+      corte: {},
+      empresas: [
+        {
+          empresa_id: 1, empresa: "Demo", moneda: "EUR", margen_anterior: "1190.00", margen_actual: "1170.00", variacion: "-20.00", residuo: "0.00",
+          puente: [{ id: "inicio", nombre: "Margen del periodo anterior", tipo: "inicio", valor: "1190.00" }],
+          arbol: { id: "variacion", nombre: "Variación del margen", valor: "-20.00", hijos: [
+            { id: "coste_unitario", nombre: "Coste unitario", valor: "-150.00", productos: [{ producto_id: 1, producto: "A", valor: "-120.00" }], hipotesis: ["Cambio en el precio de compra."], falta_evidencia: ["Facturas de proveedor."] },
+            { id: "nuevos", nombre: "Productos nuevos", valor: "200.00", productos: [], hipotesis: [], falta_evidencia: [] },
+          ] },
+          productos_comparables: 2, productos_total: 5, productos: [],
+          cobertura: { ventas_actual: "2640.00", ventas_con_coste: "2420.00", porcentaje: "0.9167" }, notas: ["x"],
+        },
+      ],
+    } as never);
+    const result = await runTool("auditoria", { tipo: "margen", empresa: 1 }, newToolContext("t1"));
+    expect(result.isError).toBe(false);
+    expect(getMarginBridge).toHaveBeenCalledWith("t1", 1);
+    const output = JSON.parse(result.content);
+    expect(output.empresas[0].arbol).toHaveLength(1);
+    expect(output.empresas[0].arbol[0].hipotesis[0]).toContain("precio de compra");
+    expect(output.nota).toContain("hipótesis");
   });
 });
