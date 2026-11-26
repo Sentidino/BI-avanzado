@@ -32,3 +32,5 @@ Web: compactadores (cobertura y motivos conservados, hechos separados de hipóte
 07b: plantillas de informe de BI+ en el editor existente, con bloques de hallazgos y narrativa verificada.
 
 Desde TAB-3 la herramienta `auditoria` tiene además los tipos `situacion` y `recomendaciones`, y el asistente responde como consultor y auditor en el tablero de gerencia: ver [09](09-tablero.md).
+
+Desde 05b-13 la herramienta `auditoria` tiene también el tipo `fiscal_resumen` (situación fiscal por empresa y ejercicio): ver [05b](05b-arquitectura.md).

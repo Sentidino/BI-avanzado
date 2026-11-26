@@ -35,6 +35,10 @@ const BI_PLUS_PAGES: Record<string, string> = {
   "/bi-plus/diagnostico": "Diagnóstico de negocio (Sentidiño BI+)",
   "/bi-plus/plan": "Plan de mejora (Sentidiño BI+)",
   "/bi-plus/fiscalidad": "Fiscalidad (Sentidiño BI+)",
+  "/bi-plus/fiscalidad/declaraciones": "Declaraciones presentadas (Sentidiño BI+)",
+  "/bi-plus/fiscalidad/parametros": "Parámetros fiscales (Sentidiño BI+)",
+  "/bi-plus/fiscalidad/sociedades": "Impuesto sobre sociedades (Sentidiño BI+)",
+  "/bi-plus/fiscalidad/deuda": "Deuda tributaria y pagos (Sentidiño BI+)",
 };
 
 const BI_PLUS_SUGGESTIONS = [

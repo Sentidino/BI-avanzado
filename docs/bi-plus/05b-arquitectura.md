@@ -270,3 +270,23 @@ cierre = declarado − pagos acreditados − compensaciones acreditadas + ajuste
 
 **Verificado:** 12 pruebas con el caso D (3.200 con pagos de 2.000 y 1.200) comparado con la simulación independiente de la fábrica de pruebas; suma de céntimos exacta (0,10 + 0,20 + 0,30 = 0,60); sin declaración o sin casilla; pago pendiente que no cuenta y se sustituye al llegar el cargo; aplazamiento; compensación y ajuste con exceso; 11 validaciones de entrada; resultado a devolver; enlace al extracto (importe distinto, entrada de caja, apunte inexistente o reutilizado); anulación con historial; y que la respuesta no tiene ningún campo de vencimiento. Esquema en la interfaz y recorrido de extremo a extremo: la casilla del 303 se indica, un pago de 600 deja 400 de saldo y una orden de 400 queda pendiente de acreditar sin reducirlo.
 
+## 05b-13 · Situación fiscal por empresa y ejercicio, y asistente fiscal (hecho)
+
+`engine/bi_plus/resumen_fiscal.py` y `GET /bi-plus/fiscal/resumen?empresa=&ejercicio=`. No calcula nada nuevo: junta lo que ya existe en una vista.
+
+| Bloque | Qué muestra |
+| :--- | :--- |
+| Qué falta para poder concluir | Lo que impide evaluar, en el orden en que conviene resolverlo, cada cosa con su enlace: territorio fiscal sin indicar, ninguna revisión ejecutada, sin declaraciones del ejercicio, sin las casillas de un modelo que sí se ha cargado (y qué control se desbloquea), sin tipo del impuesto sobre sociedades |
+| Controles fiscales | F01, F04, F06, F08 y F10 con su estado en la última revisión, el motivo y los hallazgos abiertos con su importe observado |
+| Periodos | Cada modelo y periodo con la declaración que vale (la versión eficaz) y la deuda: saldada, con saldo, pagada de más, sin deuda a ingresar o «lo declarado a ingresar es desconocido» |
+
+- **Un control sin probar no es un control aprobado**, y la vista lo dice. Sin revisión, todos salen «sin ejecutar».
+- **No afirma cumplimiento ni vencimiento:** no hay fechas límite verificadas. Lo dice la nota de la propia vista.
+- Está al principio de `/bi-plus/fiscalidad`, con selector de empresa y de ejercicio (por defecto, el año en curso), y enlaces a declaraciones, parámetros, sociedades y deuda.
+
+### Asistente fiscal
+
+La herramienta `auditoria` tiene un tipo nuevo, `fiscal_resumen`, con `empresa` y `ejercicio`. Las instrucciones mandan empezar por él en cualquier pregunta fiscal y contar primero lo que falta; «no probado» no es «correcto»; sin declaración, lo declarado es desconocido y no cero; nunca decir que una deuda está vencida ni fuera de plazo; una orden de domiciliación no es el cargo efectivo; un aplazamiento no extingue la deuda. Las cifras salen de la herramienta (el servidor rechaza cualquier número que no venga de ella) y el asistente sigue sin ejecutar revisiones ni registrar nada. Las subpáginas fiscales llevan su nombre como contexto del chat.
+
+**Verificado:** 5 pruebas del motor (sin nada cargado dice que falta cada cosa y ningún control tiene resultado; caso A con declaración y sin casillas → F04 no probado y lo pide, con las casillas → incidencia con 210,00 abiertos; la deuda del caso D aparece en la misma vista; sin tipo de sociedades lo dice y otro ejercicio está vacío; empresa inexistente); en la interfaz, esquema (rechaza enlaces externos y estados inventados), la herramienta del asistente (lo que falta, controles sin ejecutar y deuda desconocida sin cero) y las instrucciones; y en el recorrido de extremo a extremo la vista muestra lo que falta antes que nada.
+

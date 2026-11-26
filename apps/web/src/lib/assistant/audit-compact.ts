@@ -3,7 +3,7 @@
  * calculado el motor para que quepa en el contexto, conservando las cifras tal como vienen
  * (cadenas decimales exactas). Lo que no está evaluado se dice, nunca se rellena.
  */
-import type { AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
+import type { AuditRun, Diagnostic, FindingDetailData, FindingList, FiscalOverview, FiscalSummary, ImprovementPlan, Recommendations, Situation } from "@/lib/bi-plus-schema";
 
 const EVIDENCE_ROWS = 10;
 const PRODUCT_ROWS = 5;
@@ -196,5 +196,26 @@ export function compactRecommendations(data: Recommendations) {
       accion_id: r.accion_id,
     })),
     no_evaluables: data.no_evaluables,
+  };
+}
+
+export function compactFiscalSummary(data: FiscalSummary) {
+  if (data.empresa === null) return { empresa: null, empresas_disponibles: data.empresas, faltan: [] };
+  return {
+    empresa: data.empresa,
+    empresas_disponibles: data.empresas,
+    ejercicio: data.ejercicio,
+    nota_empresa: "La situación fiscal es de una sola empresa y un ejercicio; no la extiendas a otras.",
+    perfil_fiscal: data.perfil,
+    que_falta_para_concluir: data.faltan.map((item) => item.texto),
+    controles_fiscales: data.controles.map((c) => ({ regla: c.regla, nombre: c.nombre, estado: c.estado, motivo: c.motivo, hallazgos_abiertos: c.hallazgos_abiertos, importe_observado_abierto: c.importe_abierto })),
+    periodos: data.periodos.map((p) => ({
+      modelo: p.modelo,
+      periodo: p.periodo,
+      declaracion_que_vale: p.declaracion,
+      deuda: p.deuda === null ? "lo declarado a ingresar es desconocido: no es cero" : p.deuda,
+    })),
+    revision: data.revision ?? null,
+    nota: "Un control «no_probado» o «sin_ejecutar» no está aprobado. Esta vista no afirma cumplimiento ni vencimiento: no hay fechas límite verificadas. Control preventivo, no asesoramiento.",
   };
 }

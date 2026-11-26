@@ -12,6 +12,13 @@ describe("instrucciones del asistente para el tablero de gerencia", () => {
     expect(SYSTEM_PROMPT).not.toMatch(/\b20\d{2}-\d{2}-\d{2}\b/);
   });
 
+  it("las instrucciones fiscales mandan empezar por lo que falta y prohíben afirmar vencimientos", () => {
+    expect(SYSTEM_PROMPT).toContain("fiscal_resumen");
+    for (const rule of ["Cuenta primero lo que falta para poder concluir", "«No probado» no es «correcto»", "Nunca digas que una deuda está vencida", "Una orden de domiciliación no es el cargo efectivo"]) {
+      expect(SYSTEM_PROMPT, rule).toContain(rule);
+    }
+  });
+
   it("el contexto dice la pantalla y la empresa desde las que se pregunta", () => {
     const block = contextBlock({ pagina: "Mejoras y recomendaciones (tablero de gerencia de Sentidiño BI+)", empresa: "2" }, "2026-11-26");
     expect(block).toContain("El usuario está en la página: Mejoras y recomendaciones (tablero de gerencia de Sentidiño BI+).");
