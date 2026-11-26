@@ -982,6 +982,37 @@ def scenario_detail(
         raise _raise(error) from error
 
 
+SensitivityVariable = Literal[
+    "crecimiento_ventas_pct",
+    "margen_bruto_pct",
+    "personal_variacion_pct",
+    "otros_gastos_variacion_pct",
+    "dias_cobro",
+    "dias_pago",
+    "tipo_impuesto_pct",
+]
+SensitivityMetric = Literal[
+    "ebitda_horizonte", "resultado_horizonte", "flujo_horizonte", "caja_minima"
+]
+
+
+@router.get("/escenarios/{scenario_id}/sensibilidad")
+def scenario_sensitivity(
+    tenant: TenantId,
+    db: Db,
+    scenario_id: int,
+    x: SensitivityVariable,
+    metrica: SensitivityMetric = "resultado_horizonte",
+    y: SensitivityVariable | None = None,
+    version: Annotated[int | None, Query(ge=1)] = None,
+) -> dict[str, Any]:
+    """Matriz de sensibilidad de 1 o 2 variables y tornado de una versión de un escenario."""
+    try:
+        return escenarios.sensitivity(db, tenant, scenario_id, version, x, y, metrica)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
 @router.get("/escenarios/{scenario_id}/versiones")
 def scenario_versions(tenant: TenantId, db: Db, scenario_id: int) -> dict[str, Any]:
     try:

@@ -48,9 +48,23 @@ meses con importes que no dividen exactamente.
   recalcular; las diferencias son contra la primera columna. No hay probabilidades: base, optimista
   y pesimista no se ponderan. Migración 0047 (`motivo`).
 
+## Sensibilidad (06c)
+
+`GET /bi-plus/escenarios/{id}/sensibilidad?x=…&y=…&metrica=…&version=…` (`escenarios_sensibilidad.py`).
+Se calcula al pedirla, con el mismo modelo, y no se guarda: es determinista a partir de la versión.
+
+- **Matriz** de 1 o 2 variables: 5 valores por variable, centrados en el valor del escenario y
+  separados por un paso fijo (margen y personal, 5 y 10 puntos; días, 15; crecimiento, 1 punto).
+  Cada celda es una ejecución completa del modelo. Una celda cuyo valor cae fuera del rango
+  admitido queda **sin valor** («fuera de rango»); nunca se recorta en silencio.
+- **Tornado**: cada variable por separado a -2 y +2 pasos, con las demás en el valor del escenario.
+  Los efectos son **aislados, no aditivos**. Las variables sin valor (por ejemplo, días de pago sin
+  compras) no se pueden variar y se dice por qué.
+- Métricas: EBITDA, resultado, flujo de caja del horizonte y caja mínima. No son probabilidades.
+
 ## Qué queda fuera (fases siguientes)
 
 - Gráficas de escenarios: hoy se muestran tablas.
-- 06c: sensibilidad, métricas de financiación (DSCR, VAN/TIR), exportación y CAPEX, préstamos,
-  IVA y curvas de cobro por cohortes.
+- 06d: CAPEX, préstamos, IVA y curvas de cobro por cohortes, métricas de financiación (DSCR,
+  VAN/TIR) y exportación. Necesita decisiones de negocio (tasa de descuento, definición de CFADS).
 - Pruebas con un Odoo real: nada comprobado sobre datos reales de un cliente.

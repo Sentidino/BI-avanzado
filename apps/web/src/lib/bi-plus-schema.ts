@@ -840,3 +840,39 @@ export const scenarioCompareSchema = z.object({
   nota: z.string(),
 });
 export type ScenarioCompare = z.infer<typeof scenarioCompareSchema>;
+
+/** Variables y métricas de la sensibilidad de escenarios (las mismas que valida el motor). */
+export const SENSITIVITY_VARIABLES = {
+  crecimiento_ventas_pct: "Crecimiento mensual de ventas",
+  margen_bruto_pct: "Margen bruto",
+  personal_variacion_pct: "Variación del gasto de personal",
+  otros_gastos_variacion_pct: "Variación de otros gastos",
+  dias_cobro: "Días de cobro",
+  dias_pago: "Días de pago",
+  tipo_impuesto_pct: "Tipo de impuesto sobre el BAI positivo",
+} as const;
+export const SENSITIVITY_METRICS = {
+  resultado_horizonte: "Resultado del horizonte",
+  ebitda_horizonte: "EBITDA del horizonte",
+  flujo_horizonte: "Flujo de caja del horizonte",
+  caja_minima: "Caja mínima",
+} as const;
+
+const sensitivityAxis = z.object({ campo: z.string(), nombre: z.string(), unidad: z.string(), centro: z.string(), valores: z.array(z.string()) });
+const tornadoSide = z.object({ valor: z.string(), metrica: decimal.nullable(), diferencia: decimal.nullable() });
+
+/** Matriz de sensibilidad de 1 o 2 variables y tornado, calculados por el motor al pedirlos. */
+export const scenarioSensitivitySchema = z.object({
+  etiqueta: z.string(),
+  escenario: z.object({ id: z.number(), nombre: z.string() }),
+  version: z.number(),
+  hash_inputs: z.string(),
+  metrica: z.object({ id: z.string(), nombre: z.string() }),
+  valor_del_escenario: decimal,
+  x: sensitivityAxis,
+  y: sensitivityAxis.nullable(),
+  celdas: z.array(z.array(decimal.nullable())),
+  tornado: z.array(z.object({ campo: z.string(), nombre: z.string(), bajo: tornadoSide, alto: tornadoSide, amplitud: decimal.nullable() })),
+  notas: z.array(z.string()),
+});
+export type ScenarioSensitivity = z.infer<typeof scenarioSensitivitySchema>;

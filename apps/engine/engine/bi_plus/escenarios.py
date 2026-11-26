@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from engine.bi_plus import escenarios_modelo as modelo
+from engine.bi_plus import escenarios_sensibilidad as sensibilidad
 from engine.bi_plus.errors import AuditError, NotFound
 
 LABEL = "SIMULACIÓN — NO REAL"
@@ -500,4 +501,31 @@ def compare(db: Session, tenant: uuid.UUID, refs: list[tuple[int, int | None]]) 
         "supuestos_que_difieren": differing,
         "nota": "Los escenarios no son probabilidades: base, optimista y pesimista no se ponderan."
         " Las diferencias son contra la primera columna y a un horizonte común.",
+    }
+
+
+def sensitivity(
+    db: Session,
+    tenant: uuid.UUID,
+    scenario_id: int,
+    version: int | None,
+    x: str,
+    y: str | None,
+    metric: str,
+) -> dict[str, Any]:
+    """Matriz y tornado de una versión de un escenario; se calculan al pedirlos, no se guardan."""
+    scenario = get_scenario(db, tenant, scenario_id, version)
+    base = get_base(db, tenant, scenario["base"]["id"])
+    try:
+        analysis = sensibilidad.analyse(
+            base["datos"], scenario["supuestos"], scenario["resultados"], x, y, metric
+        )
+    except sensibilidad.SensitivityError as error:
+        raise AuditError(str(error)) from error
+    return {
+        "etiqueta": LABEL,
+        "escenario": {"id": scenario["id"], "nombre": scenario["nombre"]},
+        "version": scenario["version"]["numero"],
+        "hash_inputs": scenario["version"]["hash_inputs"],
+        **analysis,
     }
