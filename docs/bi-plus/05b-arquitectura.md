@@ -205,3 +205,17 @@ Compara, por empresa y periodo (trimestre o mes), la cuota repercutida reconstru
 
 **Verificado:** 15 pruebas nuevas (periodos de una declaración; F04 sin declaración y sin casillas; caso A con residuo 210,00 y la pista V-184; se cierra con la sustitutiva de 12.810, no 12.600 + 12.810; varias casillas; materialidad; sin perfil y foral; casillas vigentes en el periodo; validaciones e historial de la correspondencia; F10 sin rectificativas, conforme, sentido contrario con 31,50 observados, sin origen, empresas sin IVA estatal; un registro por ejecución), esquema en la interfaz y, en el recorrido de extremo a extremo, la correspondencia de casillas se guarda y queda a la vista.
 
+## 05b-9 · Retenciones: F06 contra los modelos 111 y 115 (hecho)
+
+`engine/bi_plus/rules_retenciones.py` (versión de reglas `2026-11-27.2`; ya son 27 implementados de 116). Mismo patrón que F04.
+
+- **Qué compara.** Por empresa y periodo (trimestre o mes): las retenciones contabilizadas en el libro frente a las declaradas en la versión eficaz del modelo. Residuo = contabilizado − declarado − explicado (el explicado es 0,00 hasta que se registren desfases). Una coincidencia con un asiento es una pista, no una causa.
+- **Lo contabilizado es el haber** de las cuentas indicadas en el periodo (las retenciones practicadas). El debe mezcla pagos a Hacienda y regularizaciones y no se cuenta: pagar no cambia lo practicado.
+- **El cliente indica las cuentas del libro y las casillas del modelo** (migración 0043 añade `cuentas` a `tax_box_map`): el plan de cuentas no distingue por sí solo qué retenciones van al 111 y cuáles al 115, y las casillas dependen del formulario. Se indican por modelo y con fecha de inicio. Cuentas: prefijos numéricos, entre una y 20, sin repetir.
+- **Qué queda «no probado»:** sin declaraciones del 111 o 115; sin la correspondencia; periodos de empresas sin territorio fiscal; periodos que no son trimestre o mes; declaraciones a las que les falte alguna casilla indicada. En régimen foral el control no aplica; en Canarias, Ceuta y Melilla sí, porque las retenciones de IRPF las gestiona la hacienda estatal. La población no puede salir «conforme» si algún periodo no se evaluó.
+- Un hallazgo por empresa, modelo y periodo (`111|2026-2T`). Una diferencia inferior a la materialidad no abre hallazgo, pero queda dicha.
+
+**Lo que no entra:** la comparación con los **pagos** (tarea 05b-12) y con el **modelo 190 anual** (necesita los datos de cada perceptor, con datos personales y especialmente sensibles). El catálogo lo dice en la nota del control. Los parámetros fiscales siguen en borrador; este control solo compara importes.
+
+**Verificado:** 9 pruebas nuevas con el caso D (1.800 + 900 + 300 + 200 = 3.200 contabilizados): sin declaración y sin correspondencia; conforme con 3.200 declarados; residuo de 200,00 con una declaración de 3.000 y la pista del asiento PRO/0602, sin que un pago de 3.200 en el debe lo cambie; se cierra con una sustitutiva de 3.200 (no 3.000 + 3.200); 111 y 115 sin mezclarse; sin perfil, foral y Canarias; materialidad y casillas que faltan; validaciones de la correspondencia. Esquema en la interfaz y recorrido de extremo a extremo con las correspondencias del 303 y del 111.
+

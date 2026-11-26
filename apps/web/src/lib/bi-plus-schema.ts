@@ -561,7 +561,9 @@ export const boxMapsSchema = z.object({
       modelo: z.string(),
       concepto: z.string(),
       descripcion: z.string(),
-      historial: z.array(z.object({ vigente_desde: z.string(), casillas: z.array(z.string()), actualizado: z.string() })),
+      /** Retenciones: también hay que indicar qué cuentas del libro se comparan. */
+      necesita_cuentas: z.boolean(),
+      historial: z.array(z.object({ vigente_desde: z.string(), casillas: z.array(z.string()), cuentas: z.array(z.string()).nullable(), actualizado: z.string() })),
     }),
   ),
 });

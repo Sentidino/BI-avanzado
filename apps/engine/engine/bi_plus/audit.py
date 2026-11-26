@@ -93,7 +93,7 @@ CONFIG_SOURCES: tuple[tuple[str, str], ...] = (
     (
         "casillas_de_declaraciones",
         "SELECT COALESCE(md5(string_agg(concat_ws(':', id::text, modelo, concepto, "
-        "casillas::text, vigente_desde::text), ',' ORDER BY id)), '') "
+        "casillas::text, cuentas::text, vigente_desde::text), ',' ORDER BY id)), '') "
         "FROM tax_box_map WHERE tenant_id = :t",
     ),
     (

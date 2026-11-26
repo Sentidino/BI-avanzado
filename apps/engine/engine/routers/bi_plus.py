@@ -660,9 +660,11 @@ def tax_box_maps(tenant: TenantId, db: Db) -> dict[str, Any]:
 
 
 class BoxMapBody(BaseModel):
-    modelo: Literal["303"]
-    concepto: Literal["cuota_devengada"]
+    modelo: Literal["303", "111", "115"]
+    concepto: Literal["cuota_devengada", "retenciones"]
     casillas: list[str] = Field(min_length=1, max_length=40)
+    # Prefijos de las cuentas del libro (retenciones). En el 303 no se indican.
+    cuentas: list[str] | None = Field(default=None, max_length=20)
     vigente_desde: date
     user_id: str | None = None
 
@@ -678,6 +680,7 @@ def save_tax_box_map(tenant: TenantId, db: Db, body: BoxMapBody) -> dict[str, An
             body.casillas,
             body.vigente_desde,
             uuid.UUID(body.user_id) if body.user_id else None,
+            body.cuentas,
         )
         db.commit()
         return result

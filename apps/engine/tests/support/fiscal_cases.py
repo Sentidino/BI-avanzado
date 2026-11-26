@@ -190,6 +190,54 @@ CASE_D_PAYMENTS: tuple[tuple[str, date, Decimal], ...] = (
 )
 
 
+# Retenciones practicadas en el segundo trimestre: 3.200,00 en total. El asiento de 200,00 es el que, si
+# la declaración presentada solo recoge 3.000,00, deja una diferencia con pista.
+CASE_D_WITHHOLDINGS: tuple[tuple[str, date, Decimal], ...] = (
+    ("NOM/0401", date(YEAR, 4, 30), D("1800.00")),
+    ("NOM/0501", date(YEAR, 5, 31), D("900.00")),
+    ("PRO/0601", date(YEAR, 6, 15), D("300.00")),
+    ("PRO/0602", date(YEAR, 6, 28), D("200.00")),
+)
+BOX_WITHHOLDINGS = "RET-TOT"
+ACCOUNT_WITHHOLDINGS = "4751"
+
+
+def load_case_d_ledger(engine: Engine, tenant: str) -> FiscalCase:
+    """Asientos con el haber de la cuenta 4751 (Hacienda Pública, acreedora por retenciones)."""
+    ensure_test_database(engine)
+    insert(
+        engine, "raw.account_account", tenant_id=tenant, odoo_id=475100, code="475100",
+        name="Hacienda Pública, acreedora por retenciones practicadas",
+        account_type="liability_current",
+    )  # fmt: skip
+    for index, (name, day, amount) in enumerate(CASE_D_WITHHOLDINGS, start=1):
+        insert(
+            engine, "raw.account_move_line", tenant_id=tenant, odoo_id=9000 + index,
+            move_id=9000 + index, move_name=name, date=day, company_id=1, parent_state="posted",
+            account_id=475100, journal_id=1, debit=D(0), credit=amount, balance=-amount,
+        )  # fmt: skip
+    return CASE_D
+
+
+def declare_case_d(
+    client: TestClient, headers: dict[str, str], amount: str = "3200.00", kind: str = "original"
+) -> None:
+    response = client.post(
+        "/bi-plus/fiscal/declaraciones",
+        headers=headers,
+        json={
+            "empresa": 1,
+            "modelo": "111",
+            "ejercicio": YEAR,
+            "periodo": "2T",
+            "tipo": kind,
+            "fecha_presentacion": f"{YEAR}-07-20" if kind == "original" else f"{YEAR}-08-20",
+            "casillas": [{"casilla": BOX_WITHHOLDINGS, "importe": amount}],
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
 def settle_debt(declared: Decimal, payments: list[Decimal]) -> dict[str, str]:
     """Saldo de una deuda: lo declarado menos lo pagado y acreditado. Un pago no acreditado no cuenta."""
     paid = sum(payments, D(0))

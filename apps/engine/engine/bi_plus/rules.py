@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 ZERO = Decimal(0)
 TOLERANCE = Decimal("0.005")  # por debajo de medio céntimo no hay descuadre
 MAX_CASES = 200  # casos que se guardan como evidencia por hallazgo
-RULES_VERSION = "2026-11-27.1"
+RULES_VERSION = "2026-11-27.2"
 
 Nature = Literal["error_confirmado", "anomalia", "mejora", "tecnica"]
 Severity = Literal["critica", "alta", "media", "leve"]
@@ -611,6 +611,7 @@ from engine.bi_plus import (  # noqa: E402
     rules_fiscal,
     rules_iva,
     rules_pb,
+    rules_retenciones,
     rules_terceros,
 )
 
@@ -619,3 +620,4 @@ RULES.update(rules_terceros.RULES)
 RULES.update(rules_balance.RULES)
 RULES.update(rules_fiscal.RULES)
 RULES.update(rules_iva.RULES)
+RULES.update(rules_retenciones.RULES)

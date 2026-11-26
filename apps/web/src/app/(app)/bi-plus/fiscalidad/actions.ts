@@ -179,19 +179,36 @@ export async function cancelDeclarationAction(_: FiscalActionState, form: FormDa
   }
 }
 
-/** Qué casillas del 303 forman la cuota devengada: la indica el cliente, según su formulario. */
+const BOX_MAPS: Record<string, { concept: string; accounts: boolean }> = {
+  "303": { concept: "cuota_devengada", accounts: false },
+  "111": { concept: "retenciones", accounts: true },
+  "115": { concept: "retenciones", accounts: true },
+};
+
+/** Qué casillas de un modelo (y, en retenciones, qué cuentas del libro) se concilian: las indica el cliente. */
 export async function saveBoxMapAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
   const user = await requireCapability("fiscal.configurar");
+  const model = text(form, "modelo");
+  const known = BOX_MAPS[model];
+  if (!known) return { ok: false, message: "Ese modelo no se concilia todavía." };
   const since = text(form, "vigente_desde");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return { ok: false, message: "Indica desde qué fecha vale esta correspondencia." };
-  const boxes = text(form, "casillas")
-    .split(/[\s,;]+/)
-    .filter(Boolean);
+  const list = (key: string) =>
+    text(form, key)
+      .split(/[\s,;]+/)
+      .filter(Boolean);
+  const boxes = list("casillas");
   if (boxes.length === 0 || boxes.length > 40 || new Set(boxes).size !== boxes.length) return { ok: false, message: "Indica entre una y 40 casillas, sin repetir." };
   if (!boxes.every((box) => /^[0-9A-Za-z.\-]{1,12}$/.test(box))) return { ok: false, message: "Alguna casilla no es válida: usa letras, números, punto o guion." };
+  let accounts: string[] | null = null;
+  if (known.accounts) {
+    accounts = list("cuentas");
+    if (accounts.length === 0 || accounts.length > 20 || new Set(accounts).size !== accounts.length) return { ok: false, message: "Indica entre una y 20 cuentas del libro, sin repetir." };
+    if (!accounts.every((account) => /^\d{1,10}$/.test(account))) return { ok: false, message: "Cada cuenta es un prefijo numérico del plan de cuentas (por ejemplo, 4751)." };
+  }
   try {
-    await saveBoxMap(user.tenantId, user.id, { modelo: "303", concepto: "cuota_devengada", casillas: boxes, vigente_desde: since });
-    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.casillas", entity: "tax_box_map", entityId: "303-cuota_devengada", detail: { casillas: boxes, vigente_desde: since }, ip: await clientIp() });
+    await saveBoxMap(user.tenantId, user.id, { modelo: model, concepto: known.concept, casillas: boxes, cuentas: accounts, vigente_desde: since });
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.casillas", entity: "tax_box_map", entityId: `${model}-${known.concept}`, detail: { casillas: boxes, cuentas: accounts, vigente_desde: since }, ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad", "layout");
     return { ok: true, message: "Correspondencia guardada. Se aplica desde la próxima revisión." };
   } catch (error) {

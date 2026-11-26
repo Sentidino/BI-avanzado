@@ -44,3 +44,5 @@ Desde 05b-3 el territorio y el régimen son de cada empresa y tienen fecha de in
 Desde 05b-6 se pueden cargar a mano las declaraciones presentadas, con su versión eficaz por periodo: ver [05b](05b-arquitectura.md).
 
 Desde 05b-8 se concilia el libro de IVA con el modelo 303 (F04) y se revisan las rectificativas (F10): ver [05b](05b-arquitectura.md).
+
+Desde 05b-9 se concilian las retenciones del libro con los modelos 111 y 115 (F06): ver [05b](05b-arquitectura.md).

@@ -40,8 +40,7 @@ async function Declarations({ search }: { search: Promise<{ empresa?: string; ej
   const canLoad = can(user.role, "fiscal.cargar_declaracion");
   const canConfigure = can(user.role, "fiscal.configurar");
   const maps = await attempt(getBoxMaps(user.tenantId));
-  const quota = maps.ok ? maps.data.mapas.find((item) => item.modelo === "303" && item.concepto === "cuota_devengada") : undefined;
-  const currentMap = quota?.historial[0];
+  const mapList = maps.ok ? maps.data.mapas : [];
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
@@ -125,16 +124,32 @@ async function Declarations({ search }: { search: Promise<{ empresa?: string; ej
         )}
       </section>
 
-      <section aria-labelledby="correspondencia" className="grid gap-4 rounded-xl border bg-card p-5 sm:p-6">
-        <SectionTitle id="correspondencia" title="Qué casillas se concilian con el libro" lead="Para comparar el IVA repercutido del libro con el modelo 303, hay que saber qué casillas forman la cuota devengada. Dependen del formulario y de su versión: las indicas tú." />
-        {currentMap ? (
-          <p className="text-sm">
-            Cuota devengada del 303: casillas <span className="font-medium">{currentMap.casillas.join(", ")}</span>, desde el {formatDate(currentMap.vigente_desde)}.
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">Todavía no se han indicado: el control «Libro IVA distinto de declaración presentada» queda sin probar.</p>
-        )}
-        {canConfigure ? <BoxMapForm casillas={currentMap?.casillas ?? []} vigenteDesde={currentMap?.vigente_desde ?? null} /> : <p className="text-[13px] text-muted-foreground">Las indica la administración del cliente o su asesoría.</p>}
+      <section aria-labelledby="correspondencia" className="grid gap-4">
+        <SectionTitle id="correspondencia" title="Qué se concilia con el libro" lead="Para comparar el libro con una declaración hay que saber qué casillas del modelo (y, en retenciones, qué cuentas del libro) corresponden. Dependen del formulario y de tu plan de cuentas: las indicas tú, con fecha de inicio." />
+        {mapList.map((item) => {
+          const current = item.historial[0];
+          return (
+            <article key={`${item.modelo}-${item.concepto}`} aria-label={`Correspondencia del modelo ${item.modelo}`} className="grid gap-3 rounded-xl border bg-card p-5">
+              <h3 className="text-base font-semibold tracking-tight">{item.descripcion}</h3>
+              {current ? (
+                <p className="text-sm">
+                  Casillas <span className="font-medium">{current.casillas.join(", ")}</span>
+                  {current.cuentas ? (
+                    <>
+                      {" "}
+                      y cuentas <span className="font-medium">{current.cuentas.join(", ")}</span>
+                    </>
+                  ) : null}
+                  , desde el {formatDate(current.vigente_desde)}.
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Todavía no se han indicado: el control correspondiente queda sin probar.</p>
+              )}
+              {canConfigure ? <BoxMapForm modelo={item.modelo} casillas={current?.casillas ?? []} cuentas={current?.cuentas ?? null} vigenteDesde={current?.vigente_desde ?? null} necesitaCuentas={item.necesita_cuentas} /> : null}
+            </article>
+          );
+        })}
+        {canConfigure ? null : <p className="text-[13px] text-muted-foreground">Las indica la administración del cliente o su asesoría.</p>}
       </section>
 
       {canLoad ? (

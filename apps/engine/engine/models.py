@@ -1271,6 +1271,9 @@ class TaxBoxMap(Base):
     __tablename__ = "tax_box_map"
     __table_args__ = (
         CheckConstraint("jsonb_array_length(casillas) > 0", name="ck_tax_box_map_casillas"),
+        CheckConstraint(
+            "cuentas IS NULL OR jsonb_array_length(cuentas) > 0", name="ck_tax_box_map_cuentas"
+        ),
         UniqueConstraint("tenant_id", "modelo", "concepto", "vigente_desde", name="uq_tax_box_map"),
     )
 
@@ -1281,6 +1284,8 @@ class TaxBoxMap(Base):
     modelo: Mapped[str] = mapped_column(String(4))
     concepto: Mapped[str] = mapped_column(String(30))
     casillas: Mapped[list[str]] = mapped_column(JSONB)
+    # Prefijos de las cuentas del libro que se concilian; NULL si el control las fija (303: 477).
+    cuentas: Mapped[list[str] | None] = mapped_column(JSONB)
     vigente_desde: Mapped[date] = mapped_column(Date)
     actualizado: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
