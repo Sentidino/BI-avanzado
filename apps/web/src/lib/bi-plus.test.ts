@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labEnabled } from "@/lib/bi-plus-lab";
-import { taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
+import { declarationsSchema, taxParametersSchema, recommendationsSchema, situationSchema, actionSchema, auditSettingsSchema, fiscalSchema, taxProfileSchema, taxProfilesSchema, controlsSchema, diagnosticSchema, planSchema, findingDetailSchema, latestRunSchema, runSchema } from "@/lib/bi-plus-schema";
 import { toFinding } from "@/lib/bi-plus-view";
 import { CONTROL_STATE_LABELS, CONTROL_STATES, DATA_NEED_LABELS, DATA_NEEDS } from "@/lib/bi-plus-labels";
 
@@ -259,6 +259,7 @@ describe("marco fiscal que llega del motor", () => {
     motivo: "No hay ninguna regla verificada y vigente.",
     reglas: [],
     declaracion: "no_cargada",
+    declaraciones: 0,
     cumplimiento: null,
     fecha_limite: null,
     fecha_limite_nota: "Sin fuente verificada: no se muestra ninguna fecha.",
@@ -384,5 +385,23 @@ describe("parámetros fiscales que llegan del motor", () => {
     expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, valor: 5.2 } }] }).success).toBe(false);
     expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, url_oficial: "https://blog.ejemplo.es/iva" } }] }).success).toBe(false);
     expect(taxParametersSchema.safeParse({ ...body, parametros: [{ ...row, catalogo: { ...catalog, url_oficial: "javascript:alert(1)" } }] }).success).toBe(false);
+  });
+});
+
+describe("declaraciones que llegan del motor", () => {
+  const declaration = { id: 1, empresa_id: 1, modelo: "303", ejercicio: 2026, periodo: "1T", tipo: "original", alcance: "completa", fecha_presentacion: "2026-04-20", justificante: null, version_formulario: null, origen: "manual", notas: null, cargada_por: "Ana", creado: "2026-11-26T10:00:00+00:00", anulada: false, motivo_anulacion: null, casillas: [{ casilla: "07", importe: "1000.00" }] };
+  const current = { declaracion_id: 1, tipo: "original", fecha_presentacion: "2026-04-20", justificante: null, version_formulario: null, composicion: [1], casillas: [{ casilla: "07", importe: "1000.00" }] };
+  const body = { empresas: [{ id: 1, nombre: "Empresa Demo" }], empresa: { id: 1, nombre: "Empresa Demo" }, ejercicio: 2026, modelos: ["303"], periodos: [{ modelo: "303", periodo: "1T", vigente: current, historial: [declaration] }] };
+
+  it("acepta un periodo con versión vigente y otro con todas anuladas", () => {
+    expect(declarationsSchema.safeParse(body).success).toBe(true);
+    const cancelled = { ...declaration, anulada: true, motivo_anulacion: "Cargada con el periodo equivocado." };
+    expect(declarationsSchema.safeParse({ ...body, periodos: [{ modelo: "303", periodo: "1T", vigente: null, historial: [cancelled] }] }).success).toBe(true);
+    expect(declarationsSchema.safeParse({ ...body, empresas: [], empresa: null, periodos: [] }).success).toBe(true);
+  });
+
+  it("rechaza importes numéricos y tipos desconocidos", () => {
+    expect(declarationsSchema.safeParse({ ...body, periodos: [{ ...body.periodos[0], vigente: { ...current, casillas: [{ casilla: "07", importe: 1000 }] } }] }).success).toBe(false);
+    expect(declarationsSchema.safeParse({ ...body, periodos: [{ ...body.periodos[0], historial: [{ ...declaration, tipo: "rectificativa" }] }] }).success).toBe(false);
   });
 });

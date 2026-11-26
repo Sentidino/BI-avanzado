@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { cancelParameterOverride, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
+import { cancelDeclaration, cancelParameterOverride, createDeclaration, createParameterOverride, createTaxRule, retireTaxRule, verifyTaxRule, type ActionInput } from "@/lib/bi-plus";
 import { TAXES, TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -117,6 +117,63 @@ export async function cancelOverrideAction(_: FiscalActionState, form: FormData)
     await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.parametro.anular", entity: "tax_parameter_override", entityId: String(id), ip: await clientIp() });
     revalidatePath("/bi-plus/fiscalidad", "layout");
     return { ok: true, message: "Ajuste anulado." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+const DECLARATION_MODELS = ["111", "115", "190", "200", "202", "303", "347", "349", "390"];
+const PERIOD = /^(0[1-9]|1[0-2]|[1-4]T|0A|[1-3]P)$/;
+
+/** Carga manual de una declaración presentada. Las casillas llegan como «casilla» e «importe» repetidos. */
+export async function createDeclarationAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.cargar_declaracion");
+  const company = Number.parseInt(text(form, "empresa"), 10);
+  const year = Number.parseInt(text(form, "ejercicio"), 10);
+  const model = text(form, "modelo");
+  const period = text(form, "periodo");
+  const kind = text(form, "tipo");
+  const presented = text(form, "fecha_presentacion");
+  if (!Number.isInteger(company) || company < 0 || !Number.isInteger(year) || year < 2000 || year > 2100) return { ok: false, message: "La empresa o el ejercicio no son válidos." };
+  if (!DECLARATION_MODELS.includes(model) || !PERIOD.test(period)) return { ok: false, message: "El modelo o el periodo no son válidos." };
+  if (!["original", "sustitutiva", "complementaria"].includes(kind)) return { ok: false, message: "El tipo de declaración no es válido." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(presented)) return { ok: false, message: "Indica la fecha de presentación." };
+  const names = form.getAll("casilla").map((value) => String(value).trim());
+  const amounts = form.getAll("importe").map((value) => String(value).trim());
+  const boxes: { casilla: string; importe: string }[] = [];
+  for (const [index, name] of names.entries()) {
+    const raw = amounts[index] ?? "";
+    if (!name && !raw) continue; // fila vacía
+    // Formato español en el formulario; al motor viaja como decimal exacto en texto.
+    const amount = raw.replace(/\./g, "").replace(",", ".");
+    if (!/^[0-9A-Za-z.\-]{1,12}$/.test(name)) return { ok: false, message: `La casilla «${name}» no es válida.` };
+    if (!/^-?\d{1,15}(\.\d{1,2})?$/.test(amount)) return { ok: false, message: `El importe de la casilla ${name} no es válido (hasta dos decimales).` };
+    boxes.push({ casilla: name, importe: amount });
+  }
+  if (boxes.length === 0) return { ok: false, message: "Indica al menos una casilla con su importe." };
+  const incremental = kind === "complementaria" && form.get("alcance") === "incremental";
+  const body = { empresa: company, modelo: model, ejercicio: year, periodo: period, tipo: kind, alcance: incremental ? "incremental" : "completa", fecha_presentacion: presented, justificante: optional(form, "justificante"), version_formulario: optional(form, "version_formulario"), notas: optional(form, "notas"), casillas: boxes };
+  try {
+    await createDeclaration(user.tenantId, user.id, body);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.declaracion.cargar", entity: "tax_declaration", entityId: `${model}-${year}-${period}`, detail: { empresa: company, modelo: model, ejercicio: year, periodo: period, tipo: kind, alcance: body.alcance, casillas: boxes.length }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Declaración guardada." };
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+}
+
+export async function cancelDeclarationAction(_: FiscalActionState, form: FormData): Promise<FiscalActionState> {
+  const user = await requireCapability("fiscal.cargar_declaracion");
+  const id = Number(form.get("id"));
+  const reason = text(form, "motivo");
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "La petición no es válida." };
+  if (reason.length < 10) return { ok: false, message: "Explica el motivo de la anulación (al menos 10 caracteres)." };
+  try {
+    await cancelDeclaration(user.tenantId, user.id, id, reason);
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "bi_plus.fiscal.declaracion.anular", entity: "tax_declaration", entityId: String(id), detail: { motivo: reason }, ip: await clientIp() });
+    revalidatePath("/bi-plus/fiscalidad", "layout");
+    return { ok: true, message: "Declaración anulada." };
   } catch (error) {
     return { ok: false, message: explain(error) };
   }

@@ -1195,6 +1195,76 @@ class TaxParameterOverride(Base):
     )
 
 
+class TaxDeclaration(Base):
+    """Declaración tributaria presentada. No se edita ni se borra: se anula con motivo."""
+
+    __tablename__ = "tax_declarations"
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('original', 'sustitutiva', 'complementaria')", name="ck_tax_declarations_tipo"
+        ),
+        CheckConstraint(
+            "alcance IN ('completa', 'incremental')", name="ck_tax_declarations_alcance"
+        ),
+        CheckConstraint(
+            "alcance = 'completa' OR tipo = 'complementaria'",
+            name="ck_tax_declarations_incremental",
+        ),
+        CheckConstraint("origen IN ('manual', 'documento')", name="ck_tax_declarations_origen"),
+        CheckConstraint(
+            "anulado IS NULL OR length(motivo_anulacion) >= 10", name="ck_tax_declarations_motivo"
+        ),
+        Index(
+            "ix_tax_declarations_periodo",
+            "tenant_id",
+            "empresa_id",
+            "modelo",
+            "ejercicio",
+            "periodo",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    modelo: Mapped[str] = mapped_column(String(4))
+    ejercicio: Mapped[int] = mapped_column(Integer)
+    periodo: Mapped[str] = mapped_column(String(2))
+    tipo: Mapped[str] = mapped_column(String(14))
+    alcance: Mapped[str] = mapped_column(String(12), server_default="completa")
+    fecha_presentacion: Mapped[date] = mapped_column(Date)
+    justificante: Mapped[str | None] = mapped_column(String(40))
+    version_formulario: Mapped[str | None] = mapped_column(String(40))
+    origen: Mapped[str] = mapped_column(String(12), server_default="manual")
+    notas: Mapped[str | None] = mapped_column(Text)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    anulado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    anulado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    motivo_anulacion: Mapped[str | None] = mapped_column(Text)
+
+
+class TaxDeclarationBox(Base):
+    """Casilla de una declaración: el importe tal como se presentó."""
+
+    __tablename__ = "tax_declaration_boxes"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    declaracion_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("tax_declarations.id", ondelete="CASCADE"), primary_key=True
+    )
+    casilla: Mapped[str] = mapped_column(String(12), primary_key=True)
+    importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+
+
 class TaxRule(Base):
     """Regla normativa versionada. Solo `verified`, con revisor y fecha, activa cálculo jurídico."""
 

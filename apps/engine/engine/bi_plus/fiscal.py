@@ -46,6 +46,17 @@ OBLIGATIONS = (
     ("is_202", "Pagos fraccionados del impuesto sobre sociedades (modelo 202)", "is"),
     ("otros_347", "Operaciones con terceros (modelo 347)", "otros"),
 )
+# Modelo de la Agencia Tributaria de cada obligación, para saber si hay declaraciones cargadas.
+MODEL_OF = {
+    "iva_303": "303",
+    "iva_390": "390",
+    "iva_349": "349",
+    "ret_111": "111",
+    "ret_115": "115",
+    "is_200": "200",
+    "is_202": "202",
+    "otros_347": "347",
+}
 RULE_COLUMNS = (
     "r.id, r.rule_id, r.version, r.jurisdiction, r.tax, r.legal_basis, r.official_url, r.article, "
     "r.publication_date, r.effective_from, r.effective_to, r.entity_conditions, r.exceptions, "
@@ -344,6 +355,16 @@ def matrix(
     for rule in load_common_rules().reglas:
         if rule.active(territory, today):
             by_tax.setdefault(rule.impuesto, []).append(f"{rule.regla} v{rule.version} (común)")
+    loaded: dict[str, int] = {}
+    if chosen is not None:
+        for model, count in db.execute(
+            text(
+                "SELECT modelo, count(*) FROM tax_declarations WHERE tenant_id = :t "
+                "AND empresa_id = :e AND anulado IS NULL GROUP BY modelo"
+            ),
+            {"t": tenant, "e": chosen["id"]},
+        ):
+            loaded[model] = int(count)
     rows = []
     for key, name, tax in OBLIGATIONS:
         reason: str
@@ -384,8 +405,10 @@ def matrix(
                 "estado": state,
                 "motivo": reason,
                 "reglas": rules,
-                # Sin declaración cargada nunca se marca cumplimiento ni se inventa una fecha.
-                "declaracion": "no_cargada",
+                # Cargar una declaración no prueba cumplimiento: sin fecha límite de una regla
+                # verificada, nunca se marca cumplimiento ni se inventa una fecha.
+                "declaracion": "cargada" if loaded.get(MODEL_OF[key]) else "no_cargada",
+                "declaraciones": loaded.get(MODEL_OF[key], 0),
                 "cumplimiento": None,
                 "fecha_limite": None,
                 "fecha_limite_nota": "Sin fuente verificada: no se muestra ninguna fecha.",

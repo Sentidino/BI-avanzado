@@ -144,7 +144,7 @@ describe("plan, diagnóstico y fiscalidad para el asistente", () => {
       empresas: [{ id: 1, nombre: "Empresa Demo" }],
       empresa: { id: 1, nombre: "Empresa Demo" },
       perfil: { vigente_desde: "2024-01-01", territorio: "navarra", criterio_caja: null, sii: null, prorrata: null, actualizado: null },
-      obligaciones: [{ id: "iva_303", nombre: "IVA", impuesto: "iva", estado: "no_aplica_regla_estatal", motivo: "Foral.", reglas: [], declaracion: "no_cargada", cumplimiento: null, fecha_limite: null, fecha_limite_nota: "x" }],
+      obligaciones: [{ id: "iva_303", nombre: "IVA", impuesto: "iva", estado: "no_aplica_regla_estatal", motivo: "Foral.", reglas: [], declaracion: "no_cargada", declaraciones: 0, cumplimiento: null, fecha_limite: null, fecha_limite_nota: "x" }],
       reglas: [{ estado: "draft" }, { estado: "verified" }, { estado: "verified" }],
     } as unknown as FiscalOverview);
     expect(fiscal.obligaciones[0]).toMatchObject({ cumplimiento: null, fecha_limite: null, estado: "no_aplica_regla_estatal" });

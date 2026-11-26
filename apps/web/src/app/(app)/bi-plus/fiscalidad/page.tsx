@@ -72,6 +72,10 @@ async function Fiscal({ search }: { search: Promise<{ empresa?: string }> }) {
           <Link href={`/bi-plus/fiscalidad/parametros?empresa=${empresa.id}`} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
             Ver los parámetros fiscales (tipos y porcentajes)
           </Link>
+          {" · "}
+          <Link href={`/bi-plus/fiscalidad/declaraciones?empresa=${empresa.id}`} className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            Declaraciones presentadas
+          </Link>
         </p>
       ) : null}
 

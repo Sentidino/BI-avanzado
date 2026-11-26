@@ -325,7 +325,8 @@ export const fiscalSchema = z.object({
       estado: z.enum(Object.keys(OBLIGATION_STATE_LABELS) as [keyof typeof OBLIGATION_STATE_LABELS, ...(keyof typeof OBLIGATION_STATE_LABELS)[]]),
       motivo: z.string(),
       reglas: z.array(z.string()),
-      declaracion: z.literal("no_cargada"),
+      declaracion: z.enum(["no_cargada", "cargada"]),
+      declaraciones: z.number(),
       cumplimiento: z.null(),
       fecha_limite: z.null(),
       fecha_limite_nota: z.string(),
@@ -501,3 +502,54 @@ export const taxParametersSchema = z.object({
   ajustes: z.array(parameterOverride),
 });
 export type TaxParameters = z.infer<typeof taxParametersSchema>;
+
+export const DECLARATION_MODELS = ["111", "115", "190", "200", "202", "303", "347", "349", "390"] as const;
+const box = z.object({ casilla: z.string(), importe: decimal });
+const declaration = z.object({
+  id: z.number(),
+  empresa_id: z.number(),
+  modelo: z.string(),
+  ejercicio: z.number(),
+  periodo: z.string(),
+  tipo: z.enum(["original", "sustitutiva", "complementaria"]),
+  alcance: z.enum(["completa", "incremental"]),
+  fecha_presentacion: z.string(),
+  justificante: z.string().nullable(),
+  version_formulario: z.string().nullable(),
+  origen: z.enum(["manual", "documento"]),
+  notas: z.string().nullable(),
+  cargada_por: z.string().nullable(),
+  creado: z.string(),
+  anulada: z.boolean(),
+  motivo_anulacion: z.string().nullable(),
+  casillas: z.array(box),
+});
+export type TaxDeclaration = z.infer<typeof declaration>;
+
+/** Declaraciones de una empresa y un ejercicio, con la versión eficaz de cada periodo. */
+export const declarationsSchema = z.object({
+  empresas: z.array(z.object({ id: z.number(), nombre: z.string() })),
+  empresa: z.object({ id: z.number(), nombre: z.string() }).nullable(),
+  ejercicio: z.number(),
+  modelos: z.array(z.string()),
+  periodos: z.array(
+    z.object({
+      modelo: z.string(),
+      periodo: z.string(),
+      /** null: todas anuladas; lo declarado vuelve a ser desconocido. */
+      vigente: z
+        .object({
+          declaracion_id: z.number(),
+          tipo: z.enum(["original", "sustitutiva", "complementaria"]),
+          fecha_presentacion: z.string(),
+          justificante: z.string().nullable(),
+          version_formulario: z.string().nullable(),
+          composicion: z.array(z.number()),
+          casillas: z.array(box),
+        })
+        .nullable(),
+      historial: z.array(declaration),
+    }),
+  ),
+});
+export type TaxDeclarations = z.infer<typeof declarationsSchema>;
