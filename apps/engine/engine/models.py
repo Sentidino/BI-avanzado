@@ -1503,6 +1503,9 @@ class ScenarioVersion(Base):
         UniqueConstraint("scenario_id", "version", name="uq_scenario_versions_version"),
         CheckConstraint("version >= 1", name="ck_scenario_versions_version"),
         CheckConstraint("horizonte BETWEEN 1 AND 60", name="ck_scenario_versions_horizonte"),
+        CheckConstraint(
+            "motivo IS NULL OR length(trim(motivo)) >= 3", name="ck_scenario_versions_motivo"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -1518,6 +1521,7 @@ class ScenarioVersion(Base):
     modelo_version: Mapped[str] = mapped_column(String(20))
     horizonte: Mapped[int] = mapped_column(Integer)
     resultados: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    motivo: Mapped[str | None] = mapped_column(Text)
     calculado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     creado_por: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")

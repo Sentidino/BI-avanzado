@@ -34,18 +34,29 @@ async function Scenarios() {
         {scenarios.data.escenarios.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">Todavía no hay escenarios. Congela una base y crea el primero.</p>
         ) : (
-          <ul className="grid gap-2">
-            {scenarios.data.escenarios.map((item) => (
-              <li key={item.id} className="rounded-xl border bg-card p-4 text-sm">
-                <Link href={`/bi-plus/escenarios/${item.id}`} className="font-medium underline underline-offset-4">
-                  {item.nombre}
-                </Link>
-                <span className="ml-2 text-muted-foreground">
-                  versión {item.version} · base «{item.base.nombre}» (corte {formatDate(item.base.corte)})
-                </span>
-              </li>
-            ))}
-          </ul>
+          <form action="/bi-plus/escenarios/comparar" method="get" aria-label="Comparar escenarios" className="grid gap-3">
+            <ul className="grid gap-2">
+              {scenarios.data.escenarios.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 rounded-xl border bg-card p-4 text-sm">
+                  <input type="checkbox" name="ref" value={item.id} aria-label={`Comparar ${item.nombre}`} className="size-4" />
+                  <span>
+                    <Link href={`/bi-plus/escenarios/${item.id}`} className="font-medium underline underline-offset-4">
+                      {item.nombre}
+                    </Link>
+                    <span className="ml-2 text-muted-foreground">
+                      versión {item.version} · base «{item.base.nombre}» (corte {formatDate(item.base.corte)})
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center gap-3">
+              <button type="submit" className="h-9 cursor-pointer rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted">
+                Comparar los marcados
+              </button>
+              <span className="text-[13px] text-muted-foreground">De 2 a 3 escenarios de la misma base; se compara su última versión.</span>
+            </div>
+          </form>
         )}
       </section>
 

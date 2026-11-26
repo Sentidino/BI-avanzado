@@ -208,6 +208,46 @@ def _validated(raw: dict[str, Any]) -> modelo.Assumptions:
         raise AuditError(f"Supuesto «{field}»: {first['msg']}.") from error
 
 
+def _compute(
+    base: dict[str, Any], raw_assumptions: dict[str, Any]
+) -> tuple[modelo.Assumptions, dict[str, Any], dict[str, Any], str]:
+    """Valida y calcula: (supuestos, normalizados, resultados, hash de las entradas)."""
+    assumptions = _validated(raw_assumptions)
+    try:
+        results = modelo.run(base["datos"], assumptions)
+    except modelo.FieldError as error:
+        raise AuditError(str(error)) from error
+    normalized = assumptions.model_dump(mode="json")
+    inputs_hash = _digest(
+        {"base": base["hash"], "supuestos": normalized, "modelo": modelo.MODEL_VERSION}
+    )
+    return assumptions, normalized, results, inputs_hash
+
+
+def _insert_version(
+    db: Session,
+    tenant: uuid.UUID,
+    scenario_id: int,
+    number: int,
+    computed: tuple[modelo.Assumptions, dict[str, Any], dict[str, Any], str],
+    reason: str | None,
+    actor: uuid.UUID | None,
+) -> None:
+    assumptions, normalized, results, inputs_hash = computed
+    db.execute(
+        text(
+            "INSERT INTO scenario_versions (tenant_id, scenario_id, version, supuestos, "
+            "hash_inputs, modelo_version, horizonte, resultados, motivo, creado_por) "
+            "VALUES (:t, :s, :n, CAST(:a AS jsonb), :h, :m, :hz, CAST(:r AS jsonb), :mo, :u)"
+        ),
+        {
+            "t": tenant, "s": scenario_id, "n": number, "a": json.dumps(normalized),
+            "h": inputs_hash, "m": modelo.MODEL_VERSION, "hz": assumptions.horizonte,
+            "r": json.dumps(results), "mo": reason, "u": actor,
+        },
+    )  # fmt: skip
+
+
 def create_scenario(
     db: Session,
     tenant: uuid.UUID,
@@ -218,15 +258,7 @@ def create_scenario(
 ) -> dict[str, Any]:
     """Crea un escenario con su versión 1, calculada con el modelo determinista."""
     base = get_base(db, tenant, base_id)
-    assumptions = _validated(raw_assumptions)
-    try:
-        results = modelo.run(base["datos"], assumptions)
-    except modelo.FieldError as error:
-        raise AuditError(str(error)) from error
-    normalized = assumptions.model_dump(mode="json")
-    inputs_hash = _digest(
-        {"base": base["hash"], "supuestos": normalized, "modelo": modelo.MODEL_VERSION}
-    )
+    computed = _compute(base, raw_assumptions)
     scenario_id = db.execute(
         text(
             "INSERT INTO scenarios (tenant_id, base_id, nombre, creado_por) "
@@ -234,19 +266,83 @@ def create_scenario(
         ),
         {"t": tenant, "b": base_id, "n": name.strip(), "a": actor},
     ).scalar_one()
-    db.execute(
-        text(
-            "INSERT INTO scenario_versions (tenant_id, scenario_id, version, supuestos, "
-            "hash_inputs, modelo_version, horizonte, resultados, creado_por) "
-            "VALUES (:t, :s, 1, CAST(:a AS jsonb), :h, :m, :hz, CAST(:r AS jsonb), :u)"
-        ),
-        {
-            "t": tenant, "s": scenario_id, "a": json.dumps(normalized), "h": inputs_hash,
-            "m": modelo.MODEL_VERSION, "hz": assumptions.horizonte,
-            "r": json.dumps(results), "u": actor,
-        },
-    )  # fmt: skip
+    _insert_version(db, tenant, int(scenario_id), 1, computed, None, actor)
     return get_scenario(db, tenant, int(scenario_id))
+
+
+def _latest(
+    db: Session, tenant: uuid.UUID, scenario_id: int
+) -> tuple[int, int, str, dict[str, Any]]:
+    """(base, última versión, su hash, sus supuestos). NotFound si el escenario no existe."""
+    row = db.execute(
+        text(
+            "SELECT s.base_id, v.version, v.hash_inputs, v.supuestos FROM scenarios s "
+            "JOIN scenario_versions v ON v.scenario_id = s.id "
+            "WHERE s.tenant_id = :t AND s.id = :i ORDER BY v.version DESC LIMIT 1"
+        ),
+        {"t": tenant, "i": scenario_id},
+    ).first()
+    if row is None:
+        raise NotFound("Ese escenario no existe.")
+    return int(row[0]), int(row[1]), row[2], row[3]
+
+
+def add_version(
+    db: Session,
+    tenant: uuid.UUID,
+    scenario_id: int,
+    raw_assumptions: dict[str, Any],
+    reason: str,
+    actor: uuid.UUID | None,
+) -> dict[str, Any]:
+    """Revisión nueva con otros supuestos. Una versión publicada nunca se modifica.
+
+    Si las entradas son idénticas a las de la última versión (mismo hash) no se crea nada: los
+    resultados serían los mismos.
+    """
+    if len(reason.strip()) < 3:
+        raise AuditError("Indica el motivo de la revisión (al menos 3 caracteres).")
+    base_id, number, latest_hash, _ = _latest(db, tenant, scenario_id)
+    computed = _compute(get_base(db, tenant, base_id), raw_assumptions)
+    if computed[3] == latest_hash:
+        return {**get_scenario(db, tenant, scenario_id), "sin_cambios": True}
+    _insert_version(db, tenant, scenario_id, number + 1, computed, reason.strip(), actor)
+    return {**get_scenario(db, tenant, scenario_id), "sin_cambios": False}
+
+
+def clone(
+    db: Session,
+    tenant: uuid.UUID,
+    scenario_id: int,
+    name: str,
+    version: int | None,
+    actor: uuid.UUID | None,
+) -> dict[str, Any]:
+    """Escenario nuevo, sobre la misma base, con los supuestos de una versión del original."""
+    source = get_scenario(db, tenant, scenario_id, version)
+    return create_scenario(db, tenant, source["base"]["id"], name, source["supuestos"], actor)
+
+
+def list_versions(db: Session, tenant: uuid.UUID, scenario_id: int) -> list[dict[str, Any]]:
+    _latest(db, tenant, scenario_id)
+    rows = db.execute(
+        text(
+            "SELECT version, hash_inputs, modelo_version, horizonte, motivo, calculado "
+            "FROM scenario_versions WHERE tenant_id = :t AND scenario_id = :i ORDER BY version DESC"
+        ),
+        {"t": tenant, "i": scenario_id},
+    ).all()
+    return [
+        {
+            "numero": int(r[0]),
+            "hash_inputs": r[1],
+            "modelo_version": r[2],
+            "horizonte": int(r[3]),
+            "motivo": r[4],
+            "calculado": r[5].isoformat(),
+        }
+        for r in rows
+    ]
 
 
 def list_scenarios(db: Session, tenant: uuid.UUID) -> list[dict[str, Any]]:
@@ -273,18 +369,26 @@ def list_scenarios(db: Session, tenant: uuid.UUID) -> list[dict[str, Any]]:
     ]
 
 
-def get_scenario(db: Session, tenant: uuid.UUID, scenario_id: int) -> dict[str, Any]:
+def get_scenario(
+    db: Session, tenant: uuid.UUID, scenario_id: int, version: int | None = None
+) -> dict[str, Any]:
+    """Un escenario con una de sus versiones (por defecto, la última)."""
     row = db.execute(
         text(
             "SELECT s.id, s.nombre, s.creado, s.base_id, v.version, v.supuestos, v.hash_inputs, "
-            "       v.modelo_version, v.horizonte, v.resultados, v.calculado "
+            "       v.modelo_version, v.horizonte, v.resultados, v.calculado, v.motivo, "
+            "       (SELECT max(version) FROM scenario_versions m WHERE m.scenario_id = s.id) "
             "  FROM scenarios s JOIN scenario_versions v ON v.scenario_id = s.id "
-            " WHERE s.tenant_id = :t AND s.id = :i ORDER BY v.version DESC LIMIT 1"
+            " WHERE s.tenant_id = :t AND s.id = :i "
+            "   AND (CAST(:v AS int) IS NULL OR v.version = :v) "
+            " ORDER BY v.version DESC LIMIT 1"
         ),
-        {"t": tenant, "i": scenario_id},
+        {"t": tenant, "i": scenario_id, "v": version},
     ).first()
     if row is None:
-        raise NotFound("Ese escenario no existe.")
+        raise NotFound(
+            "Ese escenario no existe." if version is None else "Ese escenario no tiene esa versión."
+        )
     base = get_base(db, tenant, int(row[3]))
     later = db.execute(
         text(
@@ -307,6 +411,9 @@ def get_scenario(db: Session, tenant: uuid.UUID, scenario_id: int) -> dict[str, 
             "modelo_version": row[7],
             "horizonte": int(row[8]),
             "calculado": row[10].isoformat(),
+            "motivo": row[11],
+            "es_ultima": int(row[4]) == int(row[12]),
+            "total": int(row[12]),
         },
         "supuestos": row[5],
         "resultados": row[9],
@@ -317,4 +424,80 @@ def get_scenario(db: Session, tenant: uuid.UUID, scenario_id: int) -> dict[str, 
             " llegan en las fases siguientes.",
             "Las cifras salen del motor; ningún supuesto cambia datos reales ni Odoo.",
         ],
+    }
+
+
+MAX_COMPARE = 3
+COMPARE_METRICS = [
+    ("ebitda", "EBITDA acumulado"),
+    ("resultado", "Resultado acumulado"),
+    ("flujo", "Flujo de caja acumulado"),
+    ("caja_final", "Caja al final"),
+    ("caja_minima", "Caja mínima"),
+]
+
+
+def compare(db: Session, tenant: uuid.UUID, refs: list[tuple[int, int | None]]) -> dict[str, Any]:
+    """Compara de 2 a 3 versiones de escenarios sobre la misma base, a un horizonte común.
+
+    Las cifras salen de los resultados guardados de cada versión, sin recalcular; las diferencias
+    son contra la primera. No hay probabilidades: son escenarios, no pronósticos.
+    """
+    if not 2 <= len(refs) <= MAX_COMPARE:
+        raise AuditError(f"Se comparan de 2 a {MAX_COMPARE} versiones.")
+    scenarios = [get_scenario(db, tenant, sid, version) for sid, version in refs]
+    resolved = {(s["id"], s["version"]["numero"]) for s in scenarios}
+    if len(resolved) != len(scenarios):
+        raise AuditError("No se puede comparar una versión consigo misma.")
+    if len({s["base"]["id"] for s in scenarios}) != 1:
+        raise AuditError("Solo se comparan escenarios que parten de la misma base.")
+    horizon = min(int(s["version"]["horizonte"]) for s in scenarios)
+    months = scenarios[0]["resultados"]["meses"][:horizon]
+    columns: list[dict[str, Any]] = []
+    for s in scenarios:
+        r = s["resultados"]
+        cash = [Decimal(v) for v in r["balance"]["tesoreria"][:horizon]]
+        lowest = min(range(horizon), key=lambda i: cash[i])
+        values = {
+            "ebitda": sum((Decimal(v) for v in r["pyg"]["ebitda"][:horizon]), Decimal(0)),
+            "resultado": sum((Decimal(v) for v in r["pyg"]["resultado"][:horizon]), Decimal(0)),
+            "flujo": sum((Decimal(v) for v in r["caja"]["flujo"][:horizon]), Decimal(0)),
+            "caja_final": cash[-1],
+            "caja_minima": cash[lowest],
+        }
+        deficit = next((months[i] for i, v in enumerate(cash) if v < 0), None)
+        columns.append(
+            {
+                "id": s["id"],
+                "nombre": s["nombre"],
+                "version": s["version"]["numero"],
+                "hash_inputs": s["version"]["hash_inputs"],
+                "horizonte": s["version"]["horizonte"],
+                "supuestos": s["supuestos"],
+                "metricas": {k: modelo.money(v) for k, v in values.items()},
+                "mes_caja_minima": months[lowest],
+                "primer_deficit": deficit,
+                "serie_caja": [modelo.money(v) for v in cash],
+                "serie_resultado": r["pyg"]["resultado"][:horizon],
+                "_values": values,
+            }
+        )
+    reference = columns[0]["_values"]
+    for column in columns:
+        column["diferencia"] = {
+            k: modelo.money(column["_values"][k] - reference[k]) for k in reference
+        }
+        del column["_values"]
+    fields = sorted({k for c in columns for k in c["supuestos"]})
+    differing = [k for k in fields if len({json.dumps(c["supuestos"].get(k)) for c in columns}) > 1]
+    return {
+        "etiqueta": LABEL,
+        "base": scenarios[0]["base"],
+        "horizonte_comun": horizon,
+        "meses": months,
+        "metricas": [{"id": k, "nombre": n} for k, n in COMPARE_METRICS],
+        "columnas": columns,
+        "supuestos_que_difieren": differing,
+        "nota": "Los escenarios no son probabilidades: base, optimista y pesimista no se ponderan."
+        " Las diferencias son contra la primera columna y a un horizonte común.",
     }

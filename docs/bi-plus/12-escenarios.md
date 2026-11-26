@@ -34,10 +34,23 @@ EBIT 2.500, resultado 2.400, caja operativa 2.900, cierre 12.900 / 4.500 / 17.40
 mes siguiente), caso D (déficit sin financiar), caso F (mismas entradas, mismos resultados), 36
 meses con importes que no dividen exactamente.
 
+## Versiones, clonado y comparación (06b)
+
+- **Revisar los supuestos** crea una versión nueva (`POST /bi-plus/escenarios/{id}/versiones`) con
+  su motivo; una versión publicada no se modifica nunca y se puede ver con `?version=n`. Si las
+  entradas son idénticas a las de la última versión (mismo hash) no se crea nada.
+- Validación por campo: el error nombra el supuesto («Supuesto «dias_cobro»: …»). Un intento
+  fallido no deja ninguna versión.
+- **Clonar** (`POST …/clonar`) crea un escenario nuevo sobre la misma base con los supuestos de la
+  versión elegida.
+- **Comparar** (`GET /bi-plus/escenarios/comparar?ref=3&ref=4:2`) acepta de 2 a 3 versiones de la
+  **misma base**, a un horizonte común (el menor). Las cifras salen de los resultados guardados, sin
+  recalcular; las diferencias son contra la primera columna. No hay probabilidades: base, optimista
+  y pesimista no se ponderan. Migración 0047 (`motivo`).
+
 ## Qué queda fuera (fases siguientes)
 
-- 06b: supuestos editables con versiones, validación por campo, clonado y comparación de hasta 3
-  versiones, y gráficas.
+- Gráficas de escenarios: hoy se muestran tablas.
 - 06c: sensibilidad, métricas de financiación (DSCR, VAN/TIR), exportación y CAPEX, préstamos,
   IVA y curvas de cobro por cohortes.
 - Pruebas con un Odoo real: nada comprobado sobre datos reales de un cliente.

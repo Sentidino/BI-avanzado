@@ -210,3 +210,147 @@ def test_supuestos_invalidos_y_base_sin_ventas_dan_error_claro(
     flat = post(client, headers, "", base_id=base2, nombre="Sin ventas")
     assert flat.status_code == 422 and "no tiene ventas positivas" in flat.json()["detail"]
     assert client.get("/bi-plus/escenarios/9999", headers=headers).status_code == 404
+
+
+def scenario(
+    client: TestClient, headers: dict[str, str], base_id: int, name: str, **assumptions: Any
+) -> dict[str, Any]:
+    response = post(client, headers, "", base_id=base_id, nombre=name, supuestos=assumptions)
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_editar_supuestos_crea_una_revision_y_la_version_publicada_no_cambia(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    first = scenario(client, headers, base_id, "Escenario base")
+    url = f"/bi-plus/escenarios/{first['id']}"
+    revised = client.post(
+        f"{url}/versiones", headers=headers,
+        json={"supuestos": {"personal_variacion_pct": "10"}, "motivo": "Subida salarial del 10 %"},
+    )  # fmt: skip
+    assert revised.status_code == 200, revised.text
+    body = revised.json()
+    assert body["sin_cambios"] is False and body["version"]["numero"] == 2
+    assert body["version"]["motivo"] == "Subida salarial del 10 %"
+    assert body["version"]["es_ultima"] is True and body["version"]["total"] == 2
+    assert body["resultados"]["pyg"]["personal"][0] == "2200.00"
+    # La versión 1 sigue siendo exactamente la que se calculó.
+    old = client.get(url, headers=headers, params={"version": 1}).json()
+    assert old["resultados"] == first["resultados"] and old["version"]["es_ultima"] is False
+    versions = client.get(f"{url}/versiones", headers=headers).json()["versiones"]
+    assert [v["numero"] for v in versions] == [2, 1] and versions[1]["motivo"] is None
+    assert client.get(url, headers=headers, params={"version": 9}).status_code == 404
+
+
+def test_las_mismas_entradas_no_crean_una_version_nueva(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    first = scenario(client, headers, base_id, "Escenario base", dias_cobro="30")
+    same = client.post(
+        f"/bi-plus/escenarios/{first['id']}/versiones", headers=headers,
+        json={"supuestos": {"dias_cobro": "30"}, "motivo": "Sin cambios reales"},
+    )  # fmt: skip
+    assert same.status_code == 200 and same.json()["sin_cambios"] is True
+    assert same.json()["version"]["numero"] == 1 and same.json()["version"]["total"] == 1
+
+
+def test_la_revision_valida_por_campo_y_exige_motivo(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    first = scenario(client, headers, base_id, "Escenario base")
+    url = f"/bi-plus/escenarios/{first['id']}/versiones"
+    bad = client.post(
+        url, headers=headers, json={"supuestos": {"dias_cobro": "-5"}, "motivo": "Probar"}
+    )
+    assert bad.status_code == 422 and "dias_cobro" in bad.json()["detail"]
+    short = client.post(url, headers=headers, json={"supuestos": {}, "motivo": "ok"})
+    assert short.status_code == 422  # motivo de menos de 3 caracteres
+    versions = client.get(f"/bi-plus/escenarios/{first['id']}/versiones", headers=headers).json()
+    assert len(versions["versiones"]) == 1  # ningún intento fallido deja versión
+
+
+def test_clonar_copia_los_supuestos_en_un_escenario_nuevo_sobre_la_misma_base(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    first = scenario(client, headers, base_id, "Original", crecimiento_ventas_pct="1.5")
+    cloned = client.post(
+        f"/bi-plus/escenarios/{first['id']}/clonar", headers=headers, json={"nombre": "Copia"}
+    )
+    assert cloned.status_code == 200, cloned.text
+    copy = cloned.json()
+    assert copy["id"] != first["id"] and copy["base"]["id"] == base_id
+    assert copy["version"]["numero"] == 1
+    assert copy["version"]["hash_inputs"] == first["version"]["hash_inputs"]
+    assert copy["resultados"] == first["resultados"]
+
+
+def test_comparar_da_diferencias_contra_la_primera_con_cifras_a_mano(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    a = scenario(client, headers, base_id, "Base")
+    b = scenario(client, headers, base_id, "Más personal", personal_variacion_pct="10")
+    response = client.get(
+        "/bi-plus/escenarios/comparar", headers=headers, params=[("ref", a["id"]), ("ref", b["id"])]
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    first, second = body["columnas"]
+    # Ventas 10.000, coste 4.000 y personal 2.000 (2.200 con +10 %): EBITDA 4.000 o 3.800 al mes.
+    assert first["metricas"]["ebitda"] == "48000.00" and second["metricas"]["ebitda"] == "45600.00"
+    assert second["diferencia"]["ebitda"] == "-2400.00" and first["diferencia"]["ebitda"] == "0.00"
+    assert body["supuestos_que_difieren"] == ["personal_variacion_pct"]
+    assert body["horizonte_comun"] == 12 and len(first["serie_caja"]) == 12
+    assert body["etiqueta"] == "SIMULACIÓN — NO REAL" and "probabilidades" in body["nota"]
+
+
+def test_comparar_usa_el_horizonte_comun_y_acepta_versiones_concretas(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    base_id = freeze(client, headers).json()["id"]
+    a = scenario(client, headers, base_id, "Largo")
+    b = scenario(client, headers, base_id, "Corto", horizonte=6)
+    client.post(
+        f"/bi-plus/escenarios/{a['id']}/versiones", headers=headers,
+        json={"supuestos": {"horizonte": 24}, "motivo": "Probar a dos años"},
+    )  # fmt: skip
+    refs = [("ref", f"{a['id']}:1"), ("ref", str(b["id"])), ("ref", f"{a['id']}:2")]
+    body = client.get("/bi-plus/escenarios/comparar", headers=headers, params=refs).json()
+    assert body["horizonte_comun"] == 6 and len(body["meses"]) == 6
+    assert body["columnas"][0]["metricas"]["ebitda"] == "24000.00"  # 6 meses a 4.000
+    assert [c["version"] for c in body["columnas"]] == [1, 1, 2]
+
+
+def test_comparar_rechaza_bases_distintas_y_numeros_de_versiones_invalidos(
+    api: tuple[Ledger, TestClient, dict[str, str]],
+) -> None:
+    _, client, headers = api
+    first_base = freeze(client, headers).json()["id"]
+    second_base = freeze(client, headers).json()["id"]
+    a = scenario(client, headers, first_base, "En la primera")
+    b = scenario(client, headers, second_base, "En la segunda")
+    get = client.get
+    url = "/bi-plus/escenarios/comparar"
+    other = get(url, headers=headers, params=[("ref", a["id"]), ("ref", b["id"])])
+    assert other.status_code == 422 and "misma base" in other.json()["detail"]
+    assert get(url, headers=headers, params=[("ref", a["id"])]).status_code == 422
+    four = [("ref", a["id"])] * 4
+    assert get(url, headers=headers, params=four).status_code == 422
+    same = [("ref", a["id"]), ("ref", f"{a['id']}:1")]
+    assert get(url, headers=headers, params=same).status_code == 422
+    junk = [("ref", "x"), ("ref", a["id"])]
+    assert get(url, headers=headers, params=junk).status_code == 422
+    missing = [("ref", a["id"]), ("ref", f"{a['id']}:7")]
+    assert get(url, headers=headers, params=missing).status_code == 404
