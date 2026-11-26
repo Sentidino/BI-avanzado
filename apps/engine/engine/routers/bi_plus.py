@@ -938,11 +938,97 @@ def create_scenario(tenant: TenantId, db: Db, body: ScenarioBody) -> dict[str, A
         raise _raise(error) from error
 
 
-@router.get("/escenarios/{scenario_id}")
-def scenario_detail(tenant: TenantId, db: Db, scenario_id: int) -> dict[str, Any]:
+class ScenarioVersionBody(BaseModel):
+    supuestos: dict[str, Any] = Field(default_factory=dict)
+    motivo: str = Field(min_length=3, max_length=500)
+    user_id: str | None = None
+
+
+class ScenarioCloneBody(BaseModel):
+    nombre: str = Field(min_length=3, max_length=120)
+    version: int | None = Field(default=None, ge=1)
+    user_id: str | None = None
+
+
+def _scenario_refs(raw: list[str]) -> list[tuple[int, int | None]]:
+    """«3» (última versión) o «3:2» (versión 2 del escenario 3)."""
+    refs: list[tuple[int, int | None]] = []
+    for item in raw:
+        head, _, tail = item.partition(":")
+        if not head.isdigit() or (tail and not tail.isdigit()):
+            raise HTTPException(status_code=422, detail=f"Referencia no válida: «{item}».")
+        refs.append((int(head), int(tail) if tail else None))
+    return refs
+
+
+@router.get("/escenarios/comparar")
+def scenario_compare(
+    tenant: TenantId, db: Db, ref: Annotated[list[str], Query()]
+) -> dict[str, Any]:
+    """Compara de 2 a 3 versiones de escenarios de la misma base."""
     try:
-        return escenarios.get_scenario(db, tenant, scenario_id)
+        return escenarios.compare(db, tenant, _scenario_refs(ref))
     except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.get("/escenarios/{scenario_id}")
+def scenario_detail(
+    tenant: TenantId, db: Db, scenario_id: int, version: Annotated[int | None, Query(ge=1)] = None
+) -> dict[str, Any]:
+    try:
+        return escenarios.get_scenario(db, tenant, scenario_id, version)
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.get("/escenarios/{scenario_id}/versiones")
+def scenario_versions(tenant: TenantId, db: Db, scenario_id: int) -> dict[str, Any]:
+    try:
+        return {"versiones": escenarios.list_versions(db, tenant, scenario_id)}
+    except audit.AuditError as error:
+        raise _raise(error) from error
+
+
+@router.post("/escenarios/{scenario_id}/versiones")
+def add_scenario_version(
+    tenant: TenantId, db: Db, scenario_id: int, body: ScenarioVersionBody
+) -> dict[str, Any]:
+    """Revisión nueva con otros supuestos; una versión publicada no se modifica."""
+    try:
+        result = escenarios.add_version(
+            db,
+            tenant,
+            scenario_id,
+            body.supuestos,
+            body.motivo,
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+@router.post("/escenarios/{scenario_id}/clonar")
+def clone_scenario(
+    tenant: TenantId, db: Db, scenario_id: int, body: ScenarioCloneBody
+) -> dict[str, Any]:
+    """Escenario nuevo sobre la misma base, con los supuestos de una versión del original."""
+    try:
+        result = escenarios.clone(
+            db,
+            tenant,
+            scenario_id,
+            body.nombre,
+            body.version,
+            uuid.UUID(body.user_id) if body.user_id else None,
+        )
+        db.commit()
+        return result
+    except audit.AuditError as error:
+        db.rollback()
         raise _raise(error) from error
 
 

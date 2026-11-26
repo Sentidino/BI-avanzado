@@ -800,9 +800,43 @@ export const scenarioDetailSchema = z.object({
   etiqueta: z.string(),
   base: scenarioBase,
   datos_posteriores: z.boolean(),
-  version: z.object({ numero: z.number(), hash_inputs: z.string(), modelo_version: z.string(), horizonte: z.number(), calculado: z.string() }),
+  version: z.object({ numero: z.number(), hash_inputs: z.string(), modelo_version: z.string(), horizonte: z.number(), calculado: z.string(), motivo: z.string().nullable(), es_ultima: z.boolean(), total: z.number() }),
+  sin_cambios: z.boolean().optional(),
   supuestos: z.record(z.string(), z.unknown()),
   resultados: scenarioResults,
   limitaciones: z.array(z.string()),
 });
 export type ScenarioDetail = z.infer<typeof scenarioDetailSchema>;
+
+export const scenarioVersionsSchema = z.object({
+  versiones: z.array(z.object({ numero: z.number(), hash_inputs: z.string(), modelo_version: z.string(), horizonte: z.number(), motivo: z.string().nullable(), calculado: z.string() })),
+});
+export type ScenarioVersions = z.infer<typeof scenarioVersionsSchema>;
+
+/** Comparación de 2 a 3 versiones de escenarios de la misma base, a un horizonte común. */
+export const scenarioCompareSchema = z.object({
+  etiqueta: z.string(),
+  base: z.object({ id: z.number(), nombre: z.string(), corte: z.string() }).passthrough(),
+  horizonte_comun: z.number(),
+  meses: z.array(z.string()),
+  metricas: z.array(z.object({ id: z.string(), nombre: z.string() })),
+  columnas: z.array(
+    z.object({
+      id: z.number(),
+      nombre: z.string(),
+      version: z.number(),
+      hash_inputs: z.string(),
+      horizonte: z.number(),
+      supuestos: z.record(z.string(), z.unknown()),
+      metricas: z.record(z.string(), decimal),
+      diferencia: z.record(z.string(), decimal),
+      mes_caja_minima: z.string(),
+      primer_deficit: z.string().nullable(),
+      serie_caja: z.array(decimal),
+      serie_resultado: z.array(decimal),
+    }),
+  ),
+  supuestos_que_difieren: z.array(z.string()),
+  nota: z.string(),
+});
+export type ScenarioCompare = z.infer<typeof scenarioCompareSchema>;

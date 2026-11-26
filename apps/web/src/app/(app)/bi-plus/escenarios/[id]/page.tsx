@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CloneForm, RevisionForm } from "@/components/bi-plus/scenario-forms";
 import { StatementTable, type StatementRow } from "@/components/bi-plus/statement-table";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getScenario } from "@/lib/bi-plus";
+import { getScenario, listScenarioVersions } from "@/lib/bi-plus";
+import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
 import { formatDate, formatEurosExact } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
@@ -56,13 +58,17 @@ const CASH: [string, string, boolean?][] = [
 const rows = (spec: [string, string, boolean?][], data: Record<string, string[]>): StatementRow[] =>
   spec.map(([id, label, strong]) => ({ id, label, values: data[id] ?? [], ...(strong ? { strong } : {}) }));
 
-async function Scenario({ params }: { params: Promise<{ id: string }> }) {
+async function Scenario({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ version?: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
+  const wanted = Number((await search).version);
+  const version = Number.isInteger(wanted) && wanted > 0 ? wanted : undefined;
   const user = await getCurrentUser();
-  const loaded = await attempt(getScenario(user.tenantId, id));
+  const [loaded, versions] = await Promise.all([attempt(getScenario(user.tenantId, id, version)), attempt(listScenarioVersions(user.tenantId, id))]);
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/escenarios" />;
   const data = loaded.data;
+  const canEdit = can(user.role, "escenarios.crear");
+  const defaults = Object.fromEntries(Object.entries(data.supuestos).map(([key, value]) => [key, typeof value === "string" || typeof value === "number" ? value : undefined]));
   const r = data.resultados;
   return (
     <div className="grid gap-8">
@@ -72,6 +78,17 @@ async function Scenario({ params }: { params: Promise<{ id: string }> }) {
           Base «{data.base.nombre}» congelada a {formatDate(data.base.corte)}, versión {data.version.numero}, calculada el {formatDate(data.version.calculado)}. Huella de las entradas {data.version.hash_inputs.slice(0, 12)}, modelo {data.version.modelo_version}.
         </AlertDescription>
       </Alert>
+      {!data.version.es_ultima ? (
+        <Alert>
+          <AlertTitle>Estás viendo una versión anterior</AlertTitle>
+          <AlertDescription>
+            Es la versión {data.version.numero} de {data.version.total}. Las versiones publicadas no se modifican.{" "}
+            <Link href={`/bi-plus/escenarios/${data.id}`} className="font-medium underline underline-offset-4">
+              Ver la última
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {data.datos_posteriores ? (
         <Alert>
           <AlertTitle>Hay datos posteriores a la base</AlertTitle>
@@ -122,6 +139,40 @@ async function Scenario({ params }: { params: Promise<{ id: string }> }) {
         </p>
       </section>
 
+      <section aria-labelledby="versiones" className="grid gap-3">
+        <SectionTitle id="versiones" title="Versiones" lead="Cada revisión de los supuestos es una versión nueva, con su motivo y su huella. Puedes ver cualquiera o compararlas." />
+        {versions.ok ? (
+          <ul className="grid gap-2">
+            {versions.data.versiones.map((item) => (
+              <li key={item.numero} className="rounded-xl border bg-card p-4 text-[13px]">
+                <Link href={`/bi-plus/escenarios/${data.id}?version=${item.numero}`} className="font-medium underline underline-offset-4">
+                  Versión {item.numero}
+                </Link>
+                <span className="ml-2 text-muted-foreground">
+                  {formatDate(item.calculado)} · {item.horizonte} meses · huella {item.hash_inputs.slice(0, 12)}
+                  {item.motivo ? ` · ${item.motivo}` : " · versión inicial"}
+                </span>
+                {item.numero !== data.version.numero ? (
+                  <Link href={`/bi-plus/escenarios/comparar?ref=${data.id}:${data.version.numero}&ref=${data.id}:${item.numero}`} className="ml-3 underline underline-offset-4">
+                    Comparar con la {data.version.numero}
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-muted-foreground">No se han podido cargar las versiones: {versions.error}</p>
+        )}
+      </section>
+
+      {canEdit ? (
+        <section aria-labelledby="revisar" className="grid gap-4 rounded-xl border bg-card p-5">
+          <SectionTitle id="revisar" title="Revisar los supuestos" lead={`Parte de los supuestos de la versión ${data.version.numero}. Calcular crea una versión nueva: la actual no se modifica. Si dejas los mismos supuestos, no se crea nada.`} />
+          <RevisionForm id={data.id} defaults={defaults} />
+          <CloneForm id={data.id} version={data.version.numero} />
+        </section>
+      ) : null}
+
       <section aria-labelledby="supuestos" className="grid gap-3">
         <SectionTitle id="supuestos" title="Ficha de supuestos" lead={`Ritmo de partida: ventas de ${formatEurosExact(r.ritmo_base.ventas_mensuales)} al mes y margen bruto del ${r.ritmo_base.margen_bruto_pct} % (media de ${r.ritmo_base.meses.join(", ")}).`} />
         <ul className="grid gap-2">
@@ -144,7 +195,7 @@ async function Scenario({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function Page({ params }: { params: Promise<{ id: string }> }) {
+export default function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ version?: string }> }) {
   return (
     <div className="grid gap-6">
       <PageHeader title="Escenario" lead="Cuenta de resultados, balance y caja proyectados sobre una base real congelada." />
@@ -152,7 +203,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         Volver a los escenarios
       </Link>
       <Suspense fallback={<DashboardSkeleton />}>
-        <Scenario params={params} />
+        <Scenario params={params} search={searchParams} />
       </Suspense>
     </div>
   );

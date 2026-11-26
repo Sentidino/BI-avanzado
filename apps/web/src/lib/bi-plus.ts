@@ -19,6 +19,10 @@ import {
   scenarioBasesSchema,
   scenarioListSchema,
   scenarioDetailSchema,
+  scenarioVersionsSchema,
+  scenarioCompareSchema,
+  type ScenarioVersions,
+  type ScenarioCompare,
   type ScenarioBases,
   type ScenarioList,
   type ScenarioDetail,
@@ -348,9 +352,33 @@ export async function listScenarios(tenantId: string): Promise<ScenarioList> {
   return parse(scenarioListSchema, await engineFetch("/bi-plus/escenarios", { tenantId }), "los escenarios");
 }
 
-export async function getScenario(tenantId: string, id: number): Promise<ScenarioDetail> {
+export async function getScenario(tenantId: string, id: number, version?: number): Promise<ScenarioDetail> {
   await requireModuleData("bi_plus");
-  return parse(scenarioDetailSchema, await engineFetch(`/bi-plus/escenarios/${id}`, { tenantId, timeoutMs: 30_000 }), "el escenario");
+  const query = version !== undefined ? `?version=${version}` : "";
+  return parse(scenarioDetailSchema, await engineFetch(`/bi-plus/escenarios/${id}${query}`, { tenantId, timeoutMs: 30_000 }), "el escenario");
+}
+
+export async function listScenarioVersions(tenantId: string, id: number): Promise<ScenarioVersions> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioVersionsSchema, await engineFetch(`/bi-plus/escenarios/${id}/versiones`, { tenantId }), "las versiones del escenario");
+}
+
+export async function addScenarioVersion(tenantId: string, userId: string, id: number, body: Record<string, unknown>): Promise<ScenarioDetail> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioDetailSchema, await engineFetch(`/bi-plus/escenarios/${id}/versiones`, { tenantId, method: "POST", body: { ...body, user_id: userId }, timeoutMs: 60_000 }), "la revisión del escenario");
+}
+
+export async function cloneScenario(tenantId: string, userId: string, id: number, body: Record<string, unknown>): Promise<ScenarioDetail> {
+  await requireModuleData("bi_plus");
+  return parse(scenarioDetailSchema, await engineFetch(`/bi-plus/escenarios/${id}/clonar`, { tenantId, method: "POST", body: { ...body, user_id: userId }, timeoutMs: 60_000 }), "la copia del escenario");
+}
+
+/** `refs`: «3» (última versión) o «3:2» (versión 2 del escenario 3). */
+export async function compareScenarios(tenantId: string, refs: string[]): Promise<ScenarioCompare> {
+  await requireModuleData("bi_plus");
+  const params = new URLSearchParams();
+  for (const ref of refs) params.append("ref", ref);
+  return parse(scenarioCompareSchema, await engineFetch(`/bi-plus/escenarios/comparar?${params}`, { tenantId, timeoutMs: 30_000 }), "la comparación de escenarios");
 }
 
 export async function createScenarioBase(tenantId: string, userId: string, body: ActionInput): Promise<void> {
