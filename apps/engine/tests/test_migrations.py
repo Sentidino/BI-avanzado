@@ -188,3 +188,15 @@ def test_sin_sincronizar_las_consultas_devuelven_vacio_y_no_500(
     )
     assert by_company.status_code == 200, by_company.text
     assert by_company.json()["filas"] == []
+
+
+def test_el_rol_asesoria_se_admite_y_los_desconocidos_no(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    insert_user = text(
+        "INSERT INTO users (tenant_id, email, name, password_hash, role) "
+        "VALUES (:t, :e, 'Prueba', 'x', :r)"
+    )
+    with engine.begin() as conn:
+        conn.execute(insert_user, {"t": tenant, "e": "asesoria@prueba.es", "r": "asesoria"})
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(insert_user, {"t": tenant, "e": "otro@prueba.es", "r": "superusuario"})

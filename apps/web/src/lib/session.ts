@@ -1,3 +1,4 @@
+import { can, type Capability } from "@/lib/capabilities";
 import "server-only";
 
 import { redirect } from "next/navigation";
@@ -24,6 +25,13 @@ export const getCurrentUser = cache(async (): Promise<AppUser> => {
 export async function requireRole(minimum: Role): Promise<AppUser> {
   const user = await getCurrentUser();
   if (!hasRole(user.role, minimum)) redirect("/sin-permiso");
+  return user;
+}
+
+/** Exige una capacidad concreta (ver `lib/capabilities`). */
+export async function requireCapability(capability: Capability): Promise<AppUser> {
+  const user = await getCurrentUser();
+  if (!can(user.role, capability)) redirect("/sin-permiso");
   return user;
 }
 

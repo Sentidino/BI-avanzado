@@ -3,7 +3,7 @@ import "server-only";
 import { audit } from "@/lib/audit";
 import { query, transaction } from "@/lib/db";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/password";
-import { effectiveModules, parseModules, type ConfigurableRole, type Module } from "@/lib/modules";
+import { CONFIGURABLE_ROLES, effectiveModules, parseModules, type ConfigurableRole, type Module } from "@/lib/modules";
 import { isRole, type Role } from "@/lib/roles";
 
 export type AppUser = {
@@ -277,7 +277,7 @@ export async function roleModules(tenantId: string): Promise<Partial<Record<Conf
   const result: Partial<Record<ConfigurableRole, Module[]>> = {};
   for (const row of rows) {
     const modules = parseModules(row.modules);
-    if (modules && (row.role === "lector" || row.role === "cliente_admin")) result[row.role] = modules;
+    if (modules && (CONFIGURABLE_ROLES as readonly string[]).includes(row.role)) result[row.role as ConfigurableRole] = modules;
   }
   return result;
 }

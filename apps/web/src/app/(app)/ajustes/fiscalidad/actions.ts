@@ -7,7 +7,7 @@ import { saveTaxSettings } from "@/lib/bi-plus";
 import { TERRITORIES } from "@/lib/bi-plus-labels";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
-import { requireRole } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 export type TaxSettingsState = { ok: boolean; message: string } | null;
 
@@ -15,7 +15,7 @@ export type TaxSettingsState = { ok: boolean; message: string } | null;
 const triState = (value: FormDataEntryValue | null): boolean | null => (value === "si" ? true : value === "no" ? false : null);
 
 export async function saveTaxSettingsAction(_previous: TaxSettingsState, form: FormData): Promise<TaxSettingsState> {
-  const user = await requireRole("cliente_admin");
+  const user = await requireCapability("fiscal.configurar");
   const territory = String(form.get("territorio") ?? "");
   if (territory && !(TERRITORIES as readonly string[]).includes(territory)) return { ok: false, message: "El territorio fiscal no es válido." };
   const settings = { territorio: territory || null, criterio_caja: triState(form.get("criterio_caja")), sii: triState(form.get("sii")), prorrata: triState(form.get("prorrata")) };

@@ -30,3 +30,21 @@ Cada punto es una rama y un pull request, con su migración encadenada a la ante
 
 - Acceso de red a boe.es y a la sede de la Agencia Tributaria, y nombre del revisor profesional, para cargar parámetros (D9).
 - Texto legal del consentimiento para enviar documentos a Claude (D11).
+
+## 05b-2 · Permisos por capacidad y rol de asesoría (hecho)
+
+Rol nuevo `asesoria` (migración 0037, que solo amplía los valores admitidos en `users.role`). En la escala lineal vale lo mismo que un lector: consulta y no administra. Lo que puede de más se decide por capacidad en `apps/web/src/lib/capabilities.ts`:
+
+| Capacidad | Administrador del cliente | Asesoría | Lector | Sentidiño |
+| :--- | :---: | :---: | :---: | :---: |
+| `fiscal.configurar` (territorio y régimen) | Sí | Sí | No | Sí |
+| `fiscal.cargar_declaracion` (se usará en 05b-6) | Sí | Sí | No | Sí |
+| `fiscal.verificar_regla` (crear, verificar y retirar reglas) | No | No | No | Sí |
+
+- Lo que ya existía (revisiones, hallazgos, plan de mejora, usuarios, ajustes) sigue con la escala lineal: la asesoría no lo gestiona.
+- Una capacidad no sustituye al acceso al módulo: se comprueban las dos cosas. Por defecto la asesoría ve Finanzas y Sentidiño BI+; el cliente puede cambiarlo en Ajustes > Usuarios.
+- La asesoría no tiene «Ajustes» en el menú; llega a Ajustes > Fiscalidad desde la pantalla de Fiscalidad y allí solo ve esa pestaña.
+- De paso: en el alta de usuario, «Los de su rol» muestra ahora los módulos del rol elegido (antes, siempre los del lector).
+
+Verificado: 6 pruebas unitarias de roles y capacidades; una prueba del motor (el rol se admite y uno desconocido no); y en el recorrido de extremo a extremo se crea una asesoría que entra, guarda el territorio fiscal, no ve el formulario de reglas y es rechazada en Usuarios y al crear acciones del plan.
+

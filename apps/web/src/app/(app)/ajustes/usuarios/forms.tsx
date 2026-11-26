@@ -24,14 +24,18 @@ function Result({ state }: { state: UserActionState }) {
 }
 
 /** Rol y ámbito de datos. El ámbito solo se ofrece a lectores: un administrador lo ve todo. */
-function RoleAndScope({ roles, role, scope, people, disabled }: { roles: Role[]; role: Role; scope: number | null; people: Salesperson[]; disabled?: boolean }) {
+function RoleAndScope({ roles, role, scope, people, disabled, onRole }: { roles: Role[]; role: Role; scope: number | null; people: Salesperson[]; disabled?: boolean; onRole?: (role: Role) => void }) {
   const [current, setCurrent] = useState(role);
   const known = scope === null || people.some((person) => person.id === scope);
   return (
     <>
       <label className="grid gap-1 text-[13px] font-medium">
         Rol
-        <select name="rol" value={current} onChange={(event) => setCurrent(event.target.value as Role)} disabled={disabled} className={field}>
+        <select name="rol" value={current} onChange={(event) => {
+            setCurrent(event.target.value as Role);
+            onRole?.(event.target.value as Role);
+          }}
+          disabled={disabled} className={field}>
           {roles.map((item) => (
             <option key={item} value={item}>
               {ROLE_LABELS[item]}
@@ -154,6 +158,7 @@ export function NewUserForm({ roles, people, roleModules }: { roles: Role[]; peo
   // Nombre y correo controlados: si el alta falla, se conservan para corregir. La contraseña no.
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("lector");
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="grid gap-1 text-[13px] font-medium">
@@ -169,8 +174,9 @@ export function NewUserForm({ roles, people, roleModules }: { roles: Role[]; peo
         <input name="password" type="password" required minLength={12} autoComplete="new-password" className={field} />
         <span className="font-normal text-muted-foreground">Al menos 12 caracteres.</span>
       </label>
-      <RoleAndScope roles={roles} role="lector" scope={null} people={people} />
-      <ModulesField own={null} roleModules={roleModules.lector} />
+      <RoleAndScope roles={roles} role="lector" scope={null} people={people} onRole={setRole} />
+      {/* «Los de su rol» son los del rol elegido, no siempre los del lector. */}
+      <ModulesField own={null} roleModules={role === "sentidino_admin" ? [] : roleModules[role]} disabled={role === "sentidino_admin"} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Creando…" : "Crear usuario"}

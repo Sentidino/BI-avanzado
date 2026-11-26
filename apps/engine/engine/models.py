@@ -26,7 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-ROLES = ("sentidino_admin", "cliente_admin", "lector")
+ROLES = ("sentidino_admin", "cliente_admin", "asesoria", "lector")
 
 
 class Base(DeclarativeBase):
@@ -91,7 +91,8 @@ class User(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "role IN ('sentidino_admin', 'cliente_admin', 'lector')", name="ck_users_role"
+            "role IN ('sentidino_admin', 'cliente_admin', 'asesoria', 'lector')",
+            name="ck_users_role",
         ),
         # El login es por email: único en toda la base, sin distinguir mayúsculas.
         Index("uq_users_email_lower", text("lower(email)"), unique=True),

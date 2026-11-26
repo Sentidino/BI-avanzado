@@ -1,0 +1,21 @@
+import type { Role } from "@/lib/roles";
+
+/**
+ * Permisos por capacidad (decisión D7). Lo que ya existía sigue con la escala lineal de roles;
+ * lo fiscal se decide aquí, porque la asesoría puede más que un lector y menos que un
+ * administrador. Una capacidad nunca sustituye al acceso al módulo: se comprueban las dos cosas.
+ */
+export const CAPABILITIES = {
+  /** Territorio y régimen fiscal del cliente. */
+  "fiscal.configurar": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Cargar o corregir una declaración presentada. */
+  "fiscal.cargar_declaracion": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Crear, verificar y retirar reglas normativas: solo Sentidiño, con revisor profesional. */
+  "fiscal.verificar_regla": ["sentidino_admin"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Capability = keyof typeof CAPABILITIES;
+
+export function can(role: Role, capability: Capability): boolean {
+  return (CAPABILITIES[capability] as readonly Role[]).includes(role);
+}
