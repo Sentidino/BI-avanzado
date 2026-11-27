@@ -8,11 +8,11 @@ import { InvoicesTable } from "@/components/dashboard/invoices-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getClientSummary } from "@/lib/clients";
+import { getClientDetail, getClientSummary } from "@/lib/clients";
 import { getCompanies, getInvoices, getKpis, getPendingSummary, getSeries, trendRange } from "@/lib/dashboard";
 import { attempt } from "@/lib/engine";
 import { parseFilters } from "@/lib/filters";
-import { formatDate, formatEurosExact, formatValue } from "@/lib/format";
+import { formatDate, formatEurosExact, formatPercent, formatValue } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
 import { getCurrentUser } from "@/lib/session";
 
@@ -47,10 +47,11 @@ async function Client({ params, search }: { params: Promise<{ id: string }>; sea
       getPendingSummary(user.tenantId, { tipo: "venta", filtros: invoiceFilters, contactos: 1 }),
       getInvoices(user.tenantId, { ...pendingRequest, orden: "vencimiento", sentido: "asc", limite: 50 }),
       getInvoices(user.tenantId, { ...periodRequest, limite: 50 }),
+      getClientDetail(user.tenantId, id, state.range, state.company),
     ]),
   );
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={path} />;
-  const [companies, kpis, series, pending, pendingInvoices, periodInvoices] = loaded.data;
+  const [companies, kpis, series, pending, pendingInvoices, periodInvoices, detail] = loaded.data;
   const total = pending.total;
   return (
     <div className="grid gap-8">
@@ -149,6 +150,124 @@ async function Client({ params, search }: { params: Promise<{ id: string }>; sea
         )}
       </section>
 
+      <section aria-labelledby="peso" className="grid gap-3">
+        <SectionTitle id="peso" title="Peso en la facturación" lead="Cuánto representa este cliente entre los que han facturado en el periodo, con los abonos restados." />
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <div className="rounded-xl border bg-card p-4">
+            <dt className="text-muted-foreground">Posición</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.ranking.posicion === null ? "Sin facturación neta en el periodo" : `n.º ${detail.ranking.posicion} de ${detail.ranking.de}`}</dd>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <dt className="text-muted-foreground">Peso sobre el total</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.ranking.peso_pct === null ? "—" : formatPercent(detail.ranking.peso_pct)}</dd>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <dt className="text-muted-foreground">Facturación neta del cliente</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{formatEurosExact(detail.ranking.facturacion)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="abonos" className="grid gap-3">
+        <SectionTitle id="abonos" title="Abonos y devoluciones" lead="Facturas rectificativas del periodo y cuánto suponen sobre lo facturado." />
+        {detail.abonos.facturas === 0 ? (
+          <p className="text-[13px] text-muted-foreground">No hay abonos de este cliente en el periodo.</p>
+        ) : (
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div className="rounded-xl border bg-card p-4">
+              <dt className="text-muted-foreground">Abonos</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.abonos.facturas}</dd>
+            </div>
+            <div className="rounded-xl border bg-card p-4">
+              <dt className="text-muted-foreground">Importe abonado</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">{formatEurosExact(detail.abonos.importe)}</dd>
+            </div>
+            <div className="rounded-xl border bg-card p-4">
+              <dt className="text-muted-foreground">Sobre lo facturado</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.abonos.pct_sobre_facturado === null ? "—" : formatPercent(detail.abonos.pct_sobre_facturado)}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
+
+      <section aria-labelledby="productos" className="grid gap-3">
+        <SectionTitle id="productos" title="Qué compra" lead="Ventas por producto a partir de las líneas de ingresos publicadas, con los abonos restados. El margen solo sale donde el coste de ventas está vinculado al producto." />
+        {detail.productos.filas.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">No hay ventas de este cliente en el periodo.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full min-w-max border-collapse text-[13px] tabular-nums">
+              <caption className="sr-only">Ventas del cliente por producto</caption>
+              <thead>
+                <tr className="border-b text-muted-foreground">
+                  {["Producto", "Ventas", "Cantidad", "Peso", "Coste", "Margen"].map((label, index) => (
+                    <th key={label} scope="col" className={index === 0 ? "px-3 py-2 text-left font-medium" : "px-3 py-2 text-right font-medium"}>
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {detail.productos.filas.map((product) => (
+                  <tr key={product.producto_id ?? "sin-producto"} className="border-b last:border-0">
+                    <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                      {product.producto}
+                    </th>
+                    <td className="px-3 py-1.5 text-right">{formatEurosExact(product.ventas)}</td>
+                    <td className="px-3 py-1.5 text-right">{product.cantidad}</td>
+                    <td className="px-3 py-1.5 text-right">{product.peso_pct === null ? "—" : formatPercent(product.peso_pct)}</td>
+                    <td className="px-3 py-1.5 text-right">{product.coste === null ? <span className="text-muted-foreground">sin coste vinculado</span> : formatEurosExact(product.coste)}</td>
+                    <td className="px-3 py-1.5 text-right">{product.margen === null ? <span className="text-muted-foreground">No evaluable</span> : `${formatEurosExact(product.margen)}${product.margen_pct === null ? "" : ` (${formatPercent(product.margen_pct)})`}`}</td>
+                  </tr>
+                ))}
+                {detail.productos.otros ? (
+                  <tr className="border-b last:border-0 text-muted-foreground">
+                    <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                      Otros {detail.productos.otros.productos} productos
+                    </th>
+                    <td className="px-3 py-1.5 text-right">{formatEurosExact(detail.productos.otros.ventas)}</td>
+                    <td className="px-3 py-1.5 text-right">—</td>
+                    <td className="px-3 py-1.5 text-right">{detail.productos.otros.peso_pct === null ? "—" : formatPercent(detail.productos.otros.peso_pct)}</td>
+                    <td className="px-3 py-1.5 text-right">—</td>
+                    <td className="px-3 py-1.5 text-right">—</td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="margen" className="grid gap-3">
+        <SectionTitle id="margen" title="Margen del cliente" lead="Ventas menos el coste de ventas vinculado a los productos de este cliente. Solo cuentan los productos con coste; si no lo hay, no se inventa un margen." />
+        {detail.margen.evaluable ? (
+          <>
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-xl border bg-card p-4">
+                <dt className="text-muted-foreground">Margen</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.margen.margen === null ? "—" : formatEurosExact(detail.margen.margen)}</dd>
+              </div>
+              <div className="rounded-xl border bg-card p-4">
+                <dt className="text-muted-foreground">Margen sobre las ventas con coste</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.margen.margen_pct === null ? "—" : formatPercent(detail.margen.margen_pct)}</dd>
+              </div>
+              <div className="rounded-xl border bg-card p-4">
+                <dt className="text-muted-foreground">Cobertura de coste</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{detail.margen.cobertura_pct === null ? "—" : formatPercent(detail.margen.cobertura_pct)}</dd>
+              </div>
+            </dl>
+            <p className="text-[13px] text-muted-foreground">
+              El {detail.margen.cobertura_pct === null ? "—" : formatPercent(detail.margen.cobertura_pct)} de las ventas ({formatEurosExact(detail.margen.ventas_con_coste)} de {formatEurosExact(detail.margen.ventas)}) tiene un coste de ventas vinculado. El margen es solo de esa parte; si el coste vinculado es solo una parte del real, el margen sale sobrestimado.
+            </p>
+          </>
+        ) : (
+          <Alert>
+            <AlertTitle>Margen no evaluable</AlertTitle>
+            <AlertDescription>{detail.margen.motivo}</AlertDescription>
+          </Alert>
+        )}
+      </section>
+
       <section aria-labelledby="facturas" className="grid gap-3">
         <SectionTitle id="facturas" title="Facturas del periodo" lead="Las facturas de venta emitidas a este cliente en el periodo. El número de cada factura abre la factura en Odoo; la tabla se puede ordenar, buscar y exportar a Excel." />
         <InvoicesTable key={JSON.stringify(["e", state.range, invoiceFilters])} initial={periodInvoices} request={periodRequest} name={`cliente-${id}-${state.range.desde}-${state.range.hasta}`} />
@@ -157,7 +276,7 @@ async function Client({ params, search }: { params: Promise<{ id: string }>; sea
       <Alert>
         <AlertTitle>Qué falta en esta ficha</AlertTitle>
         <AlertDescription>
-          Los productos que compra, los abonos, su peso y posición entre los clientes, y el margen con su cobertura de coste llegan en la siguiente entrega. El plazo real de cobro no se puede calcular todavía: la sincronización con Odoo no copia los pagos; mientras tanto se muestran los días que lleva vencido lo pendiente.
+          El plazo real de cobro no se puede calcular todavía: la sincronización con Odoo no copia los pagos ni las conciliaciones; mientras tanto se muestran los días que lleva vencido lo pendiente. Está previsto sincronizarlos y cruzarlos con el banco.
         </AlertDescription>
       </Alert>
       <p className="text-[13px] text-muted-foreground">Las cifras salen del motor sobre la copia de Odoo en PostgreSQL, no de Odoo en vivo.</p>

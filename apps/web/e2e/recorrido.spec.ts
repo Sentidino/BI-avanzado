@@ -136,6 +136,10 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(page.getByRole("heading", { name: "Evolución de la facturación" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Lo que debe hoy" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Facturas del periodo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Peso en la facturación" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Abonos y devoluciones" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Qué compra" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Margen del cliente" })).toBeVisible();
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   // Una búsqueda sin coincidencias lo dice, sin error.
   await page.goto("/clientes/buscar?q=zzzz-no-existe");

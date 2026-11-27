@@ -135,3 +135,190 @@ def client_summary(
     found = search_clients(db, tenant, "", 1, today, salesperson, only=client)
     rows: list[dict[str, Any]] = found["clientes"]
     return rows[0] if rows else None
+
+
+MAX_PRODUCTS = 15
+ZERO = Decimal(0)
+
+
+def _pct(part: Decimal, whole: Decimal) -> str | None:
+    """Porcentaje a dos decimales, o None si no hay con qué compararlo (nunca un 0 inventado)."""
+    if whole <= 0:
+        return None
+    return money(part / whole * 100)
+
+
+def client_detail(
+    db: Session,
+    tenant: uuid.UUID,
+    client: int,
+    start: date,
+    end: date,
+    company: int | None = None,
+    salesperson: int | None = None,
+) -> dict[str, Any]:
+    """Productos, abonos, peso y posición, y margen de un cliente en un periodo.
+
+    Todo sale de la copia de PostgreSQL. `salesperson` limita las facturas a las de un comercial
+    (el ámbito de su cartera): el ranking se hace entre los clientes que ve, no entre todos.
+
+    El margen **solo** cuenta los productos con coste de ventas vinculado a este cliente en el
+    periodo. Sin ninguno es «no evaluable»: nunca se muestra un margen del 100 % por un coste que
+    no está contabilizado con el producto. La cobertura dice qué parte de las ventas lo tiene.
+    """
+    params: dict[str, Any] = {
+        "t": tenant,
+        "client": client,
+        "start": start,
+        "end": end,
+        "company": company,
+        "sales": salesperson,
+    }
+    ranking_row = db.execute(
+        text(
+            "WITH base AS ("
+            "  SELECT f.contacto_id, sum(f.base) AS base FROM mart.fact_facturas f"
+            "   WHERE f.tenant_id = :t AND f.tipo = 'venta' AND f.contacto_id IS NOT NULL"
+            "     AND f.fecha BETWEEN :start AND :end"
+            "     AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
+            "     AND (CAST(:sales AS bigint) IS NULL OR f.comercial_id = :sales)"
+            "   GROUP BY f.contacto_id) "
+            "SELECT (SELECT base FROM base WHERE contacto_id = :client),"
+            "       (SELECT count(*) FROM base WHERE base > 0),"
+            "       (SELECT count(*) + 1 FROM base WHERE base >"
+            "          (SELECT base FROM base WHERE contacto_id = :client)),"
+            "       (SELECT coalesce(sum(base), 0) FROM base)"
+        ),
+        params,
+    ).one()
+    mine = Decimal(ranking_row[0]) if ranking_row[0] is not None else None
+    ranked = int(ranking_row[1])
+    total = Decimal(ranking_row[3])
+    in_ranking = mine is not None and mine > 0
+    ranking = {
+        "facturacion": money(mine or ZERO),
+        "total_clientes": money(total),
+        "peso_pct": _pct(mine, total) if mine is not None and mine > 0 else None,
+        "posicion": int(ranking_row[2]) if in_ranking else None,
+        "de": ranked,
+    }
+
+    refunds = db.execute(
+        text(
+            "SELECT count(*) FILTER (WHERE f.rectificativa),"
+            "       coalesce(sum(f.base) FILTER (WHERE f.rectificativa), 0),"
+            "       coalesce(sum(f.base) FILTER (WHERE NOT f.rectificativa), 0)"
+            "  FROM mart.fact_facturas f"
+            " WHERE f.tenant_id = :t AND f.tipo = 'venta' AND f.contacto_id = :client"
+            "   AND f.fecha BETWEEN :start AND :end"
+            "   AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
+            "   AND (CAST(:sales AS bigint) IS NULL OR f.comercial_id = :sales)"
+        ),
+        params,
+    ).one()
+    gross = Decimal(refunds[2])
+    credit = Decimal(refunds[1])
+    credits = {
+        "facturas": int(refunds[0]),
+        "importe": money(credit),
+        "facturado_bruto": money(gross),
+        "pct_sobre_facturado": _pct(-credit, gross) if refunds[0] else None,
+    }
+
+    lines = db.execute(
+        text(
+            "SELECT l.product_id, al.linea, sum(l.balance),"
+            "       sum(COALESCE(l.quantity, 0) * CASE WHEN m.move_type = 'out_refund'"
+            "                                         THEN -1 ELSE 1 END), count(*)"
+            "  FROM raw.account_move_line l"
+            "  JOIN account_lines al ON al.tenant_id = l.tenant_id"
+            "   AND al.cuenta_id = l.account_id AND al.linea IN ('ingresos', 'coste_ventas')"
+            "  JOIN raw.account_move m ON m.tenant_id = l.tenant_id AND m.odoo_id = l.move_id"
+            " WHERE l.tenant_id = :t AND l.parent_state = 'posted'"
+            "   AND l.date BETWEEN :start AND :end"
+            "   AND COALESCE(m.commercial_partner_id, m.partner_id) = :client"
+            "   AND (CAST(:company AS bigint) IS NULL OR l.company_id = :company)"
+            "   AND (CAST(:sales AS bigint) IS NULL OR m.invoice_user_id = :sales)"
+            " GROUP BY l.product_id, al.linea"
+        ),
+        params,
+    ).all()
+    names: dict[int | None, str] = dict(
+        db.execute(
+            text("SELECT odoo_id, name FROM raw.product_product WHERE tenant_id = :t"),
+            {"t": tenant},
+        ).all()
+    )
+    sales: dict[int | None, Decimal] = {}
+    quantity: dict[int | None, Decimal] = {}
+    cost: dict[int | None, Decimal] = {}
+    cost_lines: dict[int | None, int] = {}
+    for product, line, balance, qty, count in lines:
+        if line == "ingresos":
+            sales[product] = sales.get(product, ZERO) - Decimal(balance)
+            quantity[product] = quantity.get(product, ZERO) + Decimal(qty)
+        else:
+            cost[product] = cost.get(product, ZERO) + Decimal(balance)
+            cost_lines[product] = cost_lines.get(product, 0) + int(count)
+    all_sales = sum(sales.values(), ZERO)
+    covered = [p for p in sales if cost_lines.get(p, 0) > 0]
+    covered_sales = sum((sales[p] for p in covered), ZERO)
+    covered_cost = sum((cost[p] for p in covered), ZERO)
+
+    def row(product: int | None) -> dict[str, Any]:
+        has_cost = cost_lines.get(product, 0) > 0
+        margin = sales.get(product, ZERO) - cost.get(product, ZERO) if has_cost else None
+        return {
+            "producto_id": product,
+            "producto": names.get(product)
+            or (f"Producto {product}" if product else "Sin producto"),
+            "ventas": money(sales.get(product, ZERO)),
+            "cantidad": format(quantity.get(product, ZERO).normalize(), "f"),
+            "peso_pct": _pct(sales.get(product, ZERO), all_sales),
+            "coste": money(cost[product]) if has_cost else None,
+            "margen": None if margin is None else money(margin),
+            "margen_pct": None if margin is None else _pct(margin, sales[product]),
+            "con_coste": has_cost,
+        }
+
+    ordered = sorted(sales, key=lambda p: (-abs(sales[p]), names.get(p) or "", p or 0))
+    shown, rest = ordered[:MAX_PRODUCTS], ordered[MAX_PRODUCTS:]
+    products = {
+        "filas": [row(p) for p in shown],
+        "otros": None
+        if not rest
+        else {
+            "productos": len(rest),
+            "ventas": money(sum((sales[p] for p in rest), ZERO)),
+            "peso_pct": _pct(sum((sales[p] for p in rest), ZERO), all_sales),
+        },
+        "total_ventas": money(all_sales),
+    }
+    evaluable = bool(covered) and covered_sales > 0
+    margin = {
+        "evaluable": evaluable,
+        "ventas": money(all_sales),
+        "ventas_con_coste": money(covered_sales),
+        "cobertura_pct": _pct(covered_sales, all_sales),
+        "coste": money(covered_cost) if evaluable else None,
+        "margen": money(covered_sales - covered_cost) if evaluable else None,
+        "margen_pct": _pct(covered_sales - covered_cost, covered_sales) if evaluable else None,
+        "motivo": None
+        if evaluable
+        else "Ningún producto vendido a este cliente tiene coste de ventas vinculado en el"
+        " periodo: no se puede calcular el margen.",
+    }
+    return {
+        "periodo": {"desde": start.isoformat(), "hasta": end.isoformat()},
+        "ranking": ranking,
+        "abonos": credits,
+        "productos": products,
+        "margen": margin,
+        "notas": [
+            "El peso y la posición comparan la facturación neta (con abonos) entre los clientes"
+            " con facturas de venta en el periodo.",
+            "Las ventas por producto salen de las líneas de ingresos publicadas.",
+            "El margen solo cuenta los productos con coste de ventas vinculado a este cliente; si"
+            " el coste vinculado es solo una parte del real, el margen sale sobrestimado.",
+        ],
+    }

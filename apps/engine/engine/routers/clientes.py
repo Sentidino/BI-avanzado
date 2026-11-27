@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from engine.reports.clientes import MAX_LIMIT, client_summary, search_clients
+from engine.reports.clientes import MAX_LIMIT, client_detail, client_summary, search_clients
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/clientes", tags=["clientes"])
@@ -35,3 +35,21 @@ def summary(
     if found is None:
         raise HTTPException(status_code=404, detail="Ese cliente no existe o no tiene facturas.")
     return found
+
+
+@router.get("/{client_id}/detalle")
+def detail(
+    client_id: int,
+    tenant: TenantId,
+    db: Db,
+    desde: date,
+    hasta: date,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    comercial: Annotated[int | None, Query(ge=0)] = None,
+) -> dict[str, Any]:
+    """Productos, abonos, peso y posición y margen de un cliente. 404 si no está en su ámbito."""
+    if desde > hasta:
+        raise HTTPException(status_code=422, detail="La fecha de inicio es posterior a la final.")
+    if client_summary(db, tenant, client_id, date.today(), comercial) is None:
+        raise HTTPException(status_code=404, detail="Ese cliente no existe o no tiene facturas.")
+    return client_detail(db, tenant, client_id, desde, hasta, empresa, comercial)

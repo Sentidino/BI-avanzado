@@ -45,6 +45,20 @@ métricas de la ficha admiten ese filtro.
   exportable a Excel).
 - **Facturas del periodo**, con la misma tabla.
 
+## Peso, abonos, productos y margen (`GET /clientes/{id}/detalle?desde=&hasta=&empresa=&comercial=`)
+
+- **Peso y posición:** facturación neta del cliente (con abonos) frente al total de los clientes con
+  facturas de venta en el periodo. Posición solo si su facturación neta es positiva. Con ámbito
+  comercial, el ranking es entre los clientes de su cartera.
+- **Abonos:** número de rectificativas, importe y porcentaje sobre lo facturado en bruto.
+- **Qué compra:** ventas por producto de las líneas de ingresos publicadas, con los abonos
+  restados, cantidad y peso; los 15 primeros y el resto agrupado. Sin producto sale como «Sin
+  producto».
+- **Margen:** ventas menos coste de ventas, **solo de los productos con coste vinculado a este
+  cliente en el periodo**. La cobertura dice qué parte de las ventas lo tiene y el margen se
+  calcula sobre esa parte. Sin ningún producto con coste, «no evaluable» con su motivo: nunca un
+  margen del 100 %. Si el coste vinculado es solo parte del real, el margen sale sobrestimado.
+
 ## Qué no se puede calcular todavía
 
 - **Plazo real de cobro por cliente.** El periodo medio de cobro (DSO) del catálogo es de toda la
@@ -52,8 +66,8 @@ métricas de la ficha admiten ese filtro.
   no se sabe cuándo se cobró cada factura. En su lugar se muestran los días que lleva vencido lo
   pendiente. Calcularlo de verdad exige sincronizar los pagos de Odoo (decisión de alcance).
 
-## Qué falta (CLI-2b, CLI-3 y CLI-4)
+## Qué falta
 
-Los productos que compra, los abonos, el peso y la posición entre los clientes, y el margen del
-cliente (solo con coste vinculado y con su cobertura a la vista); después, el análisis de experto
-con la IA y el riesgo de cobro, y la exportación a Excel y PDF.
+El análisis de experto con la IA y el riesgo de cobro (CLI-3), la exportación a Excel y PDF
+(CLI-4) y, con la sincronización de pagos y su cruce con el banco (PAG-1 a PAG-4), el plazo real
+de cobro y los desajustes entre Odoo y el banco.
