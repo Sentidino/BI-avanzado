@@ -253,6 +253,7 @@ type Context = {
   decisions: CashflowDecision[];
   /** Datos de los bloques de BI+ del informe, por identificador de elemento. */
   biPlus: Map<string, BlockResult>;
+  slug: string;
 };
 
 /** Enlace de un destino configurado: un ancla de esta página u otra página con los mismos filtros. */
@@ -601,7 +602,7 @@ function Element({ element, data, context }: { element: ReportElement; data: Loa
       return <Decisions element={element} context={context} />;
     case "bi_plus": {
       const result = context.biPlus.get(element.id);
-      return result ? <BiPlusBlockView element={element} result={result} /> : null;
+      return result ? <BiPlusBlockView element={element} result={result} slug={context.slug} /> : null;
     }
   }
 }
@@ -662,7 +663,7 @@ export async function ReportView({
         : Promise.resolve(null),
       Promise.all(elements.map((element) => loadSafely(tenantId, element, state, today))),
       biPlusElements.length
-        ? loadBiPlusBlocks(tenantId, biPlusElements, { desde: state.range.desde, hasta: state.range.hasta, company: state.company ?? undefined })
+        ? loadBiPlusBlocks(tenantId, biPlusElements, { desde: state.range.desde, hasta: state.range.hasta, company: state.company ?? undefined }, { slug: report.slug })
         : Promise.resolve(null),
     ]),
   );
@@ -712,7 +713,7 @@ export async function ReportView({
     also: dependents(key),
   }));
 
-  const context: Context = { path, state, today, labels, dependents, totals, decisions: cash?.informe?.decisiones ?? [], biPlus: biPlusBlocks };
+  const context: Context = { path, state, today, labels, dependents, totals, decisions: cash?.informe?.decisiones ?? [], biPlus: biPlusBlocks, slug: report.slug };
   const meta = data.find((item): item is Extract<Loaded, { tipo: "kpi" }> => item.tipo === "kpi")?.meta ?? fallbackMeta;
   const hasData =
     data.some(

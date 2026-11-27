@@ -11,6 +11,8 @@ export const RETENTION = {
   assistant_log: { months: 24, label: "Preguntas al asistente" },
   crm_call_preps: { months: 24, label: "Guiones de llamada preparados con Claude" },
   crm_ai_reports: { months: 24, label: "Lecturas de Claude de los informes comerciales" },
+  report_runs: { months: 24, label: "Registro de ejecuciones de informes de BI+" },
+  report_narratives: { months: 24, label: "Narrativas de informes de BI+ redactadas con Claude" },
   error_log: { months: 3, label: "Errores del servidor" },
 } as const;
 

@@ -37,7 +37,7 @@ describe("plantillas de informe de BI+", () => {
     }
   });
 
-  it("usan los seis bloques nuevos entre todas", () => {
+  it("usan los siete bloques nuevos entre todas", () => {
     const used = new Set(BI_PLUS_TEMPLATES.flatMap((template) => instantiateTemplate(template.id).elementos.flatMap((element) => (element.tipo === "bi_plus" ? [element.bloque] : []))));
     expect([...used].sort()).toEqual([...BI_PLUS_BLOCKS].sort());
   });

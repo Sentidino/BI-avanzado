@@ -3,11 +3,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+// El botón llama a una acción de servidor (con sesión): aquí solo importa que esté y con qué datos.
+vi.mock("@/components/reports/narrative-button", async () => {
+  const { createElement: h } = await import("react");
+  return { NarrativeButton: (props: { hasSaved: boolean; disabled?: string }) => h("button", { "data-narrative-button": props.hasSaved ? "again" : "first", disabled: Boolean(props.disabled) }, props.hasSaved ? "Volver a redactar" : "Redactar con Claude") };
+});
 
 import type { BlockResult, Coverage } from "@/lib/reports/bi-plus-blocks";
 import type { BiPlusElement } from "@/lib/reports/schema";
 
-import { BiPlusBlockView, coverageLine, NO_DIFFERENCES } from "./bi-plus-blocks";
+import { BiPlusBlockView, coverageLine, NARRATIVE_FOOTER, NO_DIFFERENCES } from "./bi-plus-blocks";
 
 const coverage = (extra: Partial<Coverage> = {}): Coverage => ({
   total: 20, implementados: 12, ejecutados: 12, conformes: 10, incidencias: 1, revision: 1, no_probado: 0, no_aplica: 0, sin_resultado: 8, hay_revision: true,
@@ -65,5 +70,72 @@ describe("pintado de los bloques de BI+", () => {
 
   it("la línea de cobertura sin revisión lo dice", () => {
     expect(coverageLine(coverage({ hay_revision: false }))).toContain("Todavía no se ha ejecutado ninguna revisión");
+  });
+});
+
+describe("pintado de la narrativa", () => {
+  const SCOPE = { desde: "2026-01-01", hasta: "2026-12-31" };
+  const content = {
+    narrativa: {
+      gerencia: {
+        resumen: { texto: "Se han ejecutado 12 de 20 controles.", evidencias: ["cobertura", "hallazgo:12"] },
+        puntos: [{ hecho: "El hallazgo 12 suma 12.500,00 €.", significado: "Puede distorsionar los ingresos.", abrir: "/bi-plus/hallazgos/12", responsable: null, evidencias: ["hallazgo:12", "control:P01"] }],
+        decision: { texto: "Priorizar el hallazgo 12.", evidencias: ["hallazgo:12"] },
+      },
+      anexo: { notas: [{ texto: "El control P01 tiene una incidencia.", evidencias: ["control:P01"] }], limitaciones: ["8 controles sin resultado."] },
+    },
+    suprimidos: [{ donde: "Punto 2 para gerencia", motivo: "Incluye una cifra que no está en los datos del informe o la da con otra unidad." }],
+  };
+  const saved = { id: "1", contenido: content, corte: "2026-10-31", huella: "a".repeat(64), creado: "2026-11-29T10:00:00.000Z", autor: "Ana Gómez", model: "m" };
+  const block = (extra: Record<string, unknown> = {}): BlockResult => ({ bloque: "narrativa", hay_contenido: true, guardada: saved, desfasada: false, huella: "a".repeat(64), alcance: SCOPE, ...extra }) as unknown as BlockResult;
+  const view = (result: BlockResult) => renderToStaticMarkup(createElement(BiPlusBlockView, { element: element("narrativa"), result, slug: "auditoria-integral" }));
+
+  it("sin narrativa dice que no la hay y ofrece redactarla", () => {
+    const out = view(block({ guardada: null }));
+    expect(out).toContain("Todavía no hay narrativa");
+    expect(out).toContain('data-narrative-button="first"');
+  });
+
+  it("enseña el informe a gerencia con hecho, significado, qué abrir y quién lo resuelve", () => {
+    const out = view(block());
+    for (const text of ["Para la gerencia", "Qué pasa:", "Qué significa:", "Qué abrir:", "/bi-plus/hallazgos/12", "Quién lo resuelve: sin responsable asignado", "Decisión propuesta:", "Se han ejecutado 12 de 20 controles."]) expect(out).toContain(text);
+    expect(out).toContain('data-narrative-button="again"');
+  });
+
+  it("cada evidencia se enseña y las de hallazgos llevan a su pantalla", () => {
+    const out = view(block());
+    expect(out).toContain('href="/bi-plus/hallazgos/12"');
+    expect(out).toContain("Control P01");
+    expect(out).toContain("Cobertura");
+  });
+
+  it("incluye el anexo para la asesoría con sus notas y limitaciones", () => {
+    const out = view(block());
+    expect(out).toContain("Anexo para la asesoría");
+    expect(out).toContain("El control P01 tiene una incidencia.");
+    expect(out).toContain("8 controles sin resultado.");
+  });
+
+  it("dice que se ha suprimido lo que no pasó la verificación, con el motivo", () => {
+    const out = view(block());
+    expect(out).toContain("Se ha suprimido 1 afirmación");
+    expect(out).toContain("Punto 2 para gerencia");
+    expect(out).toContain("Incluye una cifra que no está en los datos");
+  });
+
+  it("si los datos han cambiado la marca como desfasada", () => {
+    expect(view(block({ desfasada: true }))).toContain("Narrativa desfasada");
+    expect(view(block())).not.toContain("Narrativa desfasada");
+  });
+
+  it("sin resumen verificable lo dice y no inventa uno", () => {
+    const stripped = { ...saved, contenido: { ...content, narrativa: { ...content.narrativa, gerencia: { ...content.narrativa.gerencia, resumen: null } } } };
+    expect(view(block({ guardada: stripped }))).toContain("No hay un resumen verificable.");
+  });
+
+  it("sin resultados de BI+ el botón está desactivado y dice por qué; el pie recuerda que Claude no calcula", () => {
+    expect(view(block({ guardada: null, hay_contenido: false }))).toContain("disabled");
+    expect(view(block())).toContain(NARRATIVE_FOOTER);
+    expect(NARRATIVE_FOOTER).toContain("Claude no calcula");
   });
 });

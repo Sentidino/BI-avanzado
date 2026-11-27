@@ -42,6 +42,7 @@ function stack(blocks: Block[], extra: ReportInput["elementos"] = []): ReportInp
 
 const CONTEXT: Block = { bloque: "contexto", titulo: "Contexto y corte" };
 const LIMITS: Block = { bloque: "limitaciones", titulo: "Limitaciones" };
+const NARRATIVE: Block = { bloque: "narrativa", titulo: "Narrativa para la gerencia" };
 
 function template(id: string, nombre: string, uso: string, periodo: string, blocks: Block[], extra: ReportInput["elementos"] = []): BiPlusTemplate {
   return {
@@ -74,6 +75,7 @@ const monthlyKpis: ReportInput["elementos"] = [
 
 export const BI_PLUS_TEMPLATES: BiPlusTemplate[] = [
   template("auditoria-integral", "Auditoría integral", "Todas las familias de controles, hallazgos abiertos, conciliación fiscal y plan, para dirección y asesoría.", "anio", [
+    NARRATIVE,
     { bloque: "cobertura", titulo: "Cobertura de los controles" },
     { bloque: "hallazgos", titulo: "Hallazgos abiertos" },
     { bloque: "conciliacion_fiscal", titulo: "Conciliación fiscal" },
@@ -103,16 +105,19 @@ export const BI_PLUS_TEMPLATES: BiPlusTemplate[] = [
     { bloque: "hallazgos", titulo: "Hallazgos de clientes y proveedores", familias: ["clientes", "proveedores"] },
   ]),
   template("fiscal-preventivo", "Fiscal preventivo", "Controles fiscales, conciliación con lo declarado y lo que falta para concluir.", "anio", [
+    NARRATIVE,
     { bloque: "cobertura", titulo: "Cobertura fiscal", familias: ["fiscal"] },
     { bloque: "conciliacion_fiscal", titulo: "Conciliación con lo declarado" },
     { bloque: "hallazgos", titulo: "Hallazgos fiscales", familias: ["fiscal"] },
   ]),
   template("diagnostico-de-direccion", "Diagnóstico de dirección", "Una página para la dirección: cobertura, lo más grave abierto y el plan en marcha.", "anio", [
+    NARRATIVE,
     { bloque: "cobertura", titulo: "Hasta dónde llega el análisis" },
     { bloque: "hallazgos", titulo: "Lo más grave abierto", limite: 10 },
     { bloque: "plan", titulo: "Plan de mejora", limite: 10 },
   ]),
   template("plan-a-90-dias", "Plan a 90 días", "Las acciones del plan de mejora con su responsable, estado y efecto previsto.", "trimestre", [
+    NARRATIVE,
     { bloque: "plan", titulo: "Acciones del plan", limite: 50 },
     { bloque: "hallazgos", titulo: "Hallazgos que motivan el plan", limite: 15 },
   ]),

@@ -41,6 +41,7 @@ const KINDS = [
   { id: "bi_plan", label: "BI+ · Plan de mejora" },
   { id: "bi_conciliacion_fiscal", label: "BI+ · Conciliación fiscal" },
   { id: "bi_limitaciones", label: "BI+ · Limitaciones" },
+  { id: "bi_narrativa", label: "BI+ · Narrativa de Claude" },
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 
@@ -142,6 +143,7 @@ function createElement(kind: Kind, report: ReportConfig, catalog: EditorCatalog)
     case "bi_plan":
     case "bi_conciliacion_fiscal":
     case "bi_limitaciones":
+    case "bi_narrativa":
       return { ...base, tipo: "bi_plus", bloque: kind.slice(3) as BiPlusBlock, pos: full(1), familias: [], limite: 25, solo_abiertos: true };
   }
 }

@@ -6,6 +6,8 @@ import { getAuditSettings, getControlCatalog, getFiscalSummary, getLatestRun, ge
 import type { ControlCatalog, FindingList, FiscalSummary, ImprovementPlan } from "@/lib/bi-plus-schema";
 import { EngineError } from "@/lib/engine";
 
+import { buildNarrativePayload } from "./narrative-check";
+import { latestNarrative, type SavedNarrative } from "./narrative-store";
 import type { BiPlusElement } from "./schema";
 
 /**
@@ -50,7 +52,17 @@ export type BiPlusData =
   | { bloque: "hallazgos"; familias: string[]; solo_abiertos: boolean; total: number; hallazgos: FindingList["hallazgos"]; cobertura: Coverage }
   | { bloque: "plan"; acciones: ImprovementPlan["acciones"]; total: number; cartera: ImprovementPlan["cartera"] }
   | { bloque: "conciliacion_fiscal"; ejercicio: number; empresa: string | null; controles: FiscalSummary["controles"]; faltan: FiscalSummary["faltan"] }
-  | { bloque: "limitaciones"; avisos: string[]; sin_resultado: { regla: string; nombre: string; motivo: string | null }[] };
+  | { bloque: "limitaciones"; avisos: string[]; sin_resultado: { regla: string; nombre: string; motivo: string | null }[] }
+  | {
+      bloque: "narrativa";
+      /** Hay resultados de BI+ sobre los que redactar (algo más que el contexto). */
+      hay_contenido: boolean;
+      guardada: SavedNarrative | null;
+      /** Los datos han cambiado desde que se redactó: no es la narrativa actual. */
+      desfasada: boolean;
+      huella: string;
+      alcance: Scope;
+    };
 
 export type BlockResult = BiPlusData | { bloque: "restringido"; mensaje: string } | { bloque: "error"; mensaje: string };
 
@@ -98,7 +110,7 @@ const restricted = (error: unknown) => error instanceof EngineError && error.kin
 /** Carga los bloques pedidos. Un fallo en uno no tumba el informe: queda en su bloque. */
 export type RunMeta = { corte: string | null; sincronizacion: number | null; ejecucion: number | null; version_catalogo: number | null; version_reglas: string | null };
 
-export async function loadBiPlusBlocks(tenantId: string, elements: BiPlusElement[], scope: Scope): Promise<{ blocks: Map<string, BlockResult>; meta: RunMeta }> {
+export async function loadBiPlusBlocks(tenantId: string, elements: BiPlusElement[], scope: Scope, options: { slug?: string } = {}): Promise<{ blocks: Map<string, BlockResult>; meta: RunMeta }> {
   const wants = (block: BiPlusElement["bloque"]) => elements.some((element) => element.bloque === block);
   const needsCatalog = elements.some((element) => ["cobertura", "hallazgos", "limitaciones"].includes(element.bloque));
   // La última revisión se pide siempre: da el corte y las versiones que quedan en el registro.
@@ -120,7 +132,9 @@ export async function loadBiPlusBlocks(tenantId: string, elements: BiPlusElement
 
   const results = new Map<string, BlockResult>();
   for (const element of elements) {
-    const dependencies = { contexto: [run, settings], cobertura: [catalog, run], hallazgos: [catalog, run], plan: [plan], conciliacion_fiscal: [fiscal], limitaciones: [catalog, run] }[element.bloque];
+    // La narrativa se resuelve al final, cuando ya existen los datos sobre los que se escribe.
+    if (element.bloque === "narrativa") continue;
+    const dependencies = { contexto: [run, settings], cobertura: [catalog, run], hallazgos: [catalog, run], plan: [plan], conciliacion_fiscal: [fiscal], limitaciones: [catalog, run], narrativa: [] }[element.bloque];
     const failed = dependencies.find((item) => item && !item.ok);
     if (failed && !failed.ok) {
       results.set(element.id, failure(failed.error));
@@ -140,6 +154,16 @@ export async function loadBiPlusBlocks(tenantId: string, elements: BiPlusElement
     version_catalogo: execution?.version_catalogo ?? null,
     version_reglas: execution?.version_reglas ?? null,
   };
+  const narratives = elements.filter((element) => element.bloque === "narrativa");
+  if (narratives.length) {
+    // La huella es la de los datos de los demás bloques: si cambian, la narrativa guardada queda desfasada.
+    const huella = outputHash(results);
+    const { hasContent } = buildNarrativePayload({ blocks: [...results.values()], scope, meta });
+    const saved = options.slug ? await latestNarrative(tenantId, options.slug, scope).catch(() => null) : null;
+    for (const element of narratives) {
+      results.set(element.id, { bloque: "narrativa", hay_contenido: hasContent, guardada: saved, desfasada: saved !== null && saved.huella !== huella, huella, alcance: scope });
+    }
+  }
   return { blocks: results, meta };
 }
 
@@ -189,6 +213,8 @@ async function build(tenantId: string, element: BiPlusElement, scope: Scope, loa
       const fiscal = required(loaded.fiscal);
       return { bloque: "conciliacion_fiscal", ejercicio: fiscal.ejercicio, empresa: fiscal.empresa?.nombre ?? null, controles: fiscal.controles, faltan: fiscal.faltan };
     }
+    case "narrativa":
+      throw new EngineError("invalid", "La narrativa se prepara después de los demás bloques.");
     case "limitaciones": {
       const coverage = coverageOf(required(loaded.catalog), execution, []);
       const notices = [...FIXED_NOTICES];
