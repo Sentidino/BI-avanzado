@@ -169,7 +169,11 @@ export function compactSituation(data: Situation) {
     fiabilidad: data.fiabilidad,
     hallazgos_por_resolver: data.atencion.resumen,
     hallazgos_principales: data.atencion.principales.map((f) => ({ id: f.id, regla: f.regla, titulo: f.titulo, severidad: f.severidad, estado: f.estado, importe_observado: f.importe_observado, responsable: f.responsable, vence: f.vence })),
-    fiscal: { ...data.fiscal, nota: "Sin declaraciones cargadas no se concilia lo declarado con la contabilidad. Es control preventivo, no asesoramiento." },
+    fiscal: {
+      ...data.fiscal,
+      documentacion_pendiente: data.fiscal.documentacion_pendiente.map((item) => item.texto),
+      nota: "Un control «no_probado» o «sin_ejecutar» no está aprobado. En la deuda, «sin_declarado» es desconocido, no cero, y no se afirma que nada esté vencido: no hay fechas límite verificadas. Sin declaraciones cargadas no se concilia lo declarado con la contabilidad. Es control preventivo, no asesoramiento.",
+    },
   };
 }
 

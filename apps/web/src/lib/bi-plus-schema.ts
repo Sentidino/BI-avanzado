@@ -408,6 +408,13 @@ export const situationSchema = z.object({
     obligaciones: z.number(),
     por_estado: z.partialRecord(z.enum(Object.keys(OBLIGATION_STATE_LABELS) as [keyof typeof OBLIGATION_STATE_LABELS, ...(keyof typeof OBLIGATION_STATE_LABELS)[]]), z.number()),
     declaraciones_cargadas: z.number(),
+    ejercicio: z.number(),
+    /** Controles fiscales de la última revisión. «No probado» y «sin ejecutar» no son conformes. */
+    conciliaciones: z.array(z.object({ regla: z.string(), nombre: z.string().nullable(), estado: z.string(), motivo: z.string().nullable(), hallazgos_abiertos: z.number(), importe_abierto: decimal })),
+    conciliaciones_resumen: z.object({ conformes: z.number(), con_hallazgos: z.number(), sin_concluir: z.number() }),
+    /** Deuda del ejercicio en curso y del anterior. `sin_declarado`: no se sabe lo declarado, no es cero. */
+    deuda: z.object({ ejercicios: z.array(z.number()), periodos: z.number(), con_saldo: z.number(), saldo_pendiente: decimal, sin_declarado: z.number() }),
+    documentacion_pendiente: z.array(z.object({ id: z.string(), texto: z.string(), enlace: z.string().regex(/^\/[a-z0-9/-]*$/) })),
   }),
 });
 export type Situation = z.infer<typeof situationSchema>;

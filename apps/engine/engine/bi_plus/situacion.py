@@ -18,12 +18,14 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from engine.bi_plus import audit, fiscal
+from engine.bi_plus import audit, fiscal, resumen_fiscal
 from engine.bi_plus.controls import data_cut
 from engine.bi_plus.errors import NotFound
 from engine.metrics.catalog import get_catalog
 from engine.metrics.periods import add_months, month_end
 from engine.metrics.query import PeriodIn, QueryIn, run_query
+
+ZERO = Decimal(0)
 
 # Indicadores del tablero, por bloque. Todos existen en el catálogo de métricas.
 INDICATORS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -150,6 +152,69 @@ def _tax_summary(
         "por_estado": by_state,
         # Sin declaraciones cargadas no se concilia lo declarado con la contabilidad.
         "declaraciones_cargadas": sum(o["declaraciones"] for o in tax["obligaciones"]),
+        **_tax_reconciliations(db, tenant, today, company),
+    }
+
+
+def _tax_reconciliations(
+    db: Session, tenant: uuid.UUID, today: date, company: int | None
+) -> dict[str, Any]:
+    """Conciliaciones fiscales, deuda y documentación pendiente del ejercicio en curso.
+
+    No calcula nada nuevo: resume lo que ya da `resumen_fiscal` para la pantalla de Fiscalidad.
+    Un control «no probado» o «sin ejecutar» no cuenta como conforme, y una deuda con lo declarado
+    desconocido no cuenta como cero: se dice cuántas hay de cada clase.
+    """
+    empty: dict[str, Any] = {
+        "ejercicio": today.year,
+        "conciliaciones": [],
+        "conciliaciones_resumen": {"conformes": 0, "con_hallazgos": 0, "sin_concluir": 0},
+        "deuda": {
+            "ejercicios": [today.year - 1, today.year],
+            "periodos": 0,
+            "con_saldo": 0,
+            "saldo_pendiente": "0.00",
+            "sin_declarado": 0,
+        },
+        "documentacion_pendiente": [],
+    }
+    if company is None:
+        return empty
+    try:
+        summary = resumen_fiscal.resumen(db, tenant, today, company, None)
+    except NotFound:
+        return empty
+    controls = summary["controles"]
+    conforming = sum(1 for c in controls if c["estado"] == "conforme")
+    with_findings = sum(1 for c in controls if c["hallazgos_abiertos"] > 0)
+    # La deuda mira también el ejercicio anterior: lo declarado entonces puede seguir sin pagar.
+    previous = resumen_fiscal.resumen(db, tenant, today, company, today.year - 1)
+    pending = ZERO
+    periods = with_balance = unknown = 0
+    for period in (*previous["periodos"], *summary["periodos"]):
+        periods += 1
+        debt = period["deuda"]
+        if debt is None:
+            unknown += 1
+        elif debt["estado"] == "pendiente" and debt["saldo"] is not None:
+            with_balance += 1
+            pending += Decimal(debt["saldo"])
+    return {
+        "ejercicio": summary["ejercicio"],
+        "conciliaciones": controls,
+        "conciliaciones_resumen": {
+            "conformes": conforming,
+            "con_hallazgos": with_findings,
+            "sin_concluir": len(controls) - conforming - with_findings,
+        },
+        "deuda": {
+            "ejercicios": [today.year - 1, today.year],
+            "periodos": periods,
+            "con_saldo": with_balance,
+            "saldo_pendiente": format(pending.quantize(Decimal("0.01")), "f"),
+            "sin_declarado": unknown,
+        },
+        "documentacion_pendiente": summary["faltan"],
     }
 
 

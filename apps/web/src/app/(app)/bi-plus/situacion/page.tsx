@@ -197,6 +197,53 @@ async function Board({ search }: { search: Promise<{ empresa?: string }> }) {
               <Fact key={state} label={OBLIGATION_STATE_LABELS[state]} value={`${formatInteger(fiscal.por_estado[state] ?? 0)} de ${formatInteger(fiscal.obligaciones)}`} note="obligaciones" />
             ))}
         </dl>
+        <h3 className="text-sm font-semibold">Conciliaciones con lo declarado</h3>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Fact label="Conformes" value={`${formatInteger(fiscal.conciliaciones_resumen.conformes)} de ${formatInteger(fiscal.conciliaciones.length)}`} note="controles fiscales de la última revisión" />
+          <Fact label="Con hallazgos abiertos" value={formatInteger(fiscal.conciliaciones_resumen.con_hallazgos)} note="diferencias pendientes de revisar" />
+          <Fact label="Sin poder concluir" value={formatInteger(fiscal.conciliaciones_resumen.sin_concluir)} note="un control sin probar no es un control aprobado" />
+        </dl>
+        {fiscal.conciliaciones.some((control) => control.hallazgos_abiertos > 0) ? (
+          <ul className="grid gap-2">
+            {fiscal.conciliaciones
+              .filter((control) => control.hallazgos_abiertos > 0)
+              .map((control) => (
+                <li key={control.regla} className="rounded-xl border bg-card p-4 text-sm">
+                  <Link href={`/bi-plus/hallazgos?regla=${control.regla}`} className={link}>
+                    {control.regla}
+                    {control.nombre ? `: ${control.nombre}` : ""}
+                  </Link>
+                  <span className="ml-2 text-muted-foreground">
+                    {formatInteger(control.hallazgos_abiertos)} {control.hallazgos_abiertos === 1 ? "hallazgo abierto" : "hallazgos abiertos"} por {formatEurosExact(control.importe_abierto)}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        ) : null}
+
+        <h3 className="text-sm font-semibold">Deuda tributaria de {fiscal.deuda.ejercicios.join(" y ")}</h3>
+        <p className="text-sm">
+          {fiscal.deuda.periodos === 0
+            ? "No hay declaraciones cargadas de estos ejercicios, así que no se conoce ninguna deuda."
+            : `${formatInteger(fiscal.deuda.con_saldo)} de ${formatInteger(fiscal.deuda.periodos)} declaraciones tienen saldo sin pagar, por ${formatEurosExact(fiscal.deuda.saldo_pendiente)}.`}{" "}
+          {fiscal.deuda.sin_declarado > 0 ? `En ${formatInteger(fiscal.deuda.sin_declarado)} no se sabe lo declarado a ingresar: no cuentan como cero.` : null} La aplicación no afirma que una deuda esté vencida: no hay fechas límite verificadas.
+        </p>
+
+        <h3 className="text-sm font-semibold">Documentación pendiente del ejercicio {fiscal.ejercicio}</h3>
+        {fiscal.documentacion_pendiente.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No falta nada para poder concluir.</p>
+        ) : (
+          <ul className="grid gap-1.5 text-sm">
+            {fiscal.documentacion_pendiente.map((item) => (
+              <li key={item.id}>
+                {item.texto}{" "}
+                <Link href={item.enlace} className={link}>
+                  Resolverlo
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="text-sm">
           <Link href="/bi-plus/fiscalidad" className={link}>
             Ver la fiscalidad

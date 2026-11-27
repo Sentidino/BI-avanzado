@@ -79,3 +79,18 @@ TAB-3:
 
 - Interfaz: 5 pruebas nuevas (la herramienta devuelve la situación de una sola empresa con cifras exactas y su lectura; sin año anterior completo no ofrece periodo de comparación; las recomendaciones llegan con evidencia y sin importes de ahorro; quien solo ve su cartera no accede; las instrucciones fijan el papel y sus límites).
 - Extremo a extremo: desde «Mejoras y recomendaciones», la pregunta sugerida abre el asistente, este consulta `recomendaciones` y responde con una del motor; el sustituto local comprueba que la pregunta lleva el contexto de la pantalla.
+
+## Segunda versión: conciliaciones fiscales, deuda y documentación pendiente (TAB-4)
+
+El bloque «Situación fiscal» del tablero resume lo que ya calcula la pantalla de Fiscalidad
+(`resumen_fiscal`), sin cálculo nuevo:
+
+- **Conciliaciones con lo declarado:** cuántos controles fiscales de la última revisión están
+  conformes, cuántos tienen hallazgos abiertos (con su importe y enlace a los hallazgos) y cuántos
+  no se pueden concluir. Un control «no probado» o «sin ejecutar» no cuenta como conforme.
+- **Deuda tributaria** del ejercicio en curso **y del anterior** (lo declarado el año pasado puede
+  seguir sin pagar): cuántas declaraciones tienen saldo y por cuánto. Las que no tienen el importe
+  a ingresar conocido se cuentan aparte: no son cero. No se afirma que nada esté vencido.
+- **Documentación pendiente** del ejercicio en curso, con el enlace a donde se resuelve cada cosa.
+
+El asistente recibe lo mismo en `auditoria` tipo `situacion`.
