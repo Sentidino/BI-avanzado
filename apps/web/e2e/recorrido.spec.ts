@@ -132,7 +132,11 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   const name = (await first.locator("span.font-medium").first().innerText()).trim();
   await first.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-  await expect(page.getByText("Pendiente de cobro", { exact: true })).toBeVisible();
+  await expect(page.locator("section[aria-label=Indicadores]")).toContainText("Facturación");
+  await expect(page.getByRole("heading", { name: "Evolución de la facturación" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lo que debe hoy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Facturas del periodo" })).toBeVisible();
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   // Una búsqueda sin coincidencias lo dice, sin error.
   await page.goto("/clientes/buscar?q=zzzz-no-existe");
   await expect(page.getByRole("status")).toContainText("Ningún cliente con facturas encaja");
