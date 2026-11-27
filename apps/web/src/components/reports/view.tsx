@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { after } from "next/server";
 
 import { ChartCard, LegendItem } from "@/components/cashflow/chart-card";
 import { BridgeChart, HBarChart, type HBarRow } from "@/components/cashflow/charts";
@@ -10,6 +11,7 @@ import { EntriesTable } from "@/components/dashboard/entries-table";
 import { DataFooter, FilterBar, type CrossLabel } from "@/components/dashboard/filter-bar";
 import { InvoicesTable } from "@/components/dashboard/invoices-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { BiPlusBlockView } from "@/components/reports/bi-plus-blocks";
 import { DashboardEmpty, DashboardError, SectionTitle } from "@/components/dashboard/states";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -40,6 +42,7 @@ import { PNL_LINES, PNL_METRICS, pnlSteps } from "@/lib/pnl";
 import type {
   AgingElement,
   BarsElement,
+  BiPlusElement,
   BridgeElement,
   DecisionsElement,
   EntriesElement,
@@ -51,7 +54,9 @@ import type {
   TextElement,
   TrendElement,
 } from "@/lib/reports/schema";
+import { loadBiPlusBlocks, type BlockResult } from "@/lib/reports/bi-plus-blocks";
 import { applyLayout, flowWidths, type Layout } from "@/lib/reports/layout";
+import { recordReportRun } from "@/lib/reports/runs";
 import { RESTRICTED_MESSAGE } from "@/lib/scope";
 import { cn } from "@/lib/utils";
 
@@ -246,6 +251,8 @@ type Context = {
   dependents: (key: CrossKey) => CrossKey[];
   totals: Record<string, string | null>;
   decisions: CashflowDecision[];
+  /** Datos de los bloques de BI+ del informe, por identificador de elemento. */
+  biPlus: Map<string, BlockResult>;
 };
 
 /** Enlace de un destino configurado: un ancla de esta página u otra página con los mismos filtros. */
@@ -592,6 +599,10 @@ function Element({ element, data, context }: { element: ReportElement; data: Loa
       return <TextBlock element={element} context={context} />;
     case "decisiones":
       return <Decisions element={element} context={context} />;
+    case "bi_plus": {
+      const result = context.biPlus.get(element.id);
+      return result ? <BiPlusBlockView element={element} result={result} /> : null;
+    }
   }
 }
 
@@ -608,11 +619,14 @@ export async function ReportView({
   report,
   path,
   tenantId,
+  userId,
   searchParams,
   layout = null,
   children,
   fallbackMeta,
 }: {
+  /** Quien ve el informe: queda en el registro de ejecuciones de los informes de BI+. */
+  userId?: string;
   /** Contenido propio de la página, bajo los filtros y antes de los elementos del informe. */
   children?: React.ReactNode;
   /** Sincronización y fiabilidad cuando el informe no tiene tarjetas que las traigan. */
@@ -631,6 +645,7 @@ export async function ReportView({
   const { elements, personalized } = applyLayout(report.elementos, layout);
   const needsTotals = elements.some((el) => el.tipo === "grafica" && (el.forma === "cascada" || el.forma === "partidas"));
   const needsDecisions = elements.some((el) => el.tipo === "decisiones");
+  const biPlusElements = elements.filter((el): el is BiPlusElement => el.tipo === "bi_plus");
 
   const loaded = await attempt(
     Promise.all([
@@ -646,15 +661,27 @@ export async function ReportView({
         ? getCashflowReport(tenantId, { periodo: state.range, empresas: state.company ? [state.company] : [] }).catch(() => null)
         : Promise.resolve(null),
       Promise.all(elements.map((element) => loadSafely(tenantId, element, state, today))),
+      biPlusElements.length
+        ? loadBiPlusBlocks(tenantId, biPlusElements, { desde: state.range.desde, hasta: state.range.hasta, company: state.company ?? undefined })
+        : Promise.resolve(null),
     ]),
   );
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={filterHref(path, state)} />;
-  const [companies, loadedTotals, cash, rawData] = loaded.data;
+  const [companies, loadedTotals, cash, rawData, biPlus] = loaded.data;
+  const biPlusBlocks = biPlus?.blocks ?? new Map<string, BlockResult>();
+  if (biPlus && userId) {
+    // Se anota después de responder: ni retrasa la página ni la rompe si falla.
+    after(() => recordReportRun({ tenantId, userId, slug: report.slug, template: report.plantilla ?? null, scope: { desde: state.range.desde, hasta: state.range.hasta, company: state.company ?? undefined }, elements: biPlusElements, blocks: biPlus.blocks, meta: biPlus.meta }));
+  }
   const totals = loadedTotals ?? {};
   // Sin la cuenta de resultados, la cascada y los gastos por partida tampoco se pueden enseñar.
   const data = rawData.map((item, index): Loaded => {
     const element = elements[index];
     const needs = element?.tipo === "grafica" && (element.forma === "cascada" || element.forma === "partidas");
+    if (element?.tipo === "bi_plus") {
+      const block = biPlusBlocks.get(element.id);
+      return block?.bloque === "restringido" ? { tipo: "restringido", mensaje: block.mensaje } : item;
+    }
     return needs && loadedTotals === null ? { tipo: "restringido", mensaje: RESTRICTED_MESSAGE } : item;
   });
   const hidden = data.filter((item) => item.tipo === "restringido").length;
@@ -685,7 +712,7 @@ export async function ReportView({
     also: dependents(key),
   }));
 
-  const context: Context = { path, state, today, labels, dependents, totals, decisions: cash?.informe?.decisiones ?? [] };
+  const context: Context = { path, state, today, labels, dependents, totals, decisions: cash?.informe?.decisiones ?? [], biPlus: biPlusBlocks };
   const meta = data.find((item): item is Extract<Loaded, { tipo: "kpi" }> => item.tipo === "kpi")?.meta ?? fallbackMeta;
   const hasData =
     data.some(
@@ -693,7 +720,10 @@ export async function ReportView({
         (item.tipo === "kpi" && item.kpis.some((kpi) => Number(kpi.valor ?? 0) !== 0)) ||
         (item.tipo === "filas" && item.filas.length > 0) ||
         ((item.tipo === "apuntes" || item.tipo === "facturas") && item.inicial.total.filas > 0),
-    ) || Object.values(totals).some((value) => Number(value ?? 0) !== 0);
+    ) ||
+    Object.values(totals).some((value) => Number(value ?? 0) !== 0) ||
+    // Un informe de BI+ siempre dice algo (contexto, cobertura o «sin diferencias»), aunque no haya cifras.
+    [...biPlusBlocks.values()].some((block) => block.bloque !== "restringido" && block.bloque !== "error");
   const rows = gridRows(elements);
   const spans = personalized ? flowWidths(elements.map((element) => element.pos.w)) : [];
 

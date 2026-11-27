@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { CROSS_KEYS } from "@/lib/filters";
 import { PRESETS } from "@/lib/periods";
 import { ROLE_LABELS, ROLES } from "@/lib/roles";
-import type { ReportConfig, ReportElement } from "@/lib/reports/schema";
+import { CONTROL_FAMILY_LABELS } from "@/lib/bi-plus-labels";
+import type { BiPlusBlock, ReportConfig, ReportElement } from "@/lib/reports/schema";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,6 +35,12 @@ const KINDS = [
   { id: "facturas", label: "Tabla de facturas" },
   { id: "texto", label: "Texto" },
   { id: "decisiones", label: "Recomendaciones de caja" },
+  { id: "bi_contexto", label: "BI+ · Contexto y corte" },
+  { id: "bi_cobertura", label: "BI+ · Cobertura de controles" },
+  { id: "bi_hallazgos", label: "BI+ · Tabla de hallazgos" },
+  { id: "bi_plan", label: "BI+ · Plan de mejora" },
+  { id: "bi_conciliacion_fiscal", label: "BI+ · Conciliación fiscal" },
+  { id: "bi_limitaciones", label: "BI+ · Limitaciones" },
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 
@@ -61,7 +68,7 @@ const ROW_HEIGHT = 44;
 const GAP = 6;
 
 const kindOf = (element: ReportElement): Kind =>
-  element.tipo === "grafica" ? element.forma : element.tipo === "tabla" ? element.fuente : element.tipo;
+  element.tipo === "grafica" ? element.forma : element.tipo === "tabla" ? element.fuente : element.tipo === "bi_plus" ? (`bi_${element.bloque}` as Kind) : element.tipo;
 const kindLabel = (element: ReportElement) => KINDS.find((kind) => kind.id === kindOf(element))?.label ?? element.tipo;
 const isCross = (value: string) => (CROSS_KEYS as readonly string[]).includes(value);
 
@@ -129,6 +136,13 @@ function createElement(kind: Kind, report: ReportConfig, catalog: EditorCatalog)
       return { ...base, tipo: "texto", pos: full(1), titulo: "Nota.", cuerpo: "Escribe aquí el texto." };
     case "decisiones":
       return { ...base, tipo: "decisiones", pos: full(1), maximo: 3, destino: "/informes/flujo-de-caja-libre" };
+    case "bi_contexto":
+    case "bi_cobertura":
+    case "bi_hallazgos":
+    case "bi_plan":
+    case "bi_conciliacion_fiscal":
+    case "bi_limitaciones":
+      return { ...base, tipo: "bi_plus", bloque: kind.slice(3) as BiPlusBlock, pos: full(1), familias: [], limite: 25, solo_abiertos: true };
   }
 }
 
@@ -414,6 +428,38 @@ function Properties({ element, catalog, change }: { element: ReportElement; cata
         <Field label="Texto">
           <textarea value={element.cuerpo} maxLength={2000} rows={4} onChange={(event) => set({ cuerpo: event.target.value })} className={cn(fieldClass, "h-auto py-2")} />
         </Field>
+      ) : null}
+
+      {element.tipo === "bi_plus" ? (
+        <>
+          {element.bloque === "cobertura" || element.bloque === "hallazgos" ? (
+            <fieldset className="grid gap-1.5">
+              <legend className="text-[13px] font-medium">Familias de controles</legend>
+              <p className="text-xs text-muted-foreground">Sin marcar ninguna, se incluyen todas.</p>
+              {Object.entries(CONTROL_FAMILY_LABELS).map(([id, label]) => (
+                <label key={id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={element.familias.includes(id)}
+                    onChange={(event) => set({ familias: event.target.checked ? [...element.familias, id] : element.familias.filter((item) => item !== id) })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          {element.bloque === "hallazgos" ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={element.solo_abiertos} onChange={(event) => set({ solo_abiertos: event.target.checked })} />
+              Solo los pendientes de resolver
+            </label>
+          ) : null}
+          {element.bloque === "hallazgos" || element.bloque === "plan" ? (
+            <Field label="Filas como máximo">
+              <input type="number" min={1} max={100} value={element.limite} onChange={(event) => set({ limite: Math.min(100, Math.max(1, Number(event.target.value) || 1)) })} className={cn(fieldClass, "tabular w-24")} />
+            </Field>
+          ) : null}
+        </>
       ) : null}
 
       {element.tipo === "decisiones" ? (

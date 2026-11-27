@@ -208,6 +208,24 @@ const decisionsElement = z
   })
   .strict();
 
+/** Bloques de Sentidiño BI+ que un informe puede incluir. Lista cerrada: otro identificador se rechaza. */
+export const BI_PLUS_BLOCKS = ["contexto", "cobertura", "hallazgos", "plan", "conciliacion_fiscal", "limitaciones"] as const;
+export type BiPlusBlock = (typeof BI_PLUS_BLOCKS)[number];
+
+const biPlusElement = z
+  .object({
+    ...base,
+    tipo: z.literal("bi_plus"),
+    bloque: z.enum(BI_PLUS_BLOCKS),
+    /** Familias de controles que se muestran (integridad, pyg, bancos…). Vacío: todas. Solo cobertura y hallazgos. */
+    familias: z.array(z.string().regex(/^[a-z_]+$/).max(40)).max(10).default([]),
+    /** Filas que se muestran como máximo. Solo hallazgos y plan. */
+    limite: z.number().int().min(1).max(100).default(25),
+    /** Solo hallazgos: los estados que se listan. Por defecto, los abiertos. */
+    solo_abiertos: z.boolean().default(true),
+  })
+  .strict();
+
 export const elementSchema = z.union([
   kpiElement,
   trendChart,
@@ -219,6 +237,7 @@ export const elementSchema = z.union([
   invoicesTable,
   textElement,
   decisionsElement,
+  biPlusElement,
 ]);
 
 export const reportSchema = z
@@ -228,6 +247,8 @@ export const reportSchema = z
     titulo: short.min(1),
     /** Entradilla bajo el título. */
     descripcion: text.default(""),
+    /** Plantilla de BI+ de la que sale el informe; queda en el registro de cada ejecución. */
+    plantilla: slug.optional(),
     /** Rol mínimo que puede ver el informe. Por defecto, cualquier usuario del cliente. */
     acceso: z.enum(ROLES).default("lector"),
     filtros: z
@@ -267,6 +288,7 @@ export type EntriesElement = z.infer<typeof entriesTable>;
 export type InvoicesElement = z.infer<typeof invoicesTable>;
 export type TextElement = z.infer<typeof textElement>;
 export type DecisionsElement = z.infer<typeof decisionsElement>;
+export type BiPlusElement = z.infer<typeof biPlusElement>;
 
 /** Errores de validación en una lista legible, con la ruta de cada uno. */
 export function reportIssues(error: z.ZodError): string[] {

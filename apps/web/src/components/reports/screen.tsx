@@ -51,7 +51,7 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
           <AlertsBanner tenantId={user.tenantId} role={user.role} />
         </Suspense>
       ) : null}
-      <ReportView report={report} path={path} tenantId={user.tenantId} searchParams={params} layout={layout} />
+      <ReportView report={report} path={path} tenantId={user.tenantId} userId={user.id} searchParams={params} layout={layout} />
     </>
   );
 }

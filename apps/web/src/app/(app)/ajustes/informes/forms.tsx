@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { applyTemplate, importReport, removeReport, restoreVersion, type ReportActionState } from "./actions";
+import { applyBiPlusTemplate, applyTemplate, importReport, removeReport, restoreVersion, type ReportActionState } from "./actions";
 import { duplicateReport, type SaveResult } from "./editor-actions";
 
 function Result({ state }: { state: ReportActionState }) {
@@ -126,6 +126,20 @@ export function ApplyTemplateButton({ id }: { id: string }) {
       <input type="hidden" name="plantilla" value={id} />
       <Button type="submit" size="sm" variant="outline" className="w-fit" disabled={pending}>
         {pending ? "Aplicando…" : "Aplicar plantilla"}
+      </Button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Crea el informe de una plantilla de BI+ en este cliente. */
+export function ApplyBiPlusTemplateButton({ id }: { id: string }) {
+  const [state, action, pending] = useActionState<ReportActionState, FormData>(applyBiPlusTemplate, null);
+  return (
+    <form action={action} className="grid gap-2">
+      <input type="hidden" name="plantilla" value={id} />
+      <Button type="submit" size="sm" variant="outline" className="w-fit" disabled={pending}>
+        {pending ? "Creando…" : "Crear informe"}
       </Button>
       <Result state={state} />
     </form>
