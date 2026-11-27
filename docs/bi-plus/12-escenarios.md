@@ -62,9 +62,39 @@ Se calcula al pedirla, con el mismo modelo, y no se guarda: es determinista a pa
   compras) no se pueden variar y se dice por qué.
 - Métricas: EBITDA, resultado, flujo de caja del horizonte y caja mínima. No son probabilidades.
 
+## CAPEX y préstamos (06d)
+
+`engine/bi_plus/escenarios_financiacion.py` calcula los calendarios y el modelo los integra. Supuestos
+nuevos: `capex` (hasta 10) y `prestamos` (hasta 5); en la pantalla, 3 y 2 filas opcionales.
+
+- **CAPEX:** se paga entero en su mes, sale de caja y entra en el inmovilizado. **No es gasto del
+  mes.** Se amortiza de forma lineal desde la puesta en servicio (por defecto, el mes de pago)
+  durante su vida útil, hasta el valor residual; la última cuota se ajusta para que el total sea
+  exacto.
+- **Préstamo:** el importe entra en caja y en deuda el mes de la disposición. Interés mensual = tipo
+  anual / 12 sobre el saldo con que empieza el mes (el mes de la disposición no devenga). Carencia
+  solo de principal. Cuota de sistema francés (principal constante si el tipo es cero) con la
+  **última cuota ajustada** para dejar el saldo en cero. La comisión de apertura se paga y va a
+  resultado financiero ese mes. **El principal devuelto no es gasto.** El saldo se reparte entre
+  corto plazo (lo que vence en 12 meses) y largo plazo con el calendario completo, aunque pase del
+  horizonte.
+- El flujo de caja separa operativo, inversión y financiación; el balance y la caja directa e
+  indirecta siguen cuadrando al céntimo. Sin préstamo, un CAPEX que deja la caja negativa es un
+  déficit explícito: no se inventa deuda.
+- Un CAPEX o un préstamo fuera del horizonte, con residual mayor que el importe o con carencia
+  igual o mayor que el plazo se rechaza con un mensaje que nombra el elemento.
+- Golden tests: caso A con CAPEX de 6.000 y préstamo de 4.000 (caja 10.900, inmovilizado 10.500,
+  deuda 4.000, patrimonio 17.400, balance 21.400) y caso C (interés cero, cuota 83,33 y última de
+  83,49).
+
+Decisiones tomadas para las métricas de financiación (06e), por delegación de Sentidiño el
+28/11/2026: la **tasa de descuento es un dato obligatorio de cada escenario**, sin valor por
+defecto, y el **CFADS** es el flujo operativo después de impuestos y circulante, antes de intereses
+y principal, **menos todo el CAPEX**.
+
 ## Qué queda fuera (fases siguientes)
 
 - Gráficas de escenarios: hoy se muestran tablas.
-- 06d: CAPEX, préstamos, IVA y curvas de cobro por cohortes, métricas de financiación (DSCR,
-  VAN/TIR) y exportación. Necesita decisiones de negocio (tasa de descuento, definición de CFADS).
+- 06e: VAN, TIR y DSCR. 06f: exportación a Excel y PDF. Sin fecha: IVA, curvas de cobro por
+  cohortes y restricciones (caja mínima, covenant).
 - Pruebas con un Odoo real: nada comprobado sobre datos reales de un cliente.

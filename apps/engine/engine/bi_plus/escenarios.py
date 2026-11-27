@@ -206,7 +206,8 @@ def _validated(raw: dict[str, Any]) -> modelo.Assumptions:
     except ValidationError as error:
         first = error.errors()[0]
         field = ".".join(str(part) for part in first["loc"]) or "supuestos"
-        raise AuditError(f"Supuesto «{field}»: {first['msg']}.") from error
+        message = str(first["msg"]).removeprefix("Value error, ")
+        raise AuditError(f"Supuesto «{field}»: {message}") from error
 
 
 def _compute(
