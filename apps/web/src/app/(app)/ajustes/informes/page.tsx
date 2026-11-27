@@ -7,12 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { listReports, listVersions } from "@/lib/reports/store";
+import { BI_PLUS_TEMPLATES } from "@/lib/reports/bi-plus-templates";
 import { listTemplates } from "@/lib/reports/templates";
 import { hasRole } from "@/lib/roles";
 import { attempt } from "@/lib/engine";
 import { requireRole } from "@/lib/session";
 
-import { ApplyTemplateButton, DuplicateButton, ImportForm, RemoveButton, RestoreButton } from "./forms";
+import { ApplyBiPlusTemplateButton, ApplyTemplateButton, DuplicateButton, ImportForm, RemoveButton, RestoreButton } from "./forms";
 
 export const metadata: Metadata = { title: "Informes" };
 
@@ -140,6 +141,34 @@ async function Templates() {
   );
 }
 
+/** Plantillas de informe de Sentidiño BI+: solo configuración, las crea el administrador del cliente. */
+async function BiPlusTemplates() {
+  const user = await requireRole("cliente_admin");
+  if (!user.modules.includes("bi_plus")) return null;
+  return (
+    <section aria-labelledby="plantillas-bi-plus" className="grid gap-3">
+      <div>
+        <h2 id="plantillas-bi-plus" className="text-xl font-semibold tracking-tight">Plantillas de BI+</h2>
+        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
+          Informes de auditoría, cierre, fiscalidad y plan de mejora. Cada uno lleva su contexto y sus limitaciones, y cada vez que
+          se abre queda anotado con qué corte de datos y qué reglas se generó.
+        </p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {BI_PLUS_TEMPLATES.map((template) => (
+          <li key={template.id} className="grid content-start gap-3 rounded-xl border bg-card p-5">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight">{template.nombre}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{template.uso}</p>
+            </div>
+            <ApplyBiPlusTemplateButton id={template.id} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function Page() {
   return (
     <div className="grid gap-6">
@@ -164,6 +193,9 @@ export default function Page() {
         </p>
         <ImportForm />
       </section>
+      <Suspense fallback={null}>
+        <BiPlusTemplates />
+      </Suspense>
       <Suspense fallback={null}>
         <Templates />
       </Suspense>

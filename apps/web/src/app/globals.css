@@ -329,6 +329,14 @@
   .rounded-xl {
     break-inside: avoid;
   }
+  /* Tablas largas: el encabezado se repite en cada página y la tabla puede partirse. */
+  thead {
+    display: table-header-group;
+  }
+  [data-bi-plus-block],
+  [data-long-table] {
+    break-inside: auto;
+  }
   a {
     text-decoration: none;
   }

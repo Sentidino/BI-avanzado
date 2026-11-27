@@ -510,6 +510,17 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page).toHaveURL(/\/bi-plus\/plan\/\d+$/);
   await expect(page.getByRole("heading", { level: 2 }).first()).toContainText("Asignar responsable a los hallazgos que no lo tienen");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Plantillas de informe de BI+ (07b): se crean desde Ajustes y se abren con su contexto y sus límites.
+  await page.goto("/ajustes/informes");
+  const template = page.locator("li").filter({ has: page.getByRole("heading", { name: "Auditoría integral", level: 3 }) });
+  await template.getByRole("button", { name: "Crear informe" }).click();
+  await expect(template.getByText(/Informe «Auditoría integral» creado/)).toBeVisible();
+  await page.goto("/informes/auditoria-integral");
+  await expect(page.getByRole("heading", { name: "Contexto y corte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cobertura de los controles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conciliación fiscal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Limitaciones" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);

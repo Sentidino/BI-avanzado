@@ -14,6 +14,7 @@ const KIND_LABELS: Record<string, string> = {
   decisiones: "Lo más importante",
   texto: "Texto",
   tabla: "Tabla",
+  bi_plus: "Bloque de BI+",
 };
 
 /** Nombre de un bloque en el panel de personalización. */

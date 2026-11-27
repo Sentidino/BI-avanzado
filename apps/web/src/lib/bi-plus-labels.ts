@@ -130,3 +130,16 @@ export type ObligationState = keyof typeof OBLIGATION_STATE_LABELS;
 
 export const RULE_STATUS_LABELS = { draft: "Borrador", verified: "Verificada", retired: "Retirada" } as const;
 export type RuleStatus = keyof typeof RULE_STATUS_LABELS;
+
+/** Familias de controles del catálogo, para elegirlas en un informe. */
+export const CONTROL_FAMILY_LABELS: Record<string, string> = {
+  integridad: "Integridad contable",
+  pyg: "Pérdidas y ganancias",
+  balance: "Balance",
+  bancos: "Bancos",
+  caja: "Caja",
+  tesoreria: "Tesorería",
+  clientes: "Clientes",
+  proveedores: "Proveedores",
+  fiscal: "Fiscal",
+};

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
 import { EngineError } from "@/lib/engine";
+import { biPlusTemplate, instantiateTemplate } from "@/lib/reports/bi-plus-templates";
 import { DEFAULT_SLUGS } from "@/lib/reports/defaults";
 import { deleteReport, getVersion, RESERVED_SLUGS, saveReport, validateReport } from "@/lib/reports/store";
 import { applyTemplateMetrics, listTemplates } from "@/lib/reports/templates";
@@ -146,6 +147,38 @@ export async function applyTemplate(_previous: ReportActionState, form: FormData
     });
     revalidatePath("/ajustes/metricas");
     return { ok: true, message: `Plantilla aplicada: ${saved.length} informes (${saved.join(", ")}) y ${template.metricas.length} métricas.` };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+/**
+ * Crea un informe de BI+ desde una plantilla. Solo configuración: no toca datos ni métricas. El
+ * permiso se comprueba aquí, en servidor: administrador del cliente con el módulo BI+ contratado.
+ * Un identificador de plantilla inexistente se rechaza.
+ */
+export async function applyBiPlusTemplate(_previous: ReportActionState, form: FormData): Promise<ReportActionState> {
+  const user = await requireRole("cliente_admin");
+  if (!user.modules.includes("bi_plus")) return { ok: false, message: "Este cliente no tiene contratado Sentidiño BI+." };
+  const id = String(form.get("plantilla") ?? "");
+  const template = biPlusTemplate(id);
+  if (!template) return { ok: false, message: "Esa plantilla no existe." };
+  try {
+    const checked = await validateReport(user.tenantId, instantiateTemplate(id));
+    if (!checked.ok) return { ok: false, message: "La plantilla no encaja con el catálogo de este cliente.", errores: checked.errores };
+    const version = await saveReport(user.tenantId, user.id, checked.config, `Plantilla de BI+ ${template.nombre}`);
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "plantilla.bi_plus.aplicada",
+      entity: "report",
+      entityId: checked.config.slug,
+      detail: { plantilla: id, version },
+      ip: await clientIp(),
+    });
+    refresh(checked.config.slug);
+    return { ok: true, message: `Informe «${template.nombre}» creado (versión ${version}). Lo encuentras en Informes.` };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, message: error.message };
     throw error;

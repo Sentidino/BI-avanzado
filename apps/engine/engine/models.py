@@ -777,6 +777,41 @@ class ReportVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ReportRun(Base):
+    """Cada generación de un informe de BI+: plantilla, alcance, corte, reglas y huella.
+
+    Solo crece (un trigger impide modificar una fila). La misma salida con el mismo alcance no
+    repite fila: la huella ya la identifica.
+    """
+
+    __tablename__ = "report_runs"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "report_slug", "huella", "alcance", name="uq_report_runs_salida"
+        ),
+        CheckConstraint("length(huella) = 64", name="ck_report_runs_huella"),
+        Index("ix_report_runs_informe", "tenant_id", "report_slug", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    report_slug: Mapped[str] = mapped_column(String(60))
+    plantilla: Mapped[str | None] = mapped_column(String(60))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    alcance: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    corte: Mapped[str | None] = mapped_column(String(40))
+    sincronizacion_id: Mapped[int | None] = mapped_column(Integer)
+    ejecucion_id: Mapped[int | None] = mapped_column(Integer)
+    version_catalogo: Mapped[int | None] = mapped_column(Integer)
+    version_reglas: Mapped[str | None] = mapped_column(String(40))
+    huella: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ReportDraft(Base):
     """Borrador que un usuario está viendo en la vista previa del editor. Uno por usuario."""
 
