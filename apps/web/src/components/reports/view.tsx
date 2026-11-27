@@ -610,7 +610,13 @@ export async function ReportView({
   tenantId,
   searchParams,
   layout = null,
+  children,
+  fallbackMeta,
 }: {
+  /** Contenido propio de la página, bajo los filtros y antes de los elementos del informe. */
+  children?: React.ReactNode;
+  /** Sincronización y fiabilidad cuando el informe no tiene tarjetas que las traigan. */
+  fallbackMeta?: { ultimaSincronizacion: string | null; fiable: boolean };
   report: ReportConfig;
   /** Disposición personal del usuario: orden y bloques ocultos. */
   layout?: Layout | null;
@@ -680,7 +686,7 @@ export async function ReportView({
   }));
 
   const context: Context = { path, state, today, labels, dependents, totals, decisions: cash?.informe?.decisiones ?? [] };
-  const meta = data.find((item): item is Extract<Loaded, { tipo: "kpi" }> => item.tipo === "kpi")?.meta;
+  const meta = data.find((item): item is Extract<Loaded, { tipo: "kpi" }> => item.tipo === "kpi")?.meta ?? fallbackMeta;
   const hasData =
     data.some(
       (item) =>
@@ -694,6 +700,7 @@ export async function ReportView({
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
       <FilterBar path={path} state={state} companies={companies} crossLabels={crossLabels} />
+      {children}
       {hidden > 0 && !hasData ? (
         <Alert>
           <AlertTitle>Este informe no tiene datos que puedas ver</AlertTitle>

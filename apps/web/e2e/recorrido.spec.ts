@@ -122,6 +122,14 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(detail.getByRole("row", { name: /^Resultado del periodo/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Pregunta al experto" })).toBeVisible();
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  // Gráficas, exportación y profundización: de una partida a sus cuentas y a sus apuntes.
+  await expect(page.getByRole("heading", { name: "De los ingresos al resultado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Apuntes que componen estas cifras" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Excel" }).first()).toBeVisible();
+  await detail.getByRole("link", { name: "Ingresos de explotación", exact: true }).click();
+  await expect(page).toHaveURL(/linea=ingresos/);
+  await expect(page.getByRole("heading", { name: /^Cuentas de Ingresos/ })).toBeVisible();
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   // Buscador de clientes: sin búsqueda salen los que más facturan; un clic abre su ficha.
   await page.goto("/clientes/buscar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buscar un cliente");
