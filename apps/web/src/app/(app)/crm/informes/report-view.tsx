@@ -1,8 +1,10 @@
 import { AiPanel } from "./ai-panel";
+import { ReportCharts } from "./report-charts";
 import { ReportTables } from "./report-tables";
 
 import type { SavedReportAi } from "@/lib/crm-report-ai";
 import { reportRefs } from "@/lib/crm-report-check";
+import { chartsFor } from "@/lib/crm-report-charts";
 import type { CrmReport, ReportParams } from "@/lib/crm-reports";
 import { formatDate } from "@/lib/format";
 
@@ -35,6 +37,7 @@ export function ReportView({ report, params, saved }: { report: CrmReport; param
         people={people}
         disabled={report.evaluable === false ? "La comparación no es evaluable con estos cortes: no hay nada que comentar." : undefined}
       />
+      <ReportCharts specs={chartsFor(report.informe, report.tablas)} />
       <ReportTables tables={report.tablas} exportPrefix={report.informe} />
       {report.limitaciones.length ? (
         <section aria-labelledby="limites" className="grid gap-1 text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart, CustomChart, LineChart } from "echarts/charts";
+import { BarChart, BoxplotChart, CustomChart, HeatmapChart, LineChart } from "echarts/charts";
 import {
   AriaComponent,
   AxisPointerComponent,
@@ -11,6 +11,7 @@ import {
   MarkLineComponent,
   MarkPointComponent,
   TooltipComponent,
+  VisualMapComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
@@ -25,8 +26,11 @@ import { DARK, LIGHT, type ChartTheme } from "./theme";
 
 echarts.use([
   BarChart,
+  BoxplotChart,
+  HeatmapChart,
   LineChart,
   CustomChart,
+  VisualMapComponent,
   GridComponent,
   TooltipComponent,
   AxisPointerComponent,

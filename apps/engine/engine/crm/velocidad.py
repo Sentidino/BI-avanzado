@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from engine.crm.activity import _person, _ratio, _text
 from engine.crm.leads import (
     FIRST_RESPONSE_SQL,
+    box_stats,
     cycle_days,
     es_number,
     mean_decimal,
@@ -76,6 +77,20 @@ def window_stats(
         "sin_responder": len(created) - len(responses),
         "creadas": len(created),
     }
+
+
+def cycle_box(items: list[dict[str, Any]], start: date, end: date) -> dict[str, Any]:
+    """Distribución del ciclo (días) de las ganadas cerradas en la ventana [start, end)."""
+    cycles = [
+        d
+        for i in items
+        if i["estado"] == "ganada"
+        and i["cerrada"]
+        and start <= i["cerrada"] < end
+        and (d := cycle_days(i["creada"], i["cerrada"])) is not None
+    ]
+    stats = box_stats(cycles)
+    return {"ganadas": stats.pop("n"), **stats}
 
 
 def velocidad(
@@ -192,6 +207,25 @@ def velocidad(
             [
                 {"ventana": "Últimos 12 meses", **current},
                 {"ventana": "12 meses anteriores", **previous},
+            ],
+        ),
+        table(
+            "ciclo",
+            "Ciclo de las ganadas",
+            "Días desde la creación hasta el cierre, en cuartiles: la media del ritmo engaña con un"
+            " ciclo muy desigual.",
+            [
+                col("ventana", "Ventana", "text"),
+                col("ganadas", "Ganadas con ciclo", "int"),
+                col("minimo", "Mínimo", "days", "No evaluable"),
+                col("q1", "Primer cuartil", "days", "No evaluable"),
+                col("mediana", "Mediana", "days", "No evaluable"),
+                col("q3", "Tercer cuartil", "days", "No evaluable"),
+                col("maximo", "Máximo", "days", "No evaluable"),
+            ],
+            [
+                {"ventana": "Últimos 12 meses", **cycle_box(items, start, end)},
+                {"ventana": "12 meses anteriores", **cycle_box(items, prev_start, start)},
             ],
         ),
         table(

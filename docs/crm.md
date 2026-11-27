@@ -418,16 +418,27 @@ La primera respuesta son horas naturales hasta el primer mensaje de la parte com
 - Rendimiento por origen, medio y campaña: creadas y pipeline del periodo, y sobre la cohorte de 12 meses la conversión a oportunidad, la tasa de cierre, el importe ganado por consulta y el ciclo.
 - Datos incompletos.
 - Posibles duplicados: mismo correo o mismo teléfono (últimos 9 dígitos). Se detectan, pero **el informe no enseña el correo ni el teléfono**, ni se envían a Claude: solo qué consultas parecen la misma persona.
-- Cuándo entran: por día de la semana y franja horaria (hora de Madrid). En la primera versión era un mapa de calor de 24 horas; aquí son cinco franjas.
+- Cuándo entran: por día de la semana y franja horaria (hora de Madrid). En la primera versión era un mapa de calor de 24 horas; aquí son cinco franjas, y se dibuja como mapa de calor (ver «Gráficas»).
 
 **Velocidad** (`engine/crm/velocidad.py`). Ventana fija de 12 meses frente a los 12 anteriores.
 - Velocidad = abiertas × tasa de cierre × importe medio ganado ÷ ciclo medio, en euros al día. Es lo que entraría con el ritmo actual: una referencia, no una previsión.
 - Por comercial.
 - Cuánto llevan las abiertas en su etapa actual. Las estancias ya terminadas necesitan el historial de etapas de Odoo, que no se sincroniza.
 
+**Gráficas de los cuatro informes** (CRM-2). Cada una se dibuja con las tablas que calcula el motor y trae su **tabla alternativa** en el botón «Tabla» de su tarjeta. La interfaz no calcula nada: pasa a número lo que ya viene del motor, solo para dibujar.
+
+| Informe | Gráfica | De dónde sale |
+| :--- | :--- | :--- |
+| Previsión de cierre | Barras apiladas de las cuatro previsiones frente al objetivo (contratado y pendiente ponderado; el contorno discontinuo es el objetivo, y sin objetivo no se dibuja meta) | tabla `previsiones` (columna nueva `pendiente`, previsión menos contratado, calculada en el motor con `Decimal`) |
+| Previsión de cierre | Diagrama de caja de la probabilidad que asigna cada método (comerciales, Odoo, histórica) | tabla nueva `probabilidades`, sobre **todas** las oportunidades con cierre previsto en el periodo, no solo las listadas |
+| Ganadas y perdidas | Diagrama de caja del ciclo de venta de las ganadas frente a las perdidas | tabla nueva `ciclo` |
+| Origen | Mapa de calor de consultas por día y franja, con el número en cada celda | tabla `cuando_entran` |
+| Velocidad | Diagrama de caja del ciclo de las ganadas, últimos 12 meses frente a los 12 anteriores | tabla nueva `ciclo` |
+
+Decisiones: la caja va del primer al tercer cuartil con la mediana y los bigotes al mínimo y al máximo (cuantil con interpolación lineal, `box_stats` en `engine/crm/leads.py`). **Un grupo sin casos no se dibuja** y en la tabla sale «No evaluable»: nunca una caja de «cero días». Con menos de cinco casos la gráfica avisa de que no es concluyente. El mapa de calor se queda en las cinco franjas del informe; las 24 horas de la primera versión necesitarían otra agrupación en el motor.
+
 Diferencias con la primera versión:
-- no hay gráficas, solo tablas: el diagrama de caja, el mapa de calor y las barras quedan pendientes;
-- no hay historial de etapas;
+- el historial de etapas sigue pendiente, y por qué se explica en «Lo que falta»;
 - los importes son exactos (`Decimal`) y viajan como texto.
 
 ### Lo que falta
@@ -435,8 +446,7 @@ Diferencias con la primera versión:
 - **Reglas de reparto.** Especialidad, disponibilidad, capacidad declarada y rotación para sugerir responsable; hoy solo se usa la continuidad de cuenta.
 - **Interés por otros canales.** Las peticiones de demo o de propuesta que no pasan por el correo de Odoo no se ven como señal de interés.
 - **Cadencia por equipo y festivos.** La cadencia de seguimiento es fija (3 días laborables) y no conoce los festivos.
-- **Gráficas de los cuatro informes de la primera versión.** Diagrama de caja del ciclo, mapa de calor de creación por hora y barras de previsiones frente a objetivo.
-- **Historial de etapas de Odoo** (seguimiento de mensajes): daría días por etapa terminados y una tasa histórica por las etapas por las que pasó cada oportunidad.
+- **Historial de etapas de Odoo** (tarea CRM-2b): daría días por etapa terminados y una tasa histórica por las etapas por las que pasó cada oportunidad. **No se sincroniza todavía porque la documentación oficial no lo respalda.** Consultada la documentación vigente (Odoo 20.0, 27/11/2026), solo dice que el módulo de correo registra en el chatter los cambios de los campos con `tracking=True`; no documenta el modelo `mail.tracking.value`, sus campos, su relación con `mail.message` ni sus reglas de acceso por API. La regla del proyecto es no fiarse de la memoria, así que antes hay que confirmarlo contra un Odoo real (`fields_get` y lectura con el usuario API) y, si se confirma, sincronizarlo en solo lectura. Mientras tanto, las dos limitaciones que lo mencionan en los informes de Previsión de cierre y de Velocidad siguen siendo ciertas.
 
 ## Publicaciones de LinkedIn
 

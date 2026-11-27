@@ -2,7 +2,8 @@
 
 import { baseOption, categoryAxis, tooltipHtml, valueAxis } from "@/components/charts/theme";
 import { EChart } from "@/components/charts/echart";
-import { formatEuros, formatEurosCompact, formatInteger, formatPercent } from "@/lib/format";
+import { drawable, type BoxRow, type BoxUnit } from "@/lib/crm-report-charts";
+import { formatDays, formatEuros, formatEurosCompact, formatInteger, formatPercent } from "@/lib/format";
 
 /** Importe que llega como texto del motor; solo aquí, para dibujar, pasa a número. */
 const amount = (value: string | null | undefined): number | null => (value === null || value === undefined ? null : Number(value));
@@ -176,6 +177,91 @@ export function SellerChart({ rows }: { rows: SellerBar[] }) {
               formatter: (p: { dataIndex: number }) => formatEuros(sorted[p.dataIndex]!.contratado ?? "0"),
             },
             data: sorted.map((r) => amount(r.sin_oportunidad) ?? 0),
+          },
+        ],
+      })}
+    />
+  );
+}
+
+const boxValue = (unit: BoxUnit, value: number) => (unit === "days" ? formatDays(value) : formatPercent(value * 100));
+
+/**
+ * Diagrama de caja: la caja va del primer al tercer cuartil, la línea es la mediana y los bigotes
+ * llegan al mínimo y al máximo. Los grupos sin casos no se dibujan (no hay caja de «cero días»);
+ * siguen en la tabla como «No evaluable».
+ */
+export function BoxChart({ rows, unit }: { rows: BoxRow[]; unit: BoxUnit }) {
+  const shown = rows.filter(drawable);
+  if (shown.length === 0) return <p className="py-6 text-sm text-muted-foreground">No hay casos suficientes para dibujar la distribución. Mira la tabla.</p>;
+  return (
+    <EChart
+      height={300}
+      deps={rows}
+      label={`Diagrama de caja: ${rows.map((r) => (drawable(r) ? `${r.nombre}, mediana ${boxValue(unit, r.mediana ?? 0)} sobre ${r.n} casos` : `${r.nombre}, sin casos`)).join("; ")}.`}
+      build={({ theme, fontFamily }) => ({
+        ...baseOption(theme, fontFamily),
+        grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+        tooltip: {
+          ...baseOption(theme, fontFamily).tooltip,
+          trigger: "item",
+          formatter: (params: { dataIndex: number }) => {
+            const r = shown[params.dataIndex]!;
+            return tooltipHtml(theme, r.nombre, [
+              { label: "Casos", value: formatInteger(r.n) },
+              { label: "Máximo", value: boxValue(unit, r.max ?? 0) },
+              { label: "Tercer cuartil", value: boxValue(unit, r.q3 ?? 0) },
+              { label: "Mediana", value: boxValue(unit, r.mediana ?? 0), strong: true },
+              { label: "Primer cuartil", value: boxValue(unit, r.q1 ?? 0) },
+              { label: "Mínimo", value: boxValue(unit, r.min ?? 0) },
+            ]);
+          },
+        },
+        xAxis: { ...categoryAxis(theme), axisLabel: { ...categoryAxis(theme).axisLabel, interval: 0 }, data: shown.map((r) => r.nombre) },
+        yAxis: { ...valueAxis(theme, (v) => boxValue(unit, v)), min: 0 },
+        series: [
+          {
+            type: "boxplot",
+            boxWidth: [24, 72],
+            itemStyle: { color: theme.ramp[0], borderColor: theme.series[0], borderWidth: 2 },
+            emphasis: { itemStyle: { borderColor: theme.ink, borderWidth: 2 } },
+            data: shown.map((r) => [r.min, r.q1, r.mediana, r.q3, r.max]),
+          },
+        ],
+      })}
+    />
+  );
+}
+
+/**
+ * Mapa de calor de dos categorías (día de la semana por franja). Cada celda lleva su número: el
+ * color solo ayuda a ver dónde se concentra, nunca es la única forma de leerlo.
+ */
+export function HeatChart({ days, slots, cells, max }: { days: string[]; slots: string[]; cells: [number, number, number][]; max: number }) {
+  return (
+    <EChart
+      height={days.length * 40 + 64}
+      deps={cells}
+      label={`Mapa de calor de consultas por día y franja: ${days.map((day, y) => `${day} ${slots.map((slot, x) => `${slot} ${cells.find((c) => c[0] === x && c[1] === y)?.[2] ?? 0}`).join(", ")}`).join("; ")}.`}
+      build={({ theme, fontFamily }) => ({
+        ...baseOption(theme, fontFamily),
+        grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
+        tooltip: {
+          ...baseOption(theme, fontFamily).tooltip,
+          trigger: "item",
+          formatter: (params: { value: [number, number, number] }) =>
+            tooltipHtml(theme, `${days[params.value[1]] ?? ""} · ${slots[params.value[0]] ?? ""}`, [{ label: "Consultas", value: formatInteger(params.value[2]), strong: true }]),
+        },
+        xAxis: { ...categoryAxis(theme), position: "top", axisLabel: { ...categoryAxis(theme).axisLabel, interval: 0 }, data: slots },
+        yAxis: { ...categoryAxis(theme), inverse: true, axisLine: { show: false }, data: days },
+        visualMap: { show: false, min: 0, max: Math.max(max, 1), inRange: { color: [theme.dark ? "#1d222c" : "#f1f3f8", ...theme.ramp] } },
+        series: [
+          {
+            type: "heatmap",
+            itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 4 },
+            label: { show: true, fontWeight: 600, formatter: (params: { value: [number, number, number] }) => formatInteger(params.value[2]) },
+            emphasis: { itemStyle: { borderColor: theme.ink } },
+            data: cells.map(([x, y, value]) => ({ value: [x, y, value], label: { color: value / Math.max(max, 1) > 0.55 ? "#ffffff" : theme.ink } })),
           },
         ],
       })}
