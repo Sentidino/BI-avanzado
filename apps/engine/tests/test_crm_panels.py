@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from engine.crm.cierre import cierre, optimism
 from engine.crm.ganadas import ganadas
-from engine.crm.leads import es_number, quantile
+from engine.crm.leads import box_stats, es_number, quantile
 from engine.crm.origen import duplicate_groups, origen, slot_of
 from engine.crm.velocidad import velocidad, velocity
 from tests.support.crm import BEA, insert, opportunity, order, target
@@ -337,6 +337,10 @@ def test_prevision_de_cierre_cuatro_miradas(db: tuple[Engine, str]) -> None:
     assert by["Odoo"]["prevision"] == "6000.00"
     assert by["Comerciales"]["prevision"] == "7000.00"
     assert by["Declarada (techo)"]["prevision"] == "12000.00"
+    # Pendiente ponderado = previsión menos contratado (2.000 €), para apilar sin restar en pantalla.
+    assert [by[m]["pendiente"] for m in ("Histórica", "Odoo", "Comerciales", "Declarada (techo)")] == [
+        "7500.00", "4000.00", "5000.00", "10000.00",
+    ]  # fmt: skip
     assert (by["Histórica"]["objetivo"], by["Histórica"]["cobertura"]) == ("20000.00", "0.4750")
     (listed,) = rows(report, "oportunidades")
     assert (listed["oportunidad_id"], listed["probabilidad_historica"]) == (10, "0.7500")
@@ -432,3 +436,93 @@ def test_las_rutas_del_motor_sirven_los_cuatro_informes(
         == 404
     )
     assert client.post("/crm/reports/velocidad", json={}).status_code == 401
+
+
+# ---------------------------------------------------------------------------------------------
+# Distribuciones para los diagramas de caja
+
+
+def test_box_stats_cuartiles_y_sin_datos() -> None:
+    assert box_stats([5, 1, 3, 2, 4]) == {
+        "n": 5, "minimo": 1.0, "q1": 2.0, "mediana": 3.0, "q3": 4.0, "maximo": 5.0,
+    }  # fmt: skip
+    # Sin valores solo se sabe que n es 0: nada de ceros inventados.
+    assert box_stats([]) == {
+        "n": 0, "minimo": None, "q1": None, "mediana": None, "q3": None, "maximo": None,
+    }  # fmt: skip
+    assert box_stats([30, 30]) == {
+        "n": 2, "minimo": 30.0, "q1": 30.0, "mediana": 30.0, "q3": 30.0, "maximo": 30.0,
+    }  # fmt: skip
+    assert box_stats([0.25, 0.75], digits=4)["q1"] == 0.375
+
+
+def test_ganadas_ciclo_en_cuartiles(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    stages(engine, tenant)
+    closed_scenario(engine, tenant)
+    report = run(engine, tenant, ganadas, date(2026, 10, 1), date(2026, 11, 24), None)
+    won, lost = rows(report, "ciclo")
+    # Ganada: del 20/9 al 20/10, 30 días. Perdidas: 1/10 a 2/11 (32) y 5/10 a 10/11 (36).
+    assert (won["grupo"], won["oportunidades"]) == ("Ganadas", 1)
+    assert (won["minimo"], won["mediana"], won["maximo"]) == (30.0, 30.0, 30.0)
+    assert (lost["grupo"], lost["oportunidades"]) == ("Perdidas", 2)
+    assert (lost["minimo"], lost["q1"], lost["mediana"], lost["q3"], lost["maximo"]) == (
+        32.0, 33.0, 34.0, 35.0, 36.0,
+    )  # fmt: skip
+
+
+def test_ganadas_sin_perdidas_el_ciclo_no_es_cero(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    stages(engine, tenant)
+    opportunity(engine, tenant, 1, won_status="won", probability=Decimal(100), stage_id=3,
+                expected_revenue=Decimal(10000), create_date=at(date(2026, 9, 20)),
+                date_closed=at(date(2026, 10, 20)))  # fmt: skip
+    report = run(engine, tenant, ganadas, date(2026, 10, 1), date(2026, 11, 24), None)
+    _won, lost = rows(report, "ciclo")
+    assert lost["oportunidades"] == 0
+    assert (lost["minimo"], lost["mediana"], lost["maximo"]) == (None, None, None)
+
+
+def test_velocidad_ciclo_de_las_ganadas_por_ventana(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    speed_scenario(engine, tenant)
+    report = run(engine, tenant, velocidad, None)
+    now, before = rows(report, "ciclo")
+    # Dos ganadas de 30 días cada una (1/1 a 31/1 y 1/2 a 3/3).
+    assert (now["ventana"], now["ganadas"]) == ("Últimos 12 meses", 2)
+    assert (now["minimo"], now["q1"], now["mediana"], now["q3"], now["maximo"]) == (
+        30.0, 30.0, 30.0, 30.0, 30.0,
+    )  # fmt: skip
+    # Nada cerrado en los 12 meses anteriores: sin ciclo, no un cero.
+    assert (before["ventana"], before["ganadas"]) == ("12 meses anteriores", 0)
+    assert (before["minimo"], before["mediana"], before["maximo"]) == (None, None, None)
+
+
+def test_prevision_de_cierre_probabilidad_por_metodo(db: tuple[Engine, str]) -> None:
+    engine, tenant = db
+    forecast_scenario(engine, tenant)
+    report = run(engine, tenant, cierre, date(2026, 11, 1), date(2026, 11, 30), None)
+    by = {r["metodo"]: r for r in rows(report, "probabilidades")}
+    # Una sola oportunidad con cierre en el periodo: 50 % del comercial, 40 % de Odoo y 75 %
+    # histórico (3 de 4 cerradas que llegaron a Propuesta). La de 2027 no cuenta.
+    for method, expected in (
+        ("Comerciales", "0.5000"),
+        ("Odoo", "0.4000"),
+        ("Histórica", "0.7500"),
+    ):
+        row = by[method]
+        assert row["oportunidades"] == 1
+        assert (row["minimo"], row["q1"], row["mediana"], row["q3"], row["maximo"]) == (
+            expected,
+        ) * 5
+
+
+def test_prevision_de_cierre_sin_oportunidades_no_inventa_probabilidades(
+    db: tuple[Engine, str],
+) -> None:
+    engine, tenant = db
+    forecast_scenario(engine, tenant)
+    report = run(engine, tenant, cierre, date(2026, 2, 1), date(2026, 2, 28), None)
+    for row in rows(report, "probabilidades"):
+        assert row["oportunidades"] == 0
+        assert (row["minimo"], row["mediana"], row["maximo"]) == (None, None, None)

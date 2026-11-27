@@ -25,6 +25,29 @@ def quantile(values: Sequence[float], q: float) -> float | None:
     return data[low] + (data[high] - data[low]) * (position - low)
 
 
+def box_stats(values: Sequence[float], digits: int = 1) -> dict[str, float | int | None]:
+    """Resumen de una distribución para un diagrama de caja: n, mínimo, cuartiles y máximo.
+
+    Sin valores solo se sabe que n es 0: el resto es None («No evaluable»), nunca ceros inventados.
+    """
+    data = sorted(float(v) for v in values)
+    if not data:
+        return {"n": 0, "minimo": None, "q1": None, "mediana": None, "q3": None, "maximo": None}
+
+    def at(q: float) -> float:
+        value = quantile(data, q)  # con datos nunca es None
+        return round(data[0] if value is None else value, digits)
+
+    return {
+        "n": len(data),
+        "minimo": round(data[0], digits),
+        "q1": at(0.25),
+        "mediana": at(0.5),
+        "q3": at(0.75),
+        "maximo": round(data[-1], digits),
+    }
+
+
 def med(values: Sequence[float]) -> float | None:
     """Mediana redondeada a un decimal. None sin valores."""
     return round(float(median(values)), 1) if values else None

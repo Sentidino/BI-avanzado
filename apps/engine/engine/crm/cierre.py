@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from engine.crm.activity import CONFIRMED, _lead_url, _odoo_base, _person, _ratio, _text
 from engine.crm.forecast import COMPANY, _targets
-from engine.crm.leads import NO_SOURCE, ZERO, money_median
+from engine.crm.leads import NO_SOURCE, ZERO, box_stats, money_median
 from engine.crm.period_reports import _base, col, table
 from engine.db import limit_statement_time
 
@@ -71,6 +71,16 @@ class Rates:
     def team_rate(self, rank: int) -> tuple[Decimal | None, int]:
         cell = self.cells.get((rank,))
         return (Decimal(cell[1]) / Decimal(cell[0]), cell[0]) if cell and cell[0] else (None, 0)
+
+
+def _probability_box(method: str, ratios: list[Decimal]) -> dict[str, Any]:
+    """Cuartiles de una probabilidad (tanto por uno) como cadenas de cuatro decimales."""
+    stats = box_stats([float(r) for r in ratios], digits=4)
+    return {
+        "metodo": method,
+        "oportunidades": stats.pop("n"),
+        **{key: None if value is None else f"{value:.4f}" for key, value in stats.items()},
+    }
 
 
 def optimism(
@@ -241,6 +251,7 @@ def cierre(
                 "metodo": label,
                 "prevision": _text(amount),
                 "contratado": _text(contracted),
+                "pendiente": _text(amount - contracted),
                 "objetivo": _text(target),
                 "cobertura": _ratio(amount, target) if target else None,
                 "nota": note,
@@ -356,6 +367,7 @@ def cierre(
                 col("metodo", "Método", "text"),
                 col("prevision", "Previsión", "money"),
                 col("contratado", "Contratado", "money"),
+                col("pendiente", "Pendiente ponderado", "money"),
                 col("objetivo", "Objetivo", "money", "Sin objetivo"),
                 col("cobertura", "Cobertura del objetivo", "percent", "No evaluable"),
                 col("nota", "Cómo se calcula", "text"),
@@ -377,6 +389,27 @@ def cierre(
                 col("optimismo", "Optimismo", "text"),
             ],
             person_rows,
+        ),
+        table(
+            "probabilidades",
+            "Probabilidad de cierre por método",
+            "Distribución de la probabilidad que asigna cada método a las oportunidades con cierre"
+            " previsto en el periodo (no solo a las listadas). Una caja alta y estrecha es un"
+            " método más optimista y más seguro de sí.",
+            [
+                col("metodo", "Método", "text"),
+                col("oportunidades", "Oportunidades", "int"),
+                col("minimo", "Mínimo", "percent", "No evaluable"),
+                col("q1", "Primer cuartil", "percent", "No evaluable"),
+                col("mediana", "Mediana", "percent", "No evaluable"),
+                col("q3", "Tercer cuartil", "percent", "No evaluable"),
+                col("maximo", "Máximo", "percent", "No evaluable"),
+            ],
+            [
+                _probability_box("Comerciales", [o["prob_comercial"] / HUNDRED for o in in_period]),
+                _probability_box("Odoo", [o["prob_odoo"] / HUNDRED for o in in_period]),
+                _probability_box("Histórica", [o["tasa"] for o in in_period]),
+            ],
         ),
         table(
             "tasas_etapa",

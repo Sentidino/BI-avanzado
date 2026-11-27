@@ -679,19 +679,36 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
 
   // Previsión de cierre, ganadas y perdidas, origen y velocidad: entradas propias del menú.
   const menu = page.getByRole("navigation", { name: "Principal" });
-  for (const [entry, heading] of [
-    ["Previsión de cierre", "Las cuatro miradas al cierre del periodo"],
-    ["Ganadas y perdidas", "Cierre del periodo frente al anterior"],
-    ["Origen", "Rendimiento por origen"],
-    ["Velocidad", "El ritmo de ventas y sus palancas"],
-  ]) {
+  // Las gráficas de ECharts fallan en silencio si falta registrar un tipo: se vigilan los errores.
+  const chartErrors: string[] = [];
+  page.on("pageerror", (error) => chartErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /echarts|Component .* not exists/i.test(message.text())) chartErrors.push(message.text());
+  });
+  for (const [entry, heading, chart] of [
+    ["Previsión de cierre", "Las cuatro miradas al cierre del periodo", ["Las cuatro previsiones frente al objetivo", "Reparto de la probabilidad por método"]],
+    ["Ganadas y perdidas", "Cierre del periodo frente al anterior", ["Diagrama de caja del ciclo: ganadas y perdidas"]],
+    ["Origen", "Rendimiento por origen", ["Mapa de calor de las consultas por día y franja"]],
+    ["Velocidad", "El ritmo de ventas y sus palancas", ["Diagrama de caja del ciclo de las ganadas"]],
+  ] as const) {
     await menu.getByRole("link", { name: entry, exact: true }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    // Cada gráfica, con su tabla alternativa en el botón «Tabla» de su tarjeta.
+    for (const title of chart) {
+      const card = page.locator("section").filter({ has: page.getByRole("heading", { name: title }) });
+      await expect(card).toBeVisible();
+      await card.getByRole("button", { name: "Tabla" }).click();
+      await expect(card.getByRole("table")).toBeVisible();
+      await card.getByRole("button", { name: "Gráfica" }).click();
+      // Con casos se dibuja; sin ellos, el diagrama de caja lo dice en lugar de pintar una caja de ceros.
+      await expect(card.locator("canvas").first().or(card.getByText("No hay casos suficientes para dibujar la distribución"))).toBeVisible();
+    }
     await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
     await expect(menu.getByRole("link", { name: entry, exact: true })).toHaveAttribute("aria-current", "page");
     // «Informes comerciales» no se marca a la vez que el informe que tiene su propia entrada.
     await expect(menu.getByRole("link", { name: "Informes comerciales", exact: true })).not.toHaveAttribute("aria-current", "page");
   }
+  expect(chartErrors).toEqual([]);
   await page.goto("/crm/informes/origen?periodo=anio");
   await expect(page.getByRole("heading", { name: "Posibles duplicados" })).toBeVisible();
   // Los duplicados se detectan por correo o teléfono, pero esos datos no salen en pantalla.

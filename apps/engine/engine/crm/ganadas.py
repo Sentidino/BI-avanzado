@@ -23,6 +23,7 @@ from engine.crm.leads import (
     FIRST_RESPONSE_SQL,
     NO_SOURCE,
     ZERO,
+    box_stats,
     cycle_days,
     es_number,
     med,
@@ -121,6 +122,14 @@ def _profile(items: list[dict[str, Any]]) -> dict[str, Any]:
             med([i["respuesta_h"] for i in items if i["respuesta_h"] is not None]), " h"
         ),
     }
+
+
+def _cycle_box(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Distribución del ciclo en días. `oportunidades` cuenta solo las que tienen ciclo."""
+    stats = box_stats(
+        [d for i in items if (d := cycle_days(i["creada"], i["cerrada"])) is not None]
+    )
+    return {"oportunidades": stats.pop("n"), **stats}
 
 
 def ganadas(
@@ -317,6 +326,25 @@ def ganadas(
                 col("primera_respuesta_horas", "Primera respuesta (mediana)", "text", "Sin señal"),
             ],
             [{"grupo": "Ganadas", **_profile(won)}, {"grupo": "Perdidas", **_profile(lost)}],
+        ),
+        table(
+            "ciclo",
+            "Ciclo de venta: ganadas frente a perdidas",
+            "Días desde la creación hasta el cierre. Cuartiles de las cerradas del periodo; con"
+            " pocas, la caja no es concluyente.",
+            [
+                col("grupo", "Grupo", "text"),
+                col("oportunidades", "Con ciclo conocido", "int"),
+                col("minimo", "Mínimo", "days", "No evaluable"),
+                col("q1", "Primer cuartil", "days", "No evaluable"),
+                col("mediana", "Mediana", "days", "No evaluable"),
+                col("q3", "Tercer cuartil", "days", "No evaluable"),
+                col("maximo", "Máximo", "days", "No evaluable"),
+            ],
+            [
+                {"grupo": "Ganadas", **_cycle_box(won)},
+                {"grupo": "Perdidas", **_cycle_box(lost)},
+            ],
         ),
         table(
             "calidad",
