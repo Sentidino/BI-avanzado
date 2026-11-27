@@ -483,6 +483,13 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByRole("region", { name: "Fiabilidad de los datos" })).toContainText(/\d+ de 116/);
   await expect(page.getByRole("region", { name: "Qué conviene atender" })).toContainText("Hallazgos por resolver");
   await expect(page.getByRole("region", { name: "Situación fiscal" })).toContainText("Territorio fiscal: Península y Baleares");
+  // Conciliaciones, deuda y documentación pendiente: sin dar nada por bueno.
+  const taxBoard = page.getByRole("region", { name: "Situación fiscal" });
+  await expect(taxBoard.getByRole("heading", { name: "Conciliaciones con lo declarado" })).toBeVisible();
+  await expect(taxBoard).toContainText("un control sin probar no es un control aprobado");
+  await expect(taxBoard.getByRole("heading", { name: /^Deuda tributaria de \d{4} y \d{4}$/ })).toBeVisible();
+  await expect(taxBoard).toContainText("no hay fechas límite verificadas");
+  await expect(taxBoard.getByRole("heading", { name: /^Documentación pendiente del ejercicio \d{4}$/ })).toBeVisible();
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Mejoras y recomendaciones: cada una con su evidencia; se lleva al plan una sola vez.
   await adminNav.getByRole("link", { name: "Mejoras y recomendaciones" }).click();

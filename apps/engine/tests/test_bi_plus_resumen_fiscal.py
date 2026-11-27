@@ -1,12 +1,15 @@
 """Situación fiscal por empresa y ejercicio (05b-13): todo lo fiscal en una vista, con lo que falta."""
 
+import uuid
 from datetime import date
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
+from engine.bi_plus.situacion import _tax_summary
 from tests.support import fiscal_cases as cases
 from tests.test_bi_plus_fiscal import company, settings
 from tests.test_bi_plus_resultados import prepare, run
@@ -155,3 +158,87 @@ def test_empresa_inexistente_y_sin_empresas(
     other = {**headers, "X-Tenant-Id": "00000000-0000-0000-0000-000000000001"}
     empty = client.get(URL, headers=other).json()
     assert empty["empresa"] is None and empty["periodos"] == [] and empty["faltan"] == []
+
+
+def board_tax(engine: Engine, tenant: str) -> dict[str, Any]:
+    """Bloque fiscal del tablero de la empresa 1, tal como lo compone `situacion`."""
+    with Session(engine) as db:
+        return _tax_summary(db, uuid.UUID(tenant), date.today(), 1)
+
+
+def test_el_tablero_resume_conciliaciones_y_documentacion_pendiente_sin_dar_nada_por_bueno(
+    base: tuple[Engine, str, TestClient, dict[str, str]],
+) -> None:
+    engine, tenant, _, _ = base
+    tax = board_tax(engine, tenant)
+    # Sin revisión ni declaraciones: ningún control es conforme y se dice qué falta.
+    assert tax["conciliaciones_resumen"] == {"conformes": 0, "con_hallazgos": 0, "sin_concluir": 5}
+    assert {c["regla"] for c in tax["conciliaciones"]} == {"F01", "F04", "F06", "F08", "F10"}
+    assert {item["id"] for item in tax["documentacion_pendiente"]} >= {
+        "territorio",
+        "declaraciones",
+    }
+    assert tax["deuda"] == {
+        "ejercicios": [YEAR, YEAR + 1],
+        "periodos": 0,
+        "con_saldo": 0,
+        "saldo_pendiente": "0.00",
+        "sin_declarado": 0,
+    }
+
+
+def test_el_tablero_cuenta_el_hallazgo_fiscal_abierto_y_la_deuda_con_saldo(
+    base: tuple[Engine, str, TestClient, dict[str, str]],
+) -> None:
+    engine, tenant, client, headers = base
+    settings(client, headers, "peninsula_baleares")
+    cases.load_case_a(engine, tenant, client, headers)
+    client.put(
+        BOXES,
+        headers=headers,
+        json={
+            "modelo": "303",
+            "concepto": "cuota_devengada",
+            "casillas": [cases.BOX_QUOTA],
+            "vigente_desde": "2000-01-01",
+        },
+    )
+    run(engine, tenant)
+    tax = board_tax(engine, tenant)
+    assert tax["ejercicio"] == date.today().year and tax["deuda"]["ejercicios"] == [YEAR, YEAR + 1]
+    assert tax["conciliaciones_resumen"]["con_hallazgos"] == 1
+    f04 = next(c for c in tax["conciliaciones"] if c["regla"] == "F04")
+    assert f04["hallazgos_abiertos"] == 1 and f04["importe_abierto"] == "210.00"
+    # El 303 está cargado, pero su importe a ingresar no se conoce: no cuenta como deuda cero.
+    assert tax["deuda"]["periodos"] == 1 and tax["deuda"]["sin_declarado"] == 1
+    assert tax["deuda"]["con_saldo"] == 0 and tax["deuda"]["saldo_pendiente"] == "0.00"
+    # La documentación pendiente es la del ejercicio en curso: de él aún no hay declaraciones.
+    pending = {item["id"]: item["texto"] for item in tax["documentacion_pendiente"]}
+    assert str(date.today().year) in pending["declaraciones"]
+
+
+def test_el_tablero_suma_el_saldo_pendiente_de_las_deudas(
+    base: tuple[Engine, str, TestClient, dict[str, str]],
+) -> None:
+    engine, tenant, client, headers = base
+    settings(client, headers, "peninsula_baleares")
+    cases.load_case_d_ledger(engine, tenant)
+    cases.declare_case_d(client, headers)
+    client.put(
+        BOXES,
+        headers=headers,
+        json={
+            "modelo": "111",
+            "concepto": "a_ingresar",
+            "casillas": [cases.BOX_WITHHOLDINGS],
+            "vigente_desde": "2000-01-01",
+        },
+    )
+    # Declarado 3.200,00 sin ningún pago acreditado: todo el saldo está pendiente.
+    assert board_tax(engine, tenant)["deuda"] == {
+        "ejercicios": [YEAR, YEAR + 1],
+        "periodos": 1,
+        "con_saldo": 1,
+        "saldo_pendiente": "3200.00",
+        "sin_declarado": 0,
+    }

@@ -131,7 +131,7 @@ describe("herramienta auditoria del asistente", () => {
     },
     fiabilidad: { ultima_sincronizacion: "2026-11-26T08:00:00+00:00", cuadre_correcto: true, revision: null },
     atencion: { resumen: { pendientes: 0, vencidos: 0, sin_responsable: 0 }, total: 0, principales: [] },
-    fiscal: { territorio: null, obligaciones: 8, por_estado: { pendiente: 8 }, declaraciones_cargadas: 0 },
+    fiscal: { territorio: null, obligaciones: 8, por_estado: { pendiente: 8 }, declaraciones_cargadas: 0, ejercicio: 2026, conciliaciones: [{ regla: "F04", nombre: null, estado: "sin_ejecutar", motivo: null, hallazgos_abiertos: 0, importe_abierto: "0.00" }], conciliaciones_resumen: { conformes: 0, con_hallazgos: 0, sin_concluir: 1 }, deuda: { ejercicios: [2025, 2026], periodos: 0, con_saldo: 0, saldo_pendiente: "0.00", sin_declarado: 0 }, documentacion_pendiente: [{ id: "territorio", texto: "Falta indicar el territorio fiscal.", enlace: "/ajustes/fiscalidad" }] },
   };
 
   it("la situación es de una sola empresa y conserva las cifras exactas y su lectura", async () => {
