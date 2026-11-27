@@ -63,3 +63,17 @@ describe("informes del CRM con entrada propia", () => {
     expect(hrefs["Previsión"]).toBe("/crm");
   });
 });
+
+describe("buscador de clientes", () => {
+  const finance = () => navFor({ modules: ["finanzas"], role: "lector" }).flatMap((g) => g.items);
+  const item = (label: string) => finance().find((i) => i.label === label);
+
+  it("está en Finanzas y «Clientes» no se marca a la vez en su ruta", () => {
+    const clients = item("Clientes");
+    const search = item("Buscar un cliente");
+    expect(clients && search).toBeTruthy();
+    expect(isActive(search!, "/clientes/buscar")).toBe(true);
+    expect(isActive(clients!, "/clientes/buscar")).toBe(false);
+    expect(isActive(clients!, "/clientes")).toBe(true);
+  });
+});
