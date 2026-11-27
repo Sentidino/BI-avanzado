@@ -128,7 +128,7 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(page.getByRole("button", { name: "Excel" }).first()).toBeVisible();
   await detail.getByRole("link", { name: "Ingresos de explotación", exact: true }).click();
   await expect(page).toHaveURL(/linea=ingresos/);
-  await expect(page.getByRole("heading", { name: /^Cuentas de Ingresos/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Cuentas de ingresos/i })).toBeVisible();
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
   // Buscador de clientes: sin búsqueda salen los que más facturan; un clic abre su ficha.
   await page.goto("/clientes/buscar");
