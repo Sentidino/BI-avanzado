@@ -812,6 +812,35 @@ class ReportRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ReportNarrative(Base):
+    """Narrativa de un informe de BI+ redactada por Claude y verificada por la app.
+
+    Guarda lo que pasó la verificación y, de lo suprimido, solo el motivo. `huella_datos` es la de
+    los datos del informe cuando se escribió: si hoy es otra, la narrativa está desfasada.
+    """
+
+    __tablename__ = "report_narratives"
+    __table_args__ = (
+        CheckConstraint("length(huella_datos) = 64", name="ck_report_narratives_huella"),
+        Index("ix_report_narratives_informe", "tenant_id", "report_slug", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    report_slug: Mapped[str] = mapped_column(String(60))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    alcance: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    corte: Mapped[str | None] = mapped_column(String(40))
+    huella_datos: Mapped[str] = mapped_column(String(64))
+    contenido: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    model: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ReportDraft(Base):
     """Borrador que un usuario está viendo en la vista previa del editor. Uno por usuario."""
 

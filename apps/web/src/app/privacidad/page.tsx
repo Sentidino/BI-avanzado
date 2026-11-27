@@ -104,7 +104,9 @@ async function Where() {
         </li>
         <li>
           <strong>Anthropic</strong> (Claude) responde a las preguntas del asistente y ayuda a crear informes. Recibe la pregunta y
-          las cifras que el motor calcula para responderla, no la copia de Odoo.
+          las cifras que el motor calcula para responderla, no la copia de Odoo. Si pides la narrativa de un informe de BI+,
+          recibe los resultados de ese informe que tu usuario puede ver: controles, hallazgos con su título y el nombre de su
+          responsable, y acciones del plan.
         </li>
       </ul>
       <p>La clave de acceso a Odoo se guarda cifrada y no se muestra nunca. Las contraseñas se guardan cifradas con bcrypt.</p>

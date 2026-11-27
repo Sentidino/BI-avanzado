@@ -209,7 +209,7 @@ const decisionsElement = z
   .strict();
 
 /** Bloques de Sentidiño BI+ que un informe puede incluir. Lista cerrada: otro identificador se rechaza. */
-export const BI_PLUS_BLOCKS = ["contexto", "cobertura", "hallazgos", "plan", "conciliacion_fiscal", "limitaciones"] as const;
+export const BI_PLUS_BLOCKS = ["contexto", "cobertura", "hallazgos", "plan", "conciliacion_fiscal", "limitaciones", "narrativa"] as const;
 export type BiPlusBlock = (typeof BI_PLUS_BLOCKS)[number];
 
 const biPlusElement = z

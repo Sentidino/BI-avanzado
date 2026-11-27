@@ -2,12 +2,13 @@ import Link from "next/link";
 
 import { ControlStateBadge, NatureBadge, SeverityBadge } from "@/components/bi-plus/badges";
 import { ExportButton } from "@/components/dashboard/export-button";
+import { NarrativeButton } from "@/components/reports/narrative-button";
 import { SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ACTION_STATE_LABELS, CONTROL_STATE_LABELS, FINDING_STATUS_LABELS, FRAMEWORK_LABELS, LEVEL_LABELS, type ControlState, type Framework } from "@/lib/bi-plus-labels";
 import type { BiPlusData, BlockResult, Coverage } from "@/lib/reports/bi-plus-blocks";
 import type { BiPlusElement } from "@/lib/reports/schema";
-import { formatDate, formatEurosExact } from "@/lib/format";
+import { formatDate, formatDateTime, formatEurosExact } from "@/lib/format";
 import type { SheetCell, SheetColumn } from "@/lib/xlsx";
 
 /** Texto fijo del informe sin hallazgos: lo pide la aceptación de 07b. */
@@ -395,8 +396,154 @@ function Limitations({ element, data }: { element: BiPlusElement; data: Extract<
   );
 }
 
+export const NARRATIVE_FOOTER = "Redactado por Claude solo con los resultados de este informe. Claude no calcula: la app comprueba cada afirmación (empresa, periodo, permisos, unidad y evidencia) antes de mostrarla y suprime la que no pasa.";
+
+/** Cada evidencia citada, con enlace cuando lleva a una pantalla. */
+function Evidence({ refs }: { refs: string[] }) {
+  return (
+    <span className="ml-1 inline-flex flex-wrap gap-1 align-baseline">
+      {refs.map((ref) => {
+        const [kind, id] = ref.split(":");
+        const href = kind === "hallazgo" ? `/bi-plus/hallazgos/${id}` : kind === "accion" ? `/bi-plus/plan/${id}` : null;
+        const label = kind === "control" ? `Control ${id}` : kind === "hallazgo" ? `Hallazgo ${id}` : kind === "accion" ? `Acción ${id}` : ref === "cobertura" ? "Cobertura" : "Contexto";
+        const className = "rounded-full border px-1.5 py-px text-[11px] text-muted-foreground";
+        return href ? (
+          <Link key={ref} href={href} className={`${className} underline-offset-2 hover:underline`}>
+            {label}
+          </Link>
+        ) : (
+          <span key={ref} className={className}>
+            {label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function Narrative({ element, data, slug }: { element: BiPlusElement; data: Extract<BiPlusData, { bloque: "narrativa" }>; slug: string }) {
+  const saved = data.guardada;
+  const content = saved?.contenido.narrativa;
+  const suppressed = saved?.contenido.suprimidos ?? [];
+  return (
+    <section className="grid gap-3" aria-label={element.titulo ?? "Narrativa"} data-bi-plus-block>
+      <Heading
+        element={element}
+        fallback="Narrativa"
+        lead="Redactada por Claude solo con los resultados de este informe y verificada por la app antes de mostrarse."
+        action={<NarrativeButton slug={slug} desde={data.alcance.desde} hasta={data.alcance.hasta} empresa={data.alcance.company ?? null} hasSaved={Boolean(saved)} disabled={data.hay_contenido ? undefined : "El informe no tiene resultados de BI+ sobre los que redactar."} />}
+      />
+      {!saved || !content ? (
+        <Alert>
+          <AlertTitle>Todavía no hay narrativa</AlertTitle>
+          <AlertDescription>Se redacta cuando se pide, con los datos de este momento. Mientras tanto, las tablas de este informe son la fuente.</AlertDescription>
+        </Alert>
+      ) : (
+        <div className="grid gap-4 rounded-xl border bg-card p-4 text-sm sm:p-5">
+          <p className="text-xs text-muted-foreground">
+            Redactada el {formatDateTime(saved.creado)}
+            {saved.autor ? ` a petición de ${saved.autor}` : ""}, con datos a {saved.corte ? formatDate(saved.corte) : "una fecha sin sincronización"}.
+          </p>
+          {data.desfasada ? (
+            <Alert variant="destructive">
+              <AlertTitle>Narrativa desfasada</AlertTitle>
+              <AlertDescription>Los datos del informe han cambiado desde que se redactó: esta narrativa ya no es la actual. Vuelve a redactarla antes de usarla.</AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="grid gap-3">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Para la gerencia</h3>
+            {content.gerencia.resumen ? (
+              <p className="text-base leading-relaxed">
+                {content.gerencia.resumen.texto}
+                <Evidence refs={content.gerencia.resumen.evidencias} />
+              </p>
+            ) : (
+              <p className="text-muted-foreground">No hay un resumen verificable.</p>
+            )}
+            {content.gerencia.puntos.length ? (
+              <ol className="grid gap-2">
+                {content.gerencia.puntos.map((point) => (
+                  <li key={point.hecho} className="grid gap-1 rounded-md border p-3">
+                    <p>
+                      <span className="font-medium">Qué pasa: </span>
+                      {point.hecho}
+                    </p>
+                    <p>
+                      <span className="font-medium">Qué significa: </span>
+                      {point.significado}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {point.abrir ? (
+                        <>
+                          Qué abrir:{" "}
+                          <Link href={point.abrir} className="text-foreground underline underline-offset-4">
+                            {point.abrir}
+                          </Link>{" "}
+                          ·{" "}
+                        </>
+                      ) : null}
+                      Quién lo resuelve: {point.responsable ?? "sin responsable asignado"}
+                      <Evidence refs={point.evidencias} />
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {content.gerencia.decision ? (
+              <p className="rounded-md border-l-2 border-primary/60 bg-muted/40 px-3 py-2">
+                <span className="font-medium">Decisión propuesta: </span>
+                {content.gerencia.decision.texto}
+                <Evidence refs={content.gerencia.decision.evidencias} />
+              </p>
+            ) : null}
+          </div>
+          {content.anexo.notas.length || content.anexo.limitaciones.length ? (
+            <details className="rounded-md border p-3" open>
+              <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">Anexo para la asesoría</summary>
+              <div className="mt-3 grid gap-3">
+                {content.anexo.notas.length ? (
+                  <ul className="list-disc space-y-1 pl-5">
+                    {content.anexo.notas.map((note) => (
+                      <li key={note.texto}>
+                        {note.texto}
+                        <Evidence refs={note.evidencias} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {content.anexo.limitaciones.length ? (
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                    {content.anexo.limitaciones.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+          {suppressed.length ? (
+            <div className="rounded-md border border-dashed p-3" role="note">
+              <p className="font-medium">
+                {suppressed.length === 1 ? "Se ha suprimido 1 afirmación" : `Se han suprimido ${suppressed.length} afirmaciones`} que no pasaron la verificación
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                {suppressed.map((item) => (
+                  <li key={`${item.donde}-${item.motivo}`}>
+                    {item.donde}: {item.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p className="border-t pt-3 text-xs text-muted-foreground">{NARRATIVE_FOOTER}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Un bloque de BI+ de un informe. Lo restringido no se pinta y un fallo queda dentro de su bloque. */
-export function BiPlusBlockView({ element, result }: { element: BiPlusElement; result: BlockResult }) {
+export function BiPlusBlockView({ element, result, slug = "" }: { element: BiPlusElement; result: BlockResult; slug?: string }) {
   if (result.bloque === "restringido") return null;
   if (result.bloque === "error") {
     return (
@@ -419,5 +566,7 @@ export function BiPlusBlockView({ element, result }: { element: BiPlusElement; r
       return <FiscalReconciliation element={element} data={result} />;
     case "limitaciones":
       return <Limitations element={element} data={result} />;
+    case "narrativa":
+      return <Narrative element={element} data={result} slug={slug} />;
   }
 }

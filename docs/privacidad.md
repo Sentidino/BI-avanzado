@@ -17,6 +17,8 @@ Las solicitudes de los usuarios (acceso, rectificación, borrado, portabilidad) 
 | Usuarios de la app | Alta en Ajustes > Usuarios | Nombre, correo, rol, último acceso; contraseña cifrada con bcrypt | Mientras dure el servicio |
 | Registro de auditoría | La propia app | Usuario, IP, qué consultó o cambió | 24 meses |
 | Preguntas al asistente | La propia app | Usuario y texto de la pregunta | 24 meses |
+| Ejecuciones de informes de BI+ | La propia app | Usuario, plantilla, alcance, corte y huella de la salida; ninguna cifra | 24 meses |
+| Narrativas de informes de BI+ | La propia app | Texto verificado redactado por Claude (puede citar el nombre de un responsable) y usuario que lo pidió | 24 meses |
 | Errores del servidor | La propia app | Ninguno: tipo de error y ruta, sin mensaje | 3 meses |
 | Conexión con Odoo | Ajustes > Conexión | Usuario de Odoo; API key cifrada con AES-256-GCM | Mientras dure el servicio |
 
@@ -35,7 +37,7 @@ El registro de auditoría y el de preguntas se borran solos a los 24 meses. Es u
 | :--- | :--- | :--- |
 | Vercel | Alojar la aplicación | Todo lo que pasa por la aplicación |
 | Neon | Alojar la base de datos | Todos los datos guardados |
-| Anthropic | Asistente de IA y creación de informes | La pregunta, el historial de la conversación y las cifras que el motor calcula para responder. No recibe la copia de Odoo |
+| Anthropic | Asistente de IA y creación de informes | La pregunta, el historial de la conversación y las cifras que el motor calcula para responder. No recibe la copia de Odoo. Para la narrativa de un informe de BI+ recibe los resultados de ese informe que el usuario puede ver: controles, hallazgos con su título y el nombre de su responsable, y acciones del plan |
 
 Antes del primer cliente de pago hay que revisar las condiciones de tratamiento de datos de los tres proveedores e incluirlos en el contrato de encargado.
 

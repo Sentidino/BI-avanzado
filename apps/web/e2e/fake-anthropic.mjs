@@ -78,6 +78,21 @@ function reportComment(data, corrected) {
   };
 }
 
+/** Narrativa de un informe de BI+: un punto correcto y otro con una cifra que no está en los datos. */
+function narrative() {
+  return {
+    gerencia: {
+      resumen: { texto: "El informe recoge los resultados de la última revisión de controles.", evidencias: ["cobertura"] },
+      puntos: [
+        { hecho: "Hay controles sin ejecutar y la conciliación fiscal no se ha podido concluir.", significado: "Conviene no leer la ausencia de hallazgos como ausencia de diferencias.", abrir: "/bi-plus/fiscalidad", responsable: null, evidencias: ["cobertura"] },
+        { hecho: "Hay 99.999 € en riesgo.", significado: "Es una cifra que no está en los datos.", abrir: null, responsable: null, evidencias: ["cobertura"] },
+      ],
+      decision: null,
+    },
+    anexo: { notas: [], limitaciones: ["Los controles sin resultado no se han ejecutado."] },
+  };
+}
+
 /** Guion de llamada con solo cifras de los datos recibidos (salvo el primer intento). */
 function callScript(data, corrected) {
   const ficha = data.oportunidad_seleccionada;
@@ -129,6 +144,10 @@ function answer(body, res) {
       ],
       indice_recomendado: 0, motivo: "Abre con una situación reconocible.", metrica_de_resultado: "Conversaciones comerciales iniciadas.",
     } }], "tool_use");
+  }
+
+  if (body.tools?.[0]?.name === "redactar_narrativa") {
+    return reply(res, [{ type: "tool_use", name: "redactar_narrativa", input: narrative() }], "tool_use");
   }
 
   if (body.tools?.[0]?.name === "entregar_informe") {

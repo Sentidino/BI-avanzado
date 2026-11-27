@@ -521,6 +521,15 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(page.getByRole("heading", { name: "Conciliación fiscal" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Limitaciones" })).toBeVisible();
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Narrativa verificada (07c): se redacta al pedirla; lo que no pasa la verificación se suprime y se dice.
+  await expect(page.getByText("Todavía no hay narrativa")).toBeVisible();
+  await page.getByRole("button", { name: "Redactar con Claude" }).click();
+  await expect(page.getByText("Para la gerencia", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Quién lo resuelve: sin responsable asignado")).toBeVisible();
+  await expect(page.getByText("Se ha suprimido 1 afirmación")).toBeVisible();
+  await expect(page.getByText("99.999")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Volver a redactar" })).toBeVisible();
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await adminNav.getByRole("link", { name: "Centro de auditoría" }).click();
   // El laboratorio con datos de ejemplo no existe sin su interruptor.
   expect((await page.goto("/bi-plus/laboratorio"))?.status()).toBe(404);
