@@ -6,37 +6,13 @@ import { audit } from "@/lib/audit";
 import { addScenarioVersion, cloneScenario, createScenario, createScenarioBase } from "@/lib/bi-plus";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
+import { parseAssumptions } from "@/lib/scenario-form";
 import { requireCapability } from "@/lib/session";
 
 export type ScenarioActionState = { ok: boolean; message: string } | null;
 
 const explain = (error: unknown) => (error instanceof EngineError ? error.message : `No se ha podido completar la operación (${failureCause(error)}).`);
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-const NUMBER = /^-?\d{1,6}([.,]\d{1,4})?$/;
-
-/** Número del formulario (admite coma decimal) o null si está vacío; `undefined` si no es válido. */
-function amount(form: FormData, key: string): string | null | undefined {
-  const value = text(form, key);
-  if (value === "") return null;
-  return NUMBER.test(value) ? value.replace(",", ".") : undefined;
-}
-
-const ASSUMPTION_FIELDS = ["crecimiento_ventas_pct", "margen_bruto_pct", "personal_variacion_pct", "otros_gastos_variacion_pct", "dias_cobro", "dias_pago", "tipo_impuesto_pct"] as const;
-
-/** Supuestos del formulario. Los vacíos se omiten: toman el valor histórico de la base. */
-function parseAssumptions(form: FormData): { supuestos: Record<string, unknown> } | { error: string } {
-  const supuestos: Record<string, unknown> = {};
-  for (const field of ASSUMPTION_FIELDS) {
-    const value = amount(form, field);
-    if (value === undefined) return { error: `El valor de «${field}» no es un número válido.` };
-    if (value !== null) supuestos[field] = value;
-  }
-  const horizonte = Number(form.get("horizonte") || 12);
-  if (!Number.isInteger(horizonte) || horizonte < 1 || horizonte > 36) return { error: "El horizonte es de 1 a 36 meses." };
-  supuestos.horizonte = horizonte;
-  return { supuestos };
-}
-
 /** Congela la base real de una empresa a una fecha de corte. La base no se puede modificar después. */
 export async function createBaseAction(_: ScenarioActionState, form: FormData): Promise<ScenarioActionState> {
   const user = await requireCapability("escenarios.crear");

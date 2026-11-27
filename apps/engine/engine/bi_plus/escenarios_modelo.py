@@ -19,21 +19,25 @@ se redondean a céntimos al calcularse; todo lo demás son sumas y restas de eso
 el balance cuadra y la caja directa coincide con la indirecta **exactamente**, sin cuenta de
 cuadre. Si no cuadra es un defecto del cálculo (`ModelError`), nunca algo que se muestre.
 
-Fuera de 06a, por decisión de fases: CAPEX, financiación, IVA, curvas de cobro por cohortes,
-restricciones y sensibilidad. La caja negativa se muestra como déficit: no se cubre con un
-préstamo ficticio.
+Con CAPEX y préstamos (06d, `escenarios_financiacion`): la inversión se paga en su mes, entra en el
+inmovilizado y se amortiza desde su puesta en servicio; el préstamo entra en caja y en deuda
+(corto y largo plazo), sus intereses y su comisión van a resultado financiero y el principal que
+se devuelve no es gasto. Fuera de este modelo: IVA, curvas de cobro por cohortes y restricciones.
+La caja negativa se muestra como déficit: no se cubre con un préstamo ficticio.
 """
 
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from engine.bi_plus import escenarios_financiacion as financiacion
 
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 HUNDRED = Decimal(100)
 DAYS_PER_MONTH = Decimal(30)
-MODEL_VERSION = "2026-11-28.1"
+MODEL_VERSION = "2026-11-29.1"
 DEFAULT_HORIZON = 12
 MAX_HORIZON = 36
 BASE_MONTHS = 3  # meses finales de la base que dan el ritmo de partida
@@ -52,6 +56,8 @@ PYG_KEYS = [
     "bai",
     "impuestos",
     "resultado",
+    "intereses_prestamos",
+    "comisiones_prestamos",
 ]
 BALANCE_KEYS = [
     "tesoreria",
@@ -66,6 +72,7 @@ BALANCE_KEYS = [
     "pasivo_no_corriente",
     "patrimonio_neto",
     "total_pasivo_pn",
+    "prestamos_saldo",
 ]
 CASH_KEYS = [
     "caja_inicial",
@@ -80,6 +87,10 @@ CASH_KEYS = [
     "amortizaciones",
     "variacion_clientes",
     "variacion_proveedores",
+    "flujo_operativo",
+    "inversion",
+    "disposicion_prestamos",
+    "devolucion_principal",
     "flujo_indirecto",
 ]
 
@@ -109,6 +120,24 @@ class Assumptions(BaseModel):
     dias_cobro: Decimal | None = Field(default=None, ge=0, le=365)
     dias_pago: Decimal | None = Field(default=None, ge=0, le=365)
     tipo_impuesto_pct: Decimal = Field(default=ZERO, ge=0, le=100)
+    capex: list[financiacion.CapexItem] = Field(default_factory=list, max_length=10)
+    prestamos: list[financiacion.LoanItem] = Field(default_factory=list, max_length=5)
+
+    @model_validator(mode="after")
+    def _inside_horizon(self) -> "Assumptions":
+        for item in self.capex:
+            if item.mes > self.horizonte:
+                raise ValueError(
+                    f"El CAPEX «{item.nombre}» se paga en el mes {item.mes}, fuera del horizonte de"
+                    f" {self.horizonte} meses."
+                )
+        for loan in self.prestamos:
+            if loan.mes_disposicion > self.horizonte:
+                raise ValueError(
+                    f"El préstamo «{loan.nombre}» se dispone en el mes "
+                    f"{loan.mes_disposicion}, fuera del horizonte de {self.horizonte} meses."
+                )
+        return self
 
 
 def cents(value: Decimal) -> Decimal:
@@ -182,10 +211,21 @@ def _run(base: dict[str, Any], a: Assumptions) -> dict[str, Any]:
             "impuestos",
             "clientes",
             "proveedores",
+            "inversion",
+            "activo_no_corriente",
+            "intereses_prestamos",
+            "comisiones_prestamos",
+            "prestamo_disposicion",
+            "prestamo_principal",
+            "prestamo_saldo",
+            "prestamo_cp",
         ]
     }
     alerts: list[dict[str, str]] = []
-    fixed_assets = opening["activo_no_corriente"]
+    capex_plan = financiacion.capex_schedule(a.capex, a.horizonte)
+    loan_plan = financiacion.loans_schedule(a.prestamos, a.horizonte)
+    base_assets = opening["activo_no_corriente"]  # inmovilizado de la apertura
+    capex_assets = ZERO  # inmovilizado nuevo, neto de su amortización
     receivable = opening["clientes"]
     payable = opening["proveedores"]
     growth = Decimal(1) + a.crecimiento_ventas_pct / HUNDRED
@@ -199,12 +239,18 @@ def _run(base: dict[str, Any], a: Assumptions) -> dict[str, Any]:
         staff = cents(staff0 * staff_factor)
         other = cents(other0 * other_factor)
         other_income = cents(other_income0)
-        amort = cents(amort0)
-        if amort > fixed_assets:
+        amort_base = cents(amort0)
+        if amort_base > base_assets:
             clamped.append(month)
-            amort = max(fixed_assets, ZERO)
-        fixed_assets -= amort
-        finance = cents(finance0)
+            amort_base = max(base_assets, ZERO)
+        base_assets -= amort_base
+        capex_pay = capex_plan.payments[index - 1]
+        capex_amort = capex_plan.amortization[index - 1]
+        capex_assets += capex_pay - capex_amort
+        amort = amort_base + capex_amort
+        interest = loan_plan.interest[index - 1]
+        commission = loan_plan.commission[index - 1]
+        finance = cents(finance0) - interest - commission
         ebit = sales + other_income - cost - staff - other - amort
         bai = ebit + finance
         tax = cents(max(bai, ZERO) * a.tipo_impuesto_pct / HUNDRED)
@@ -218,7 +264,13 @@ def _run(base: dict[str, Any], a: Assumptions) -> dict[str, Any]:
             ("ventas", sales), ("otros_ingresos", other_income), ("coste_ventas", cost),
             ("personal", staff), ("otros_gastos", other), ("amortizaciones", amort),
             ("financiero", finance), ("impuestos", tax), ("clientes", receivable),
-            ("proveedores", payable),
+            ("proveedores", payable), ("inversion", capex_pay),
+            ("activo_no_corriente", base_assets + capex_assets),
+            ("intereses_prestamos", interest), ("comisiones_prestamos", commission),
+            ("prestamo_disposicion", loan_plan.disbursement[index - 1]),
+            ("prestamo_principal", loan_plan.principal[index - 1]),
+            ("prestamo_saldo", loan_plan.balance[index - 1]),
+            ("prestamo_cp", loan_plan.short_term[index - 1]),
         ):  # fmt: skip
             rows[key].append(value)
 
@@ -256,7 +308,6 @@ def _statements(
     cash_now = opening["tesoreria"]
     receivable = opening["clientes"]
     payable = opening["proveedores"]
-    fixed_assets = opening["activo_no_corriente"]
     equity = opening["patrimonio_neto"]
     max_balance_gap = max_cash_gap = ZERO
     for i in range(n):
@@ -264,6 +315,9 @@ def _statements(
         cost, staff, other = rows["coste_ventas"][i], rows["personal"][i], rows["otros_gastos"][i]
         amort, fin, tax = rows["amortizaciones"][i], rows["financiero"][i], rows["impuestos"][i]
         new_receivable, new_payable = rows["clientes"][i], rows["proveedores"][i]
+        capex_paid, fixed_assets = rows["inversion"][i], rows["activo_no_corriente"][i]
+        drawn, repaid = rows["prestamo_disposicion"][i], rows["prestamo_principal"][i]
+        loans_balance, loans_short = rows["prestamo_saldo"][i], rows["prestamo_cp"][i]
         ebitda = sales + oi - cost - staff - other
         ebit = ebitda - amort
         bai = ebit + fin
@@ -271,16 +325,17 @@ def _statements(
         # Caja directa.
         collections = sales + oi + receivable - new_receivable
         supplier_payments = cost + other + payable - new_payable
-        flow = collections - supplier_payments - staff + fin - tax
-        # Caja indirecta: resultado + no monetarios - variación del circulante.
+        flow = collections - supplier_payments - staff + fin - tax - capex_paid + drawn - repaid
+        # Caja indirecta: resultado + no monetarios - variación del circulante (operativo), y
+        # después inversión y financiación, que no pasan por la cuenta de resultados.
         d_rec, d_pay = new_receivable - receivable, new_payable - payable
-        indirect = net + amort - d_rec + d_pay
+        operating = net + amort - d_rec + d_pay
+        indirect = operating - capex_paid + drawn - repaid
         if flow != indirect:
             raise ModelError("La caja directa no coincide con la indirecta.")
         max_cash_gap = max(max_cash_gap, abs(flow - indirect))
         opening_cash = cash_now
         cash_now += flow
-        fixed_assets -= amort
         equity += net
         receivable, payable = new_receivable, new_payable
         assets = (
@@ -288,8 +343,8 @@ def _statements(
             + fixed_assets
         )  # fmt: skip
         liabilities_equity = (
-            payable + opening["pasivo_corriente"] + opening["deuda_corto_plazo"]
-            + opening["pasivo_no_corriente"] + equity
+            payable + opening["pasivo_corriente"] + opening["deuda_corto_plazo"] + loans_short
+            + opening["pasivo_no_corriente"] + (loans_balance - loans_short) + equity
         )  # fmt: skip
         if assets != liabilities_equity:
             raise ModelError("El balance no cuadra.")
@@ -299,6 +354,8 @@ def _statements(
             ("margen_bruto", sales - cost), ("personal", staff), ("otros_gastos", other),
             ("ebitda", ebitda), ("amortizaciones", amort), ("ebit", ebit), ("financiero", fin),
             ("bai", bai), ("impuestos", tax), ("resultado", net),
+            ("intereses_prestamos", rows["intereses_prestamos"][i]),
+            ("comisiones_prestamos", rows["comisiones_prestamos"][i]),
         ):  # fmt: skip
             pyg[key].append(value)
         for key, value in (
@@ -307,9 +364,11 @@ def _statements(
             ("otros_activo_corriente", opening["otros_activo_corriente"]),
             ("activo_no_corriente", fixed_assets), ("total_activo", assets),
             ("proveedores", payable), ("pasivo_corriente", opening["pasivo_corriente"]),
-            ("deuda_corto_plazo", opening["deuda_corto_plazo"]),
-            ("pasivo_no_corriente", opening["pasivo_no_corriente"]),
+            ("deuda_corto_plazo", opening["deuda_corto_plazo"] + loans_short),
+            ("pasivo_no_corriente",
+             opening["pasivo_no_corriente"] + (loans_balance - loans_short)),
             ("patrimonio_neto", equity), ("total_pasivo_pn", liabilities_equity),
+            ("prestamos_saldo", loans_balance),
         ):  # fmt: skip
             balance[key].append(value)
         for key, value in (
@@ -318,6 +377,8 @@ def _statements(
             ("resultado_financiero", fin), ("impuestos", tax), ("flujo", flow),
             ("caja_final", cash_now), ("resultado", net), ("amortizaciones", amort),
             ("variacion_clientes", d_rec), ("variacion_proveedores", d_pay),
+            ("flujo_operativo", operating), ("inversion", capex_paid),
+            ("disposicion_prestamos", drawn), ("devolucion_principal", repaid),
             ("flujo_indirecto", indirect),
         ):  # fmt: skip
             cash[key].append(value)
@@ -341,6 +402,12 @@ def _statements(
         "ebitda_horizonte": money(sum(pyg["ebitda"], ZERO)),
         "resultado_horizonte": money(sum(pyg["resultado"], ZERO)),
         "flujo_horizonte": money(sum(cash["flujo"], ZERO)),
+        "inversion_horizonte": money(sum(cash["inversion"], ZERO)),
+        "financiacion_horizonte": money(
+            sum(cash["disposicion_prestamos"], ZERO) - sum(cash["devolucion_principal"], ZERO)
+        ),
+        "intereses_horizonte": money(sum(pyg["intereses_prestamos"], ZERO)),
+        "deuda_nueva_final": money(balance["prestamos_saldo"][-1]),
         "caja_minima": money(balance["tesoreria"][lowest]),
         "mes_caja_minima": months[lowest],
         "primer_deficit": deficits[0][0] if deficits else None,
@@ -376,6 +443,7 @@ def _annual(
     flow_keys_cash = [
         "cobros", "pagos_proveedores", "pagos_personal", "resultado_financiero", "impuestos",
         "flujo", "resultado", "amortizaciones", "variacion_clientes", "variacion_proveedores",
+        "flujo_operativo", "inversion", "disposicion_prestamos", "devolucion_principal",
         "flujo_indirecto",
     ]  # fmt: skip
 
@@ -410,7 +478,7 @@ def _assumption_table(
     def pct(value: Decimal) -> str:
         return money(value)
 
-    return [
+    table = [
         row("horizonte", str(a.horizonte), "meses", "usuario", "Mensual; ampliable hasta 36."),
         row("crecimiento_ventas_pct", pct(a.crecimiento_ventas_pct), "% mensual", "usuario",
             "Sobre la media de ventas de los tres últimos meses de la base."),
@@ -434,3 +502,29 @@ def _assumption_table(
             "Supuesto, no una estimación fiscal: no compensa pérdidas ni calcula pagos"
             " fraccionados. Con 0 no hay impuesto."),
     ]  # fmt: skip
+    for number, item in enumerate(a.capex, start=1):
+        service = item.puesta_en_servicio_mes or item.mes
+        table.append(
+            row(
+                f"capex.{number}",
+                f"{item.nombre}: {money(item.importe)} € en el mes {item.mes}",
+                "€",
+                "usuario",
+                f"Se amortiza desde el mes {service} en {item.vida_util_meses} meses, con valor"
+                f" residual de {money(item.valor_residual)} €. No es gasto del mes.",
+            )
+        )
+    for number, loan in enumerate(a.prestamos, start=1):
+        table.append(
+            row(
+                f"prestamo.{number}",
+                f"{loan.nombre}: {money(loan.importe)} € en el mes {loan.mes_disposicion}",
+                "€",
+                "usuario",
+                f"Interés {money(loan.tipo_interes_pct)} % anual, plazo de {loan.plazo_meses} meses"
+                f" con {loan.carencia_meses} de carencia de principal y comisión de apertura del"
+                f" {money(loan.comision_apertura_pct)} %. Cuota de sistema francés con la última"
+                " ajustada; el principal devuelto no es gasto.",
+            )
+        )
+    return table

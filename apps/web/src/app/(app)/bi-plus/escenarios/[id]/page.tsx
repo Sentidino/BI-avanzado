@@ -30,6 +30,8 @@ const PYG: [string, string, boolean?][] = [
   ["bai", "Resultado antes de impuestos", true],
   ["impuestos", "Impuesto (supuesto)"],
   ["resultado", "Resultado del periodo", true],
+  ["intereses_prestamos", "De ello, intereses de préstamos (en el resultado financiero)"],
+  ["comisiones_prestamos", "De ello, comisiones de apertura (en el resultado financiero)"],
 ];
 const BALANCE: [string, string, boolean?][] = [
   ["tesoreria", "Caja y bancos"],
@@ -44,6 +46,7 @@ const BALANCE: [string, string, boolean?][] = [
   ["pasivo_no_corriente", "Pasivo no corriente"],
   ["patrimonio_neto", "Patrimonio neto"],
   ["total_pasivo_pn", "Total pasivo y patrimonio neto", true],
+  ["prestamos_saldo", "De ello, préstamos del escenario (corto y largo plazo)"],
 ];
 const CASH: [string, string, boolean?][] = [
   ["caja_inicial", "Caja inicial"],
@@ -52,6 +55,9 @@ const CASH: [string, string, boolean?][] = [
   ["pagos_personal", "Pagos de personal"],
   ["resultado_financiero", "Resultado financiero"],
   ["impuestos", "Impuestos pagados"],
+  ["inversion", "Pagos por inversión (CAPEX)"],
+  ["disposicion_prestamos", "Préstamos recibidos"],
+  ["devolucion_principal", "Devolución de principal de préstamos"],
   ["flujo", "Flujo del periodo", true],
   ["caja_final", "Caja final", true],
 ];
@@ -205,7 +211,18 @@ async function Scenario({ params, search }: { params: Promise<{ id: string }>; s
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref="/bi-plus/escenarios" />;
   const data = loaded.data;
   const canEdit = can(user.role, "escenarios.crear");
-  const defaults = Object.fromEntries(Object.entries(data.supuestos).map(([key, value]) => [key, typeof value === "string" || typeof value === "number" ? value : undefined]));
+  const defaults: Record<string, string | number | undefined> = Object.fromEntries(Object.entries(data.supuestos).map(([key, value]) => [key, typeof value === "string" || typeof value === "number" ? value : undefined]));
+  // CAPEX y préstamos llegan como listas: se aplanan a los nombres de los campos del formulario.
+  const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []);
+  const put = (prefix: string, items: Record<string, unknown>[], map: Record<string, string>) =>
+    items.forEach((item, index) => {
+      for (const [field, key] of Object.entries(map)) {
+        const value = item[field];
+        if (typeof value === "string" || typeof value === "number") defaults[`${prefix}_${index + 1}_${key}`] = value;
+      }
+    });
+  put("capex", list(data.supuestos.capex), { nombre: "nombre", importe: "importe", mes: "mes", puesta_en_servicio_mes: "servicio", vida_util_meses: "vida", valor_residual: "residual" });
+  put("prestamo", list(data.supuestos.prestamos), { nombre: "nombre", importe: "importe", mes_disposicion: "mes", tipo_interes_pct: "tipo", plazo_meses: "plazo", carencia_meses: "carencia", comision_apertura_pct: "comision" });
   const r = data.resultados;
   return (
     <div className="grid gap-8">
@@ -251,6 +268,8 @@ async function Scenario({ params, search }: { params: Promise<{ id: string }>; s
           ["Resultado del horizonte", r.metricas.resultado_horizonte],
           ["Flujo de caja del horizonte", r.metricas.flujo_horizonte],
           [`Caja mínima (${r.metricas.mes_caja_minima})`, r.metricas.caja_minima],
+          ...(r.metricas.inversion_horizonte && Number(r.metricas.inversion_horizonte) !== 0 ? [["Inversión (CAPEX) del horizonte", r.metricas.inversion_horizonte]] : []),
+          ...(r.metricas.deuda_nueva_final && Number(r.metricas.deuda_nueva_final) !== 0 ? [["Deuda nueva al final del horizonte", r.metricas.deuda_nueva_final]] : []),
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border bg-card p-4">
             <dt className="text-muted-foreground">{label}</dt>

@@ -60,6 +60,57 @@ const ASSUMPTIONS = [
   { name: "tipo_impuesto_pct", label: "Tipo de impuesto sobre el BAI positivo (%)", placeholder: "0", help: "Un supuesto tuyo, no una estimación fiscal. Con 0 no hay impuesto." },
 ] as const;
 
+const CAPEX_FIELDS = [
+  { key: "nombre", label: "Nombre", type: "text", placeholder: "Maquinaria" },
+  { key: "importe", label: "Importe (€)", type: "number", placeholder: "6000" },
+  { key: "mes", label: "Mes de pago", type: "number", placeholder: "1" },
+  { key: "servicio", label: "Mes de puesta en servicio", type: "number", placeholder: "El del pago" },
+  { key: "vida", label: "Vida útil (meses)", type: "number", placeholder: "120" },
+  { key: "residual", label: "Valor residual (€)", type: "number", placeholder: "0" },
+] as const;
+
+const LOAN_FIELDS = [
+  { key: "nombre", label: "Nombre", type: "text", placeholder: "Préstamo del banco" },
+  { key: "importe", label: "Importe (€)", type: "number", placeholder: "4000" },
+  { key: "mes", label: "Mes de disposición", type: "number", placeholder: "1" },
+  { key: "tipo", label: "Interés anual (%)", type: "number", placeholder: "5,5" },
+  { key: "plazo", label: "Plazo (meses)", type: "number", placeholder: "48" },
+  { key: "carencia", label: "Carencia de principal (meses)", type: "number", placeholder: "0" },
+  { key: "comision", label: "Comisión de apertura (%)", type: "number", placeholder: "0" },
+] as const;
+
+/** Filas opcionales de CAPEX o de préstamos: las vacías se ignoran. */
+function Slots({ title, help, prefix, count, fields, defaults }: { title: string; help: string; prefix: string; count: number; fields: readonly { key: string; label: string; type: string; placeholder: string }[]; defaults: Record<string, string | number | undefined> }) {
+  return (
+    <div className="grid gap-3 sm:col-span-2">
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="text-xs text-muted-foreground">{help}</p>
+      </div>
+      {Array.from({ length: count }, (_, index) => index + 1).map((slot) => (
+        <fieldset key={slot} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+          <legend className="px-1 text-xs font-medium text-muted-foreground">
+            {title} {slot} (opcional)
+          </legend>
+          {fields.map((item) => (
+            <label key={item.key} className="grid gap-1 text-[13px] font-medium">
+              {item.label}
+              <input
+                name={`${prefix}_${slot}_${item.key}`}
+                type="text"
+                inputMode={item.type === "text" ? undefined : "decimal"}
+                placeholder={item.placeholder}
+                defaultValue={defaults[`${prefix}_${slot}_${item.key}`] ?? ""}
+                className={cn(field, item.type === "text" ? "" : "text-right tabular-nums")}
+              />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+    </div>
+  );
+}
+
 /** Campos de supuestos, con los valores actuales cuando se revisa un escenario. */
 function AssumptionFields({ defaults = {} }: { defaults?: Record<string, string | number | undefined> }) {
   return (
@@ -76,6 +127,8 @@ function AssumptionFields({ defaults = {} }: { defaults?: Record<string, string 
           {item.help ? <span className="text-xs font-normal text-muted-foreground">{item.help}</span> : null}
         </label>
       ))}
+      <Slots title="CAPEX" help="Una inversión se paga entera en su mes, entra en el inmovilizado y se amortiza de forma lineal desde su puesta en servicio. No es gasto del mes." prefix="capex" count={3} fields={CAPEX_FIELDS} defaults={defaults} />
+      <Slots title="Préstamo" help="Entra en caja y en deuda; los intereses y la comisión van a resultado financiero y el principal que se devuelve no es gasto. Cuota de sistema francés, con la última ajustada." prefix="prestamo" count={2} fields={LOAN_FIELDS} defaults={defaults} />
     </>
   );
 }
