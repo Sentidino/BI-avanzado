@@ -11,6 +11,7 @@ export type NavIcon =
   | "resultados"
   | "tesoreria"
   | "clientes"
+  | "buscar_cliente"
   | "ventas"
   | "compras"
   | "informes"
@@ -54,7 +55,8 @@ const FINANCE: NavItem[] = [
   { href: "/resumen", label: "Resumen", icon: "resumen" },
   { href: "/resultados", label: "Resultados", icon: "resultados" },
   { href: "/tesoreria", label: "Tesorería", icon: "tesoreria" },
-  { href: "/clientes", label: "Clientes", icon: "clientes" },
+  { href: "/clientes", label: "Clientes", icon: "clientes", except: ["/clientes/buscar"] },
+  { href: "/clientes/buscar", label: "Buscar un cliente", icon: "buscar_cliente" },
   { href: "/ventas", label: "Ventas", icon: "ventas" },
   { href: "/compras", label: "Compras", icon: "compras" },
   { href: "/previsiones", label: "Previsiones", icon: "previsiones" },

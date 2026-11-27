@@ -9,7 +9,18 @@ from sqlalchemy import text
 
 from engine import __version__
 from engine.db import get_engine
-from engine.routers import bi_plus, crm, forecasts, odoo, query, reports, status, sync, tenant
+from engine.routers import (
+    bi_plus,
+    clientes,
+    crm,
+    forecasts,
+    odoo,
+    query,
+    reports,
+    status,
+    sync,
+    tenant,
+)
 from engine.security import require_engine_secret
 from engine.sync import tables as _raw_tables  # noqa: F401 - registra las tablas raw
 
@@ -40,6 +51,7 @@ app.include_router(forecasts.router, dependencies=protected)
 app.include_router(tenant.router, dependencies=protected)
 app.include_router(crm.router, dependencies=protected)
 app.include_router(bi_plus.router, dependencies=protected)
+app.include_router(clientes.router, dependencies=protected)
 
 logger = logging.getLogger(__name__)
 
