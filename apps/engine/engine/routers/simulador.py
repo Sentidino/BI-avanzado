@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from engine.routers.odoo import Db, TenantId
 from engine.simulador import planes
+from engine.simulador.modelo import Palancas, Plan, descomponer, simular
 
 router = APIRouter(prefix="/simulador", tags=["simulador"])
 
@@ -134,3 +135,30 @@ def update_plan(tenant: TenantId, db: Db, plan_id: int, body: PlanUpdate) -> dic
 @router.post("/planes/{plan_id}/borrar")
 def delete_plan(tenant: TenantId, db: Db, plan_id: int, body: PlanDelete) -> dict[str, Any]:
     return _commit(db, lambda: planes.delete_plan(db, tenant, plan_id, body.user_id))
+
+
+# -------------------------------------------------------------------------------------- simulación
+
+
+class SimulateBody(BaseModel):
+    plan: Plan
+    palancas: Palancas = Field(default_factory=Palancas)
+    descomponer: bool = False
+
+
+@router.post("/simular")
+def simulate(tenant: TenantId, body: SimulateBody) -> dict[str, Any]:
+    """Calcula un plan con unas palancas, sin leer ni guardar nada: es pura aritmética.
+
+    Las mismas entradas dan siempre el mismo resultado y la misma huella. Con `descomponer`,
+    añade lo que aporta cada palanca al resultado y a la caja final. Los tamaños están acotados
+    en el modelo.
+    """
+    del tenant  # la ruta es del cliente de la sesión, pero el cálculo no usa datos suyos
+    try:
+        result = simular(body.plan, body.palancas)
+        if body.descomponer:
+            result["descomposicion"] = descomponer(body.plan, body.palancas)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return result
