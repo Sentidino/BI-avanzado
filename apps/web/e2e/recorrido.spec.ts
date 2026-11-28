@@ -1128,7 +1128,7 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await help.getByRole("button", { name: "¿Qué ha cambiado y por qué?" }).click();
   const helper = elena.getByRole("dialog", { name: "Asistente" });
   await helper.getByRole("button", { name: "Enviar la pregunta" }).click();
-  await expect(helper.getByText(/Con tus palancas, el resultado pasa de -?\d+\.\d{2} a -?\d+\.\d{2} €/)).toBeVisible({ timeout: 60_000 });
+  await expect(helper.getByText(/Con tus palancas, el resultado pasa de -?[\d.]+,\d{2} € a -?[\d.]+,\d{2} €/)).toBeVisible({ timeout: 60_000 });
   // Las palancas que tenía movidas en pantalla son las que llegaron al motor.
   await expect(helper.getByText("Palancas aplicadas: precio 10.0000")).toBeVisible();
   await helper.getByRole("button", { name: "Cerrar el asistente" }).click();

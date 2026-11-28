@@ -183,11 +183,13 @@ function answer(body, res) {
     } catch {
       data = null;
     }
+    // En euros con dos decimales, como los escribe el asistente: así el verificador los compara exactos con los del motor.
+    const euros = (value) => `${Number(value).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
     const before = data?.plan_simulado_sin_palancas?.indicadores?.resultado_total;
     const after = data?.escenario_simulado?.indicadores?.resultado_total;
     const text =
       before && after
-        ? `Con tus palancas, el resultado pasa de ${before} a ${after} €. Palancas aplicadas: precio ${data.palancas_aplicadas?.precio_pct ?? "ninguna"}.`
+        ? `Con tus palancas, el resultado pasa de ${euros(before)} a ${euros(after)}. Palancas aplicadas: precio ${data.palancas_aplicadas?.precio_pct ?? "ninguna"}.`
         : "No he podido leer el escenario del simulador.";
     return reply(res, [{ type: "text", text: `${text}\n\nPreguntas de seguimiento:\n- ¿Y la caja?\n- ¿Qué mes es el peor?` }], "end_turn");
   }
