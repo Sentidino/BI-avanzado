@@ -242,6 +242,31 @@ class ReportLayout(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DashboardPin(Base):
+    """Elemento de un informe que un usuario ha fijado en su «Mi dashboard».
+
+    Es una referencia (informe y elemento), no una copia de la configuración. Solo presentación:
+    no da acceso a nada que el usuario no vea ya en el informe.
+    """
+
+    __tablename__ = "dashboard_pins"
+    __table_args__ = (
+        UniqueConstraint("user_id", "report_slug", "element_id", name="uq_dashboard_pins_user"),
+        Index("ix_dashboard_pins_user", "user_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    report_slug: Mapped[str] = mapped_column(String(80))
+    element_id: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class CrmCallPrep(Base):
     """Guion de llamada que ha preparado Claude para una oportunidad. Es una sugerencia: se guarda
     para volver a verla sin repetir la petición. Se borra a los 24 meses, como el registro del

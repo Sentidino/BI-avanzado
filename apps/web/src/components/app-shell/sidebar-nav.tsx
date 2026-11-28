@@ -12,6 +12,7 @@ import {
   Handshake,
   Landmark,
   LayoutDashboard,
+  LayoutPanelTop,
   ListChecks,
   type LucideIcon,
   Megaphone,
@@ -41,6 +42,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   resumen: LayoutDashboard,
+  mi_dashboard: LayoutPanelTop,
   resultados: BarChart3,
   tesoreria: Landmark,
   clientes: Users,

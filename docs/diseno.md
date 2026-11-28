@@ -113,3 +113,16 @@ Esta fase añade:
 - **Rejilla.** Con disposición personal, los bloques se colocan en su orden en filas de 12 columnas. Si una fila no se llena porque se ha ocultado un bloque, sus bloques se ensanchan en proporción y no quedan huecos. En móvil, una columna.
 - **Interfaz.** Un botón «Personalizar» en la cabecera de cada informe, con un punto si hay cambios guardados. Abre un panel con subir, bajar y mostrar u ocultar por bloque, «Guardar» y «Restablecer». Se usa igual con teclado, en móvil y con lector de pantalla.
 
+### Mi dashboard (DASH-1)
+
+Una página propia, **Finanzas → Mi dashboard** (`/mi-dashboard`), con los elementos de los informes que el usuario ha fijado. Cada tarjeta, gráfica o tabla de un informe trae un botón **Fijar** sobre su borde superior (**Quitar** si ya está fijada), que no se imprime.
+
+Decisiones (delegadas, 28/11/2026):
+- **Página propia, no la disposición del Resumen**: la disposición actual es por usuario e informe y no puede mezclar bloques de informes distintos.
+- **Se guarda una referencia, no una copia.** La tabla `dashboard_pins` (migración 0050) guarda informe y elemento. Si el informe cambia, el elemento cambia; si el informe o el elemento desaparece, la página avisa y ofrece quitarlos. Lleva `tenant_id` y entra en el export y el borrado de datos del cliente.
+- **Los permisos se comprueban al pintar, no al fijar.** Si el usuario ya no llega al informe (por su rol) o al módulo, el elemento no se enseña ni se lista como inexistente. Los datos de cada elemento pasan por las mismas consultas, con el ámbito del usuario: **fijar no da acceso a nada nuevo**. Al fijar, el servidor comprueba el módulo, el informe, el rol y que el elemento existe y se puede fijar.
+- **Orden y ocultar** reutilizan la personalización de arriba (`report_layouts` con el identificador `mi-dashboard` y el mismo panel «Personalizar»). Sin disposición guardada, se muestra en el orden en que se fijó, en flujo. Quitar de verdad es el botón del propio elemento.
+- **No se pueden fijar** los bloques de BI+ (dependen del contexto del informe: su corte, su narrativa y sus permisos) ni las pantallas del CRM, que no son informes de configuración.
+- **Máximo 24 elementos por usuario**; la inserción es idempotente y el tope se comprueba bajo bloqueo de la fila del usuario para que dos peticiones a la vez no lo superen.
+- Los filtros de la página (periodo, empresa, filtro cruzado) se aplican a todos los elementos a la vez, como en cualquier informe.
+

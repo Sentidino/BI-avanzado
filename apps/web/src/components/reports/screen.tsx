@@ -3,6 +3,8 @@ import { Suspense } from "react";
 
 import { DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
 import { noteReportView } from "@/lib/audit";
+import { pinKey } from "@/lib/dashboard-pins";
+import { listPins } from "@/lib/dashboard-pins-store";
 import { applyLayout, defaultOrder, elementLabel, LAYOUT_VERSION } from "@/lib/reports/layout";
 import { getLayout } from "@/lib/reports/layout-store";
 import { getReport } from "@/lib/reports/store";
@@ -23,6 +25,8 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
   const params = await searchParams;
   await noteReportView(user, slug, params);
   const layout = await getLayout(user.id, slug);
+  // Con Finanzas se puede fijar cualquier elemento del informe en «Mi dashboard».
+  const pins = user.modules.includes("finanzas") ? new Set((await listPins(user.id)).map((pin) => pinKey(pin.slug, pin.id))) : undefined;
   const { personalized } = applyLayout(report.elementos, layout);
   const usable = personalized && layout?.version === LAYOUT_VERSION;
   const allIds = defaultOrder(report.elementos).map((element) => element.id);
@@ -51,7 +55,7 @@ async function Body({ slug, path, searchParams }: { slug: string; path: string; 
           <AlertsBanner tenantId={user.tenantId} role={user.role} />
         </Suspense>
       ) : null}
-      <ReportView report={report} path={path} tenantId={user.tenantId} userId={user.id} searchParams={params} layout={layout} />
+      <ReportView report={report} path={path} tenantId={user.tenantId} userId={user.id} pins={pins} searchParams={params} layout={layout} />
     </>
   );
 }

@@ -593,6 +593,11 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   const nav = carla.getByRole("navigation", { name: "Principal" });
   await expect(nav.getByRole("link", { name: "Preguntar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Resultados" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Mi dashboard" })).toHaveCount(0);
+  // Mi dashboard es de Finanzas: por la dirección tampoco existe para quien no lo tiene.
+  await carla.goto("/mi-dashboard");
+  await expect(carla.getByText("This page could not be found.")).toBeVisible();
+  await expect(carla.getByRole("heading", { name: "Mi dashboard", level: 1 })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Centro de auditoría" })).toHaveCount(0);
   await carla.goto("/bi-plus");
   await expect(carla.getByText("Tu usuario no tiene acceso a Sentidiño BI+").first()).toBeVisible();
@@ -849,7 +854,7 @@ test("preparar la llamada y acción de hoy: guion comprobado y avisos que se ati
   }
 });
 
-test("personalizar: cada usuario ordena y oculta los bloques de su pantalla", async ({ page }) => {
+test("personalizar: cada usuario ordena y oculta bloques y fija elementos en Mi dashboard", async ({ page }) => {
   await signIn(page);
   await page.goto("/resumen");
   const blocks = page.locator("[data-element]");
@@ -868,6 +873,39 @@ test("personalizar: cada usuario ordena y oculta los bloques de su pantalla", as
   await page.getByRole("dialog").getByRole("button", { name: "Restablecer" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(blocks).toHaveCount(before);
+
+  // Mi dashboard (DASH-1): se fijan elementos de informes, persisten y se quitan. Va aquí, con la
+  // sesión ya iniciada, porque cada inicio de sesión cuenta contra el límite de intentos.
+  await page.goto("/mi-dashboard");
+  await expect(page.getByRole("heading", { name: "Mi dashboard", level: 1 })).toBeVisible();
+  await expect(page.getByText("Todavía no has fijado nada")).toBeVisible();
+  // Se fija un elemento del Resumen y otro de Ventas, cada uno desde su informe.
+  for (const path of ["/resumen", "/ventas"]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: /^Fijar «.*» a mi dashboard$/ }).first().click();
+    await expect(page.getByText("Añadido a Mi dashboard.")).toBeVisible();
+  }
+  await page.goto("/mi-dashboard");
+  const remove = page.getByRole("button", { name: /^Quitar «.*» de mi dashboard$/ });
+  await expect(remove).toHaveCount(2);
+  await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
+  // Ordenar y ocultar es la personalización de siempre.
+  await expect(page.getByRole("button", { name: "Personalizar" })).toBeVisible();
+  // Persiste, y en su informe de origen el botón ya dice «Quitar».
+  await page.reload();
+  await expect(remove).toHaveCount(2);
+  await page.goto("/resumen");
+  await expect(page.getByRole("button", { name: /^Quitar «.*» de mi dashboard$/ })).toHaveCount(1);
+  // Se quitan desde la propia página.
+  await page.goto("/mi-dashboard");
+  await remove.first().click();
+  await expect(remove).toHaveCount(1);
+  await remove.first().click();
+  await expect(page.getByText("Todavía no has fijado nada")).toBeVisible();
+  // Los bloques de BI+ no se fijan: dependen del contexto de su informe.
+  await page.goto("/informes/auditoria-integral");
+  await expect(page.getByRole("heading", { name: "Contexto y corte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Fijar/ })).toHaveCount(0);
 });
 
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {

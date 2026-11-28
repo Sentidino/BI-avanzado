@@ -12,6 +12,7 @@ import { DataFooter, FilterBar, type CrossLabel } from "@/components/dashboard/f
 import { InvoicesTable } from "@/components/dashboard/invoices-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { BiPlusBlockView } from "@/components/reports/bi-plus-blocks";
+import { PinButton } from "@/components/reports/pin-button";
 import { DashboardEmpty, DashboardError, SectionTitle } from "@/components/dashboard/states";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -54,8 +55,9 @@ import type {
   TextElement,
   TrendElement,
 } from "@/lib/reports/schema";
+import { isPinnable, MY_DASHBOARD, pinKey } from "@/lib/dashboard-pins";
 import { loadBiPlusBlocks, type BlockResult } from "@/lib/reports/bi-plus-blocks";
-import { applyLayout, flowWidths, type Layout } from "@/lib/reports/layout";
+import { applyLayout, elementLabel, flowWidths, type Layout } from "@/lib/reports/layout";
 import { recordReportRun } from "@/lib/reports/runs";
 import { RESTRICTED_MESSAGE } from "@/lib/scope";
 import { cn } from "@/lib/utils";
@@ -621,6 +623,7 @@ export async function ReportView({
   path,
   tenantId,
   userId,
+  pins,
   searchParams,
   layout = null,
   children,
@@ -628,6 +631,8 @@ export async function ReportView({
 }: {
   /** Quien ve el informe: queda en el registro de ejecuciones de los informes de BI+. */
   userId?: string;
+  /** Claves de los elementos que el usuario tiene fijados en «Mi dashboard». Sin él no hay botón. */
+  pins?: ReadonlySet<string>;
   /** Contenido propio de la página, bajo los filtros y antes de los elementos del informe. */
   children?: React.ReactNode;
   /** Sincronización y fiabilidad cuando el informe no tiene tarjetas que las traigan. */
@@ -753,7 +758,7 @@ export async function ReportView({
                 // La evolución y las tablas ya llevan su ancla dentro.
                 id={element.ancla && element.tipo !== "tabla" && !(element.tipo === "grafica" && element.forma === "evolucion") ? element.ancla : undefined}
                 data-element={element.id}
-                className="grid scroll-mt-52 content-start lg:[grid-column:var(--col)] lg:[grid-row:var(--row)] [&>*]:min-w-0 empty:hidden"
+                className="relative grid scroll-mt-52 content-start lg:[grid-column:var(--col)] lg:[grid-row:var(--row)] [&>*]:min-w-0 empty:hidden"
                 style={
                   // Con disposición personal, los bloques fluyen en su orden con su ancho, sin huecos.
                   (personalized
@@ -765,6 +770,10 @@ export async function ReportView({
                 }
               >
                 <Element element={element} data={item} context={context} />
+                {pins && item.tipo !== "restringido" && isPinnable(element) ? (
+                  // En «Mi dashboard» el identificador ya es la clave; en un informe se compone con su slug.
+                  <PinButton pinKey={report.slug === MY_DASHBOARD ? element.id : pinKey(report.slug, element.id)} path={path} title={elementLabel(element)} pinned={pins.has(report.slug === MY_DASHBOARD ? element.id : pinKey(report.slug, element.id))} />
+                ) : null}
               </div>
             );
           })}
