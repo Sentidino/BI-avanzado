@@ -12,7 +12,7 @@ import { formatEuros, formatMonth } from "@/lib/format";
 
 const money = z.string().regex(/^-?\d+(\.\d+)?$/);
 
-const indicators = z.object({
+export const labIndicators = z.object({
   ventas_total: money,
   ebitda_total: money,
   resultado_total: money,
@@ -33,8 +33,16 @@ const run = z.object({
   meses: z.array(z.string()),
   pyg: z.object({ ventas: z.array(money), resultado: z.array(money) }),
   caja: z.object({ caja_final: z.array(money) }),
-  indicadores: indicators,
+  indicadores: labIndicators,
   alertas: z.array(z.object({ codigo: z.string(), texto: z.string() })),
+});
+
+export const labDifferences = z.object({
+  ventas: money,
+  resultado: money,
+  resultado_pct: money.nullable(),
+  caja_minima: money,
+  caja_final: money,
 });
 
 const side = z.object({ resultado: money, caja_minima: money }).nullable();
@@ -63,13 +71,7 @@ export const labSchema = z.object({
     efectos: z.array(z.object({ palanca: z.string(), etiqueta: z.string(), efecto_resultado: money, efecto_caja_final: money })),
     total: z.object({ resultado: money, caja_final: money }),
   }),
-  diferencias: z.object({
-    ventas: money,
-    resultado: money,
-    resultado_pct: money.nullable(),
-    caja_minima: money,
-    caja_final: money,
-  }),
+  diferencias: labDifferences,
   sensibilidad: z.object({
     aviso: z.string(),
     filas: z.array(z.object({ palanca: z.string(), etiqueta: z.string(), paso: money, unidad: z.string(), bajo: side, alto: side })),

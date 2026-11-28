@@ -4,6 +4,7 @@ import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 import { requireRole } from "@/lib/session";
 import { labSchema, type Lab } from "@/lib/simulador-lab";
+import { compareSchema, scenarioListSchema, scenarioSchema, type Compare, type Scenario, type ScenarioList } from "@/lib/simulador-scenarios";
 import { spreadSchema, tableImportSchema, tableViewSchema, type Grid, type TableImport, type TableView } from "@/lib/simulador-table";
 import { contentSchema, previewSchema, referenceSchema, type Preview, type PlanContentResponse, type Reference } from "@/lib/simulador-wizard";
 import {
@@ -162,4 +163,40 @@ export async function simSpread(tenantId: string, total: string, meses: number, 
   await requireModuleData("simulador");
   const body = { total, meses, ...(pesos ? { pesos } : {}) };
   return parse(spreadSchema, await engineFetch("/simulador/tabla/repartir", { tenantId, method: "POST", body }), "el reparto").valores;
+}
+
+// ------------------------------------------------------------------------------------ escenarios
+
+/** Los escenarios guardados de un plan, con si siguen vigentes. Quien ve el plan los ve. */
+export async function listSimScenarios(tenantId: string, userId: string, planId: number): Promise<ScenarioList> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId });
+  return parse(scenarioListSchema, await engineFetch(`/simulador/planes/${planId}/escenarios?${params}`, { tenantId }), "los escenarios");
+}
+
+/** Guarda un escenario con un nombre. Solo el dueño del plan; el motor valida las palancas enteras. */
+export async function saveSimScenario(tenantId: string, userId: string, planId: number, nombre: string, palancas: Record<string, unknown>): Promise<Scenario> {
+  await requireModuleData("simulador");
+  const body = { user_id: userId, nombre, palancas };
+  return parse(scenarioSchema, await engineFetch(`/simulador/planes/${planId}/escenarios`, { tenantId, method: "POST", body }), "el escenario");
+}
+
+/** Prudente, base y optimista a partir de un margen de volumen. Devuelve la lista entera. */
+export async function quickSimScenarios(tenantId: string, userId: string, planId: number, margenPct: string): Promise<ScenarioList> {
+  await requireModuleData("simulador");
+  const body = { user_id: userId, margen_pct: margenPct };
+  return parse(scenarioListSchema, await engineFetch(`/simulador/planes/${planId}/escenarios/rapidos`, { tenantId, method: "POST", body }), "los escenarios");
+}
+
+export async function deleteSimScenario(tenantId: string, userId: string, id: number): Promise<void> {
+  await requireModuleData("simulador");
+  await engineFetch(`/simulador/escenarios/${id}/borrar`, { tenantId, method: "POST", body: { user_id: userId } });
+}
+
+/** De 2 a 3 escenarios del mismo plan, recalculados con el plan actual, frente al primero. */
+export async function compareSimScenarios(tenantId: string, userId: string, ids: number[]): Promise<Compare> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId });
+  for (const id of ids) params.append("ref", String(id));
+  return parse(compareSchema, await engineFetch(`/simulador/comparar?${params}`, { tenantId }), "la comparación");
 }

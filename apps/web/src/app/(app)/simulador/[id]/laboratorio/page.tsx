@@ -8,7 +8,7 @@ import { DashboardError, DashboardSkeleton } from "@/components/dashboard/states
 import { Laboratorio } from "@/components/simulador/laboratorio";
 import { attempt } from "@/lib/engine";
 import { getCurrentUser } from "@/lib/session";
-import { getSimContent, getSimLab, getSimPlan } from "@/lib/simulador";
+import { getSimContent, getSimLab, getSimPlan, listSimScenarios } from "@/lib/simulador";
 
 export const metadata: Metadata = { title: "Laboratorio del simulador" };
 
@@ -24,7 +24,11 @@ async function Lab({ params }: { params: Promise<{ id: string }> }) {
   // Si el plan tiene contenido del asistente, el laboratorio parte de él y no de lo real de Odoo.
   const content = await attempt(getSimContent(user.tenantId, user.id, id));
   const saved = content.ok && content.data.contenido !== null;
-  const lab = await attempt(getSimLab(user.tenantId, user.id, id, {}, saved));
+  const [lab, scenarios] = await Promise.all([
+    attempt(getSimLab(user.tenantId, user.id, id, {}, saved)),
+    // Los escenarios guardados solo existen sobre un plan con contenido del asistente.
+    saved ? attempt(listSimScenarios(user.tenantId, user.id, id)) : Promise.resolve(null),
+  ]);
   return (
     <div className="grid gap-6">
       <header className="grid gap-3">
@@ -34,7 +38,7 @@ async function Lab({ params }: { params: Promise<{ id: string }> }) {
         </Link>
         <h1 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">Laboratorio de escenarios</h1>
       </header>
-      {lab.ok ? <Laboratorio planId={id} planName={plan.data.nombre} initial={lab.data} saved={saved} /> : <DashboardError message={lab.error} retryHref={`/simulador/${id}/laboratorio`} />}
+      {lab.ok ? <Laboratorio planId={id} planName={plan.data.nombre} initial={lab.data} saved={saved} scenarios={{ list: scenarios?.ok ? scenarios.data : null, error: scenarios && !scenarios.ok ? scenarios.error : null }} /> : <DashboardError message={lab.error} retryHref={`/simulador/${id}/laboratorio`} />}
     </div>
   );
 }

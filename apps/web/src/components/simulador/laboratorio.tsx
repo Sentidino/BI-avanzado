@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, FlaskConical, Info, Minus, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
+import { FlaskConical, Info, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { runLabAction } from "@/app/(app)/simulador/[id]/laboratorio/actions";
+import { Delta } from "@/components/simulador/delta";
+import { EscenariosPanel } from "@/components/simulador/escenarios-panel";
 import { SimulationBadge } from "@/components/simulador/simulation-badge";
 import { Button } from "@/components/ui/button";
 import { formatEuros, formatMonth, formatPercent } from "@/lib/format";
 import {
-  directionOf,
   MAX_EVENTS,
   movedIn,
   NO_LEVERS,
@@ -17,32 +18,18 @@ import {
   toPalancas,
   totalMoved,
   whatChanged,
-  type Direction,
   type Lab,
   type LabEvent,
   type LeverGroup,
   type Levers,
 } from "@/lib/simulador-lab";
+import type { ScenarioList } from "@/lib/simulador-scenarios";
 import { cn } from "@/lib/utils";
 
 import { CashChart, ResultChart, TornadoChart, WaterfallChart } from "./lab-charts";
 import { EVENT_KINDS, EventEditor, LeverSlider, MonthSelect } from "./lever-controls";
 
 const signedPct = (value: number) => `${value > 0 ? "+" : ""}${formatPercent(value)}`;
-
-/** Diferencia con signo, color e icono: el color nunca es lo único que la distingue. */
-function Delta({ value, text, goodWhen = "up" }: { value: string; text: string; goodWhen?: "up" | "down" }) {
-  const direction: Direction = directionOf(value);
-  const Icon = direction === "up" ? ArrowUp : direction === "down" ? ArrowDown : Minus;
-  const good = direction === "same" ? null : (direction === "up") === (goodWhen === "up");
-  return (
-    <span className={cn("inline-flex items-center gap-1 text-[13px] font-medium tabular", good === null && "text-muted-foreground", good === true && "text-status-good", good === false && "text-status-critical")}>
-      <Icon aria-hidden className="size-3.5" />
-      {text}
-      <span className="sr-only">{direction === "up" ? " más que el plan" : direction === "down" ? " menos que el plan" : " igual que el plan"}</span>
-    </span>
-  );
-}
 
 function Card({ title, value, children, alert }: { title: string; value: string; children: React.ReactNode; alert?: boolean }) {
   return (
@@ -54,9 +41,17 @@ function Card({ title, value, children, alert }: { title: string; value: string;
   );
 }
 
-type Props = { planId: number; planName: string; initial: Lab; /** Parte del plan rellenado en el asistente, no del real de Odoo. */ saved?: boolean };
+type Props = {
+  planId: number;
+  planName: string;
+  initial: Lab;
+  /** Parte del plan rellenado en el asistente, no del real de Odoo. */
+  saved?: boolean;
+  /** Los escenarios guardados del plan (solo con plan del asistente) o por qué no se han podido leer. */
+  scenarios?: { list: ScenarioList | null; error: string | null };
+};
 
-export function Laboratorio({ planId, planName, initial, saved = false }: Props) {
+export function Laboratorio({ planId, planName, initial, saved = false, scenarios = { list: null, error: null } }: Props) {
   const [lab, setLab] = useState<Lab>(initial);
   const [levers, setLevers] = useState<Levers>(NO_LEVERS);
   const [history, setHistory] = useState<Levers[]>([]);
@@ -287,6 +282,8 @@ export function Laboratorio({ planId, planName, initial, saved = false }: Props)
               </p>
             ))}
           </section>
+
+          <EscenariosPanel planId={planId} saved={saved} initial={scenarios.list} initialError={scenarios.error} levers={levers} moved={moved} months={months} onOpen={(opened) => update(() => opened)} />
 
           <div className={cn("grid gap-6 transition-opacity duration-200", pending && "opacity-55")}>
             <CashChart lab={lab} />
