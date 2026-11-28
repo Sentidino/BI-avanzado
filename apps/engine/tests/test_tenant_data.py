@@ -183,3 +183,43 @@ def test_un_error_no_previsto_se_registra_sin_datos(
     )
     # Una cabecera de cliente inventada no rompe el registro.
     safe.get("/tenant/export", headers={**auth_headers, "X-Tenant-Id": str(uuid.uuid4())})
+
+
+# Tablas de public que no son de ningún cliente, con el motivo.
+SIN_CLIENTE = {
+    "tenants": "es el propio cliente; se borra al final",
+    "alembic_version": "versión del esquema",
+    "rate_limits": "contador por ventana con clave hash (correo/IP cifrados): sin datos de cliente",
+}
+
+
+def test_toda_tabla_de_public_es_de_un_cliente_o_esta_justificada(migrated_db: Engine) -> None:
+    """Una tabla nueva sin `tenant_id` se quedaría fuera de la exportación y del borrado."""
+    with migrated_db.connect() as conn:
+        tables = {
+            str(row[0])
+            for row in conn.execute(
+                text(
+                    "SELECT table_name FROM information_schema.tables "
+                    "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+                )
+            )
+        }
+    with_tenant = {table for schema, table in tenant_tables_of(migrated_db) if schema == "public"}
+    assert tables - with_tenant == set(SIN_CLIENTE)
+    # Las de BI+ más recientes entran por descubrimiento, sin lista que mantener.
+    assert {
+        "report_runs",
+        "report_narratives",
+        "dashboard_pins",
+        "audit_findings",
+        "improvement_actions",
+        "scenario_bases",
+    } <= with_tenant
+
+
+def tenant_tables_of(engine: Engine) -> list[tuple[str, str]]:
+    from sqlalchemy.orm import Session
+
+    with Session(engine) as db:
+        return tenant_tables(db, DELETE_SCHEMAS)

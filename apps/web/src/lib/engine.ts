@@ -52,6 +52,9 @@ type EngineRequest = {
 };
 
 /** Llamada autenticada al motor. Solo se ejecuta en el servidor: el secreto nunca sale de aquí. */
+/** Ruta para los registros: sin la cadena de consulta, que puede llevar un NIF, un nombre o un correo. */
+export const loggable = (path: string): string => path.split("?")[0] ?? path;
+
 export async function engineFetch(path: string, request: EngineRequest = {}): Promise<unknown> {
   const secret = process.env.ENGINE_SHARED_SECRET;
   if (!secret) {
@@ -82,7 +85,7 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
       // Una lectura que pierde la conexión antes de tener respuesta se repite una vez. Un tiempo
       // agotado no: el motor podría seguir trabajando y repetir solo duplicaría la carga.
       if (method !== "GET" || isTimeout(error)) throw error;
-      console.warn(`Motor: ${method} ${path} sin respuesta (${failureCause(error)}); se repite una vez.`);
+      console.warn(`Motor: ${method} ${loggable(path)} sin respuesta (${failureCause(error)}); se repite una vez.`);
       response = await send();
     }
   } catch (error) {
@@ -90,7 +93,7 @@ export async function engineFetch(path: string, request: EngineRequest = {}): Pr
     // React lo descarta; convertirlo en «El motor no responde» lo pintaba como un fallo real.
     unstable_rethrow(error);
     // Sin cuerpo ni cabeceras: solo la ruta, la causa y cuánto tardó, para poder diagnosticarlo.
-    console.error(`Motor: ${method} ${path} sin respuesta tras ${Date.now() - started} ms (${failureCause(error)}).`);
+    console.error(`Motor: ${method} ${loggable(path)} sin respuesta tras ${Date.now() - started} ms (${failureCause(error)}).`);
     throw new EngineError("unreachable", "El motor no responde.");
   }
   if (response.status === 401) {
