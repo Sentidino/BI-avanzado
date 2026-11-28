@@ -1,3 +1,7 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -10,6 +14,25 @@ test.describe.configure({ mode: "serial" });
 const ADMIN = { name: "Ana Administradora", email: "ana@cliente-e2e.es", password: "una-contraseña-larga-e2e" };
 // Datos del Odoo simulado (apps/engine/tests/support/fake_odoo.py).
 const ODOO = { url: "https://empresa.odoo.example", database: "empresa", login: "bi@example.com", apiKey: "clave-secreta-de-odoo-0123456789abcd" };
+
+/** Sesión del administrador guardada por una prueba anterior (ver «módulos»). */
+const ADMIN_SESSION = join(tmpdir(), "sentidino-e2e-sesion-admin.json");
+/** Pantallas de BI+ sin identificador. El laboratorio solo existe para Sentidiño. */
+const BI_PLUS_SCREENS = [
+  "/bi-plus",
+  "/bi-plus/situacion",
+  "/bi-plus/recomendaciones",
+  "/bi-plus/hallazgos",
+  "/bi-plus/plan",
+  "/bi-plus/plan/nueva",
+  "/bi-plus/diagnostico",
+  "/bi-plus/escenarios",
+  "/bi-plus/fiscalidad",
+  "/bi-plus/fiscalidad/parametros",
+  "/bi-plus/fiscalidad/declaraciones",
+  "/bi-plus/fiscalidad/sociedades",
+  "/bi-plus/fiscalidad/deuda",
+];
 
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -616,6 +639,71 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(carla.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   await expect(carla.locator("caption", { hasText: "Previsión por comercial" })).toHaveCount(0);
   await carla.close();
+  // La sesión del administrador, ya con todo BI+ poblado, la reutiliza la prueba de calidad: así no
+  // suma otro inicio de sesión al límite de intentos por correo.
+  await page.context().storageState({ path: ADMIN_SESSION });
+});
+
+test("calidad de BI+: cada pantalla en claro y oscuro, en escritorio y a 390 px, accesible y sin errores", async ({ browser }, testInfo) => {
+  test.setTimeout(900_000);
+  const discover = await browser.newContext({ storageState: ADMIN_SESSION });
+  const probe = await discover.newPage();
+  const firstLink = async (list: string, pattern: RegExp): Promise<string | null> => {
+    await probe.goto(list);
+    await probe.locator("main footer").waitFor();
+    const hrefs = await probe.locator("main a[href]").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    return hrefs.find((href) => pattern.test(href)) ?? null;
+  };
+  const dynamic = [
+    await firstLink("/bi-plus/hallazgos", /^\/bi-plus\/hallazgos\/\d+/),
+    await firstLink("/bi-plus/plan", /^\/bi-plus\/plan\/\d+/),
+    await firstLink("/bi-plus/escenarios", /^\/bi-plus\/escenarios\/\d+/),
+    await firstLink("/bi-plus/escenarios", /^\/bi-plus\/escenarios\/comparar\?/),
+  ].filter((href): href is string => href !== null);
+  await discover.close();
+  const screens = [...BI_PLUS_SCREENS, ...dynamic];
+  // Las pantallas con identificador salen de lo que crearon las pruebas anteriores: si faltara alguna,
+  // esta prueba dejaría de vigilarla sin avisar.
+  expect(dynamic.filter((href) => /hallazgos|plan|escenarios\/\d/.test(href)).length).toBeGreaterThanOrEqual(3);
+
+  const defects: string[] = [];
+  for (const theme of ["claro", "oscuro"] as const) {
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      const context = await browser.newContext({ storageState: ADMIN_SESSION, viewport, reducedMotion: "reduce" });
+      await context.addInitScript((value) => window.localStorage.setItem("sentidino-tema", value), theme);
+      const page = await context.newPage();
+      const errors = collectErrors(page);
+      for (const url of screens) {
+        const where = `${url} · ${theme} · ${viewport.width}px`;
+        errors.length = 0;
+        await page.goto(url);
+        await page.locator("main footer").waitFor();
+        await page.waitForLoadState("networkidle");
+        defects.push(...errors.map((error) => `${where}: error de consola: ${error.slice(0, 160)}`));
+        expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (overflow > 1) defects.push(`${where}: la página desborda ${overflow}px en horizontal`);
+        // Cada tabla con nombre (título o aria-label) y con cabeceras.
+        const tables = await page.locator("main table").evaluateAll((items) =>
+          items.map((table) => ({ named: Boolean(table.querySelector("caption")?.textContent?.trim() || table.getAttribute("aria-label") || table.getAttribute("aria-labelledby")), headers: table.querySelectorAll("th").length })),
+        );
+        tables.forEach((table, index) => {
+          if (!table.named) defects.push(`${where}: la tabla ${index + 1} no tiene título`);
+          if (!table.headers) defects.push(`${where}: la tabla ${index + 1} no tiene cabeceras`);
+        });
+        if (viewport.width > 1000) {
+          const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).include("main").analyze();
+          for (const violation of result.violations) {
+            const targets = violation.nodes.slice(0, 3).map((node) => node.target.join(" ")).join(" | ");
+            defects.push(`${where}: ${violation.id} (${violation.impact}) en ${violation.nodes.length} elemento(s): ${targets}`);
+          }
+          await page.screenshot({ path: testInfo.outputPath(`capturas/${theme}/${url.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "bi-plus"}.png`), fullPage: true });
+        }
+      }
+      await context.close();
+    }
+  }
+  expect(defects, defects.join("\n")).toEqual([]);
 });
 
 test("objetivos de contratación: se guardan por comercial y mes", async ({ page }) => {
