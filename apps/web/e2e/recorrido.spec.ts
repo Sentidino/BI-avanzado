@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -10,6 +13,13 @@ test.describe.configure({ mode: "serial" });
 const ADMIN = { name: "Ana Administradora", email: "ana@cliente-e2e.es", password: "una-contraseña-larga-e2e" };
 // Datos del Odoo simulado (apps/engine/tests/support/fake_odoo.py).
 const ODOO = { url: "https://empresa.odoo.example", database: "empresa", login: "bi@example.com", apiKey: "clave-secreta-de-odoo-0123456789abcd" };
+
+/**
+ * Sesión del administrador guardada por la prueba «personalizar»: las pruebas que la necesitan la
+ * reutilizan en vez de iniciar sesión otra vez, porque el límite de intentos es de 15 por correo cada
+ * 15 minutos y no se toca para facilitar las pruebas.
+ */
+const ADMIN_SESSION = join(tmpdir(), "sentidino-e2e-sesion-admin.json");
 
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -906,6 +916,71 @@ test("personalizar: cada usuario ordena y oculta bloques y fija elementos en Mi 
   await page.goto("/informes/auditoria-integral");
   await expect(page.getByRole("heading", { name: "Contexto y corte" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Fijar/ })).toHaveCount(0);
+  await page.context().storageState({ path: ADMIN_SESSION });
+});
+
+test("simulador: se activa persona a persona y cada plan es de quien lo crea", async ({ browser }) => {
+  const adminContext = await browser.newContext({ storageState: ADMIN_SESSION });
+  const page = await adminContext.newPage();
+  // Sin activarlo, la asesora no lo tiene: no viene por rol (decisión S8).
+  await page.goto("/ajustes/usuarios");
+  const row = page.locator("li").filter({ hasText: "elena@asesoria-e2e.es" });
+  await expect(row.getByLabel("Simulador de gestión")).not.toBeChecked();
+  await expect(row.getByText(/Sentidiño BI\+ y Simulador de gestión/)).toHaveCount(0);
+  await row.getByLabel("Simulador de gestión").check();
+  await row.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(row.getByText("Guardado.")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("li").filter({ hasText: "elena@asesoria-e2e.es" }).getByText(/Sentidiño BI\+ y Simulador de gestión/)).toBeVisible();
+
+  const elena = await browser.newPage();
+  const errors = collectErrors(elena);
+  await elena.goto("/login");
+  await elena.fill("#email", "elena@asesoria-e2e.es");
+  await elena.fill("#password", "contraseña-de-elena-1");
+  await elena.click("button[type=submit]");
+  await elena.waitForURL("**/resumen**");
+  await elena.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis planes" }).click();
+  await expect(elena.getByRole("heading", { name: "Simulador de gestión", level: 1 })).toBeVisible();
+  await expect(elena.getByText("SIMULACIÓN — NO REAL").first()).toBeVisible();
+  // Crea un plan a partir de los datos de Odoo; el periodo se dice en palabras al momento.
+  await elena.getByLabel("Nombre del plan").fill("Plan e2e");
+  await elena.getByLabel("Durante").selectOption("18");
+  await expect(elena.getByText(/\(18 meses\)/)).toBeVisible();
+  await elena.getByRole("button", { name: "Crear el plan" }).click();
+  await elena.waitForURL(/\/simulador\/\d+$/);
+  await expect(elena.getByRole("heading", { name: "Plan e2e", level: 1 })).toBeVisible();
+  await expect(elena.getByText("Solo lo ves tú")).toBeVisible();
+  // Next conserva oculta la página anterior: se mira solo lo visible.
+  await elena.getByLabel("Nombre del plan").filter({ visible: true }).fill("Plan e2e revisado");
+  await elena.getByRole("button", { name: "Guardar cambios" }).filter({ visible: true }).click();
+  await expect(elena.getByText("Guardado.").filter({ visible: true })).toBeVisible();
+  const planUrl = elena.url();
+
+  // Es privado: la administradora no lo ve en su lista ni entrando por la dirección.
+  await page.goto("/simulador");
+  await expect(page.getByText("Plan e2e revisado")).toHaveCount(0);
+  await page.goto(new URL(planUrl).pathname);
+  await expect(page.getByRole("heading", { name: "Plan e2e revisado" })).toHaveCount(0);
+
+  // Ajustes del módulo: quién lo usa y valores por defecto.
+  await page.goto("/ajustes/simulador");
+  await expect(page.getByText(/Lo tienen activado 1 persona: Elena Asesora\./)).toBeVisible();
+  await page.getByLabel("Duración de un plan nuevo").selectOption("24");
+  await page.getByRole("button", { name: "Guardar ajustes" }).click();
+  await expect(page.getByText("Ajustes guardados.")).toBeVisible();
+
+  // Borrarlo pide confirmación y vuelve a la lista.
+  await elena.goto(planUrl);
+  await elena.getByRole("button", { name: "Borrar el plan" }).click();
+  await expect(elena.getByText("Marca la casilla para confirmar que quieres borrarlo.")).toBeVisible();
+  await elena.getByLabel(/Quiero borrar «Plan e2e revisado»/).check();
+  await elena.getByRole("button", { name: "Borrar el plan" }).click();
+  await elena.waitForURL(/\/simulador$/);
+  await expect(elena.getByText("Todavía no has creado ningún plan.")).toBeVisible();
+  expect(errors).toEqual([]);
+  await elena.close();
+  await adminContext.close();
 });
 
 test("operación: panel de Sentidiño y privacidad pública", async ({ page, browser }) => {

@@ -83,6 +83,8 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Módulos propios del usuario. NULL: los de su rol.
     modules: Mapped[list[str] | None] = mapped_column(JSONB)
+    # Módulos que solo se activan usuario a usuario (hoy, el simulador), aparte de los del rol.
+    addon_modules: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     # Las sesiones abiertas antes de este momento dejan de valer (cambio de contraseña o de rol).
     sessions_valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -1615,3 +1617,95 @@ class ScenarioVersion(Base):
     creado_por: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+SIM_SECTORS = "('comercio', 'distribucion', 'fabricacion', 'servicios')"
+
+
+class SimSettings(Base):
+    """Ajustes del Simulador de gestión por cliente (docs/simulador/00-diseno.md, sección 8)."""
+
+    __tablename__ = "sim_settings"
+    __table_args__ = (
+        CheckConstraint("horizonte BETWEEN 1 AND 36", name="ck_sim_settings_horizonte"),
+        CheckConstraint(
+            "mes_inicio IS NULL OR mes_inicio BETWEEN 1 AND 12", name="ck_sim_settings_mes"
+        ),
+        CheckConstraint(
+            f"sector IS NULL OR sector IN {SIM_SECTORS}", name="ck_sim_settings_sector"
+        ),
+        CheckConstraint("max_escenarios BETWEEN 1 AND 50", name="ck_sim_settings_max_escenarios"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    horizonte: Mapped[int] = mapped_column(SmallInteger, server_default=text("12"))
+    # NULL: enero del año siguiente.
+    mes_inicio: Mapped[int | None] = mapped_column(SmallInteger)
+    sector: Mapped[str | None] = mapped_column(String(20))
+    compartir_por_defecto: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    ayuda_claude: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    max_escenarios: Mapped[int] = mapped_column(SmallInteger, server_default=text("20"))
+    actualizado: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class SimPlan(Base):
+    """Plan del simulador: cabecera. Privado de quien lo crea salvo que lo comparta. Nunca escribe
+    en Odoo: lo que se teclea vive solo en la app."""
+
+    __tablename__ = "sim_plans"
+    __table_args__ = (
+        CheckConstraint("anio BETWEEN 2000 AND 2100", name="ck_sim_plans_anio"),
+        CheckConstraint("mes_inicio BETWEEN 1 AND 12", name="ck_sim_plans_mes"),
+        CheckConstraint("horizonte BETWEEN 1 AND 36", name="ck_sim_plans_horizonte"),
+        CheckConstraint("origen IN ('odoo', 'cero')", name="ck_sim_plans_origen"),
+        CheckConstraint(
+            "estado IN ('borrador', 'listo', 'presupuesto')", name="ck_sim_plans_estado"
+        ),
+        CheckConstraint("origen = 'cero' OR empresa IS NOT NULL", name="ck_sim_plans_empresa_odoo"),
+        Index("ix_sim_plans_tenant", "tenant_id", "updated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    nombre: Mapped[str] = mapped_column(String(120))
+    empresa: Mapped[int | None] = mapped_column(Integer)
+    anio: Mapped[int] = mapped_column(SmallInteger)
+    mes_inicio: Mapped[int] = mapped_column(SmallInteger)
+    horizonte: Mapped[int] = mapped_column(SmallInteger)
+    origen: Mapped[str] = mapped_column(String(10))
+    estado: Mapped[str] = mapped_column(String(12), server_default="borrador")
+    compartido: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SimPlanEvent(Base):
+    """Registro de cambios de un plan del simulador."""
+
+    __tablename__ = "sim_plan_events"
+    __table_args__ = (Index("ix_sim_plan_events_plan", "plan_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    plan_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("sim_plans.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    accion: Mapped[str] = mapped_column(String(40))
+    detalle: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

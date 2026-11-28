@@ -3,7 +3,7 @@ import "server-only";
 import { audit } from "@/lib/audit";
 import { query, transaction } from "@/lib/db";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/password";
-import { CONFIGURABLE_ROLES, effectiveModules, parseModules, type ConfigurableRole, type Module } from "@/lib/modules";
+import { CONFIGURABLE_ROLES, effectiveModules, parseAddonModules, parseModules, type ConfigurableRole, type Module } from "@/lib/modules";
 import { isRole, type Role } from "@/lib/roles";
 
 export type AppUser = {
@@ -18,6 +18,8 @@ export type AppUser = {
   modules: Module[];
   /** Módulos propios. null: hereda los de su rol. */
   ownModules: Module[] | null;
+  /** Módulos que se le han activado solo a él (hoy, el simulador). */
+  addonModules: Module[];
 };
 
 /** Ámbito de datos de un usuario: con un comercial, solo ve la cartera de ese comercial de Odoo. */
@@ -38,12 +40,13 @@ type UserRow = {
   password_hash: string;
   data_scope: unknown;
   own_modules: unknown;
+  addon_modules: unknown;
   role_modules: unknown;
 };
 
 /** Columnas de un usuario, con los módulos de su rol. Se usa con «FROM users u ${ROLE_JOIN}». */
 const USER_COLUMNS =
-  "u.id, u.tenant_id, u.email, u.name, u.role, u.active, u.password_hash, u.data_scope, u.modules AS own_modules, rm.modules AS role_modules";
+  "u.id, u.tenant_id, u.email, u.name, u.role, u.active, u.password_hash, u.data_scope, u.modules AS own_modules, u.addon_modules, rm.modules AS role_modules";
 const ROLE_JOIN = "LEFT JOIN role_modules rm ON rm.tenant_id = u.tenant_id AND rm.role = u.role";
 
 const MAX_FAILED_LOGINS = 10;
@@ -58,8 +61,9 @@ function toAppUser(row: UserRow): AppUser | null {
     name: row.name,
     role: row.role,
     scope: parseScope(row.data_scope),
-    modules: effectiveModules(row.role, row.own_modules, row.role_modules),
+    modules: effectiveModules(row.role, row.own_modules, row.role_modules, row.addon_modules, parseScope(row.data_scope).comercial),
     ownModules: parseModules(row.own_modules),
+    addonModules: parseAddonModules(row.addon_modules),
   };
 }
 
@@ -213,14 +217,15 @@ export async function createUser(input: {
   role: Role;
   scope: DataScope;
   modules?: Module[] | null;
+  addons?: Module[];
 }): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   // El correo identifica al usuario al entrar: no puede repetirse en toda la instalación.
   const taken = await query("SELECT 1 FROM users WHERE lower(email) = lower($1)", [input.email]);
   if (taken.length) throw new EmailTakenError();
   const rows = await query<{ id: string }>(
-    `INSERT INTO users (tenant_id, email, name, password_hash, role, data_scope, modules)
-     VALUES ($1, lower($2), $3, $4, $5, $6::jsonb, $7::jsonb) RETURNING id`,
+    `INSERT INTO users (tenant_id, email, name, password_hash, role, data_scope, modules, addon_modules)
+     VALUES ($1, lower($2), $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb) RETURNING id`,
     [
       input.tenantId,
       input.email,
@@ -229,6 +234,7 @@ export async function createUser(input: {
       input.role,
       JSON.stringify(scopeJson(input.scope)),
       input.modules ? JSON.stringify(input.modules) : null,
+      JSON.stringify(input.addons ?? []),
     ],
   );
   return rows[0]!.id;
@@ -240,14 +246,14 @@ const scopeJson = (scope: DataScope) => (scope.comercial ? { comercial: scope.co
 export async function updateUser(
   tenantId: string,
   userId: string,
-  change: { role: Role; active: boolean; scope: DataScope; modules: Module[] | null },
+  change: { role: Role; active: boolean; scope: DataScope; modules: Module[] | null; addons: Module[] },
 ): Promise<boolean> {
   const rows = await query<{ id: string }>(
     // Si cambia el rol, el estado o el ámbito, las sesiones abiertas de esa persona se cierran.
     `UPDATE users SET
         sessions_valid_from = CASE
           WHEN role <> $3 OR active <> $4 OR data_scope <> $5::jsonb THEN now() ELSE sessions_valid_from END,
-        role = $3, active = $4, data_scope = $5::jsonb, modules = $6::jsonb, updated_at = now()
+        role = $3, active = $4, data_scope = $5::jsonb, modules = $6::jsonb, addon_modules = $7::jsonb, updated_at = now()
       WHERE tenant_id = $1 AND id = $2 RETURNING id`,
     [
       tenantId,
@@ -256,6 +262,7 @@ export async function updateUser(
       change.active,
       JSON.stringify(scopeJson(change.scope)),
       change.modules ? JSON.stringify(change.modules) : null,
+      JSON.stringify(change.addons),
     ],
   );
   return rows.length > 0;

@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { CONFIGURABLE_ROLES, MODULE_DESCRIPTIONS, MODULE_LABELS, MODULES, type ConfigurableRole, type Module } from "@/lib/modules";
+import { CONFIGURABLE_ROLES, MODULE_DESCRIPTIONS, MODULE_LABELS, ROLE_MODULES, USER_ONLY_MODULES, type ConfigurableRole, type Module } from "@/lib/modules";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -82,7 +82,7 @@ function ModulesField({ own, roleModules, disabled }: { own: Module[] | null; ro
       </div>
       {custom ? (
         <div className="flex flex-wrap gap-x-5 gap-y-2 pl-1">
-          {MODULES.map((module) => (
+          {ROLE_MODULES.map((module) => (
             <label key={module} className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
@@ -101,6 +101,28 @@ function ModulesField({ own, roleModules, disabled }: { own: Module[] | null; ro
   );
 }
 
+/**
+ * Módulos que se activan solo para esta persona (hoy, el simulador). No dependen de su rol ni de su
+ * lista propia. Quien solo ve su cartera comercial no puede tenerlos: el servidor lo ignora.
+ */
+function AddonModulesField({ addons, disabled }: { addons: Module[]; disabled?: boolean }) {
+  if (disabled) return null;
+  return (
+    <fieldset className="grid gap-1 text-[13px] sm:col-span-full">
+      <legend className="mb-1 font-medium">Módulos que se activan solo para esta persona</legend>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {USER_ONLY_MODULES.map((module) => (
+          <label key={module} className="inline-flex items-center gap-2">
+            <input type="checkbox" name="adicional" value={module} defaultChecked={addons.includes(module)} className="size-4 accent-[var(--primary)]" />
+            {MODULE_LABELS[module]}
+          </label>
+        ))}
+      </div>
+      <p className="text-muted-foreground">No se aplica a quien solo ve la cartera de un comercial: el simulador trabaja con los datos de toda la empresa.</p>
+    </fieldset>
+  );
+}
+
 /** Qué ve cada rol por defecto. Sentidiño no se configura: lo ve todo. */
 export function RoleModulesForm({ current }: { current: Record<ConfigurableRole, Module[]> }) {
   const [state, action, pending] = useActionState<UserActionState, FormData>(saveRoleModulesAction, null);
@@ -115,7 +137,7 @@ export function RoleModulesForm({ current }: { current: Record<ConfigurableRole,
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th scope="col" className="py-2 pr-4 font-medium">Rol</th>
-              {MODULES.map((module) => (
+              {ROLE_MODULES.map((module) => (
                 <th key={module} scope="col" className="px-4 py-2 font-medium" title={MODULE_DESCRIPTIONS[module]}>
                   {MODULE_LABELS[module]}
                 </th>
@@ -126,7 +148,7 @@ export function RoleModulesForm({ current }: { current: Record<ConfigurableRole,
             {CONFIGURABLE_ROLES.map((role) => (
               <tr key={role} className="border-b last:border-0">
                 <th scope="row" className="py-2.5 pr-4 text-left font-medium">{ROLE_LABELS[role]}</th>
-                {MODULES.map((module) => (
+                {ROLE_MODULES.map((module) => (
                   <td key={module} className="px-4 py-2.5">
                     <input
                       type="checkbox"
@@ -177,6 +199,7 @@ export function NewUserForm({ roles, people, roleModules }: { roles: Role[]; peo
       <RoleAndScope roles={roles} role="lector" scope={null} people={people} onRole={setRole} />
       {/* «Los de su rol» son los del rol elegido, no siempre los del lector. */}
       <ModulesField own={null} roleModules={role === "sentidino_admin" ? [] : roleModules[role]} disabled={role === "sentidino_admin"} />
+      <AddonModulesField addons={[]} disabled={role === "sentidino_admin"} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Creando…" : "Crear usuario"}
@@ -194,7 +217,7 @@ export function UserRow({
   self,
   locked,
 }: {
-  user: { id: string; role: Role; active: boolean; scope: number | null; ownModules: Module[] | null; roleModules: Module[] };
+  user: { id: string; role: Role; active: boolean; scope: number | null; ownModules: Module[] | null; addonModules: Module[]; roleModules: Module[] };
   roles: Role[];
   people: Salesperson[];
   /** Es el propio administrador: no puede quitarse el acceso. */
@@ -221,6 +244,7 @@ export function UserRow({
           {pending ? "Guardando…" : "Guardar"}
         </Button>
         <ModulesField own={user.ownModules} roleModules={user.roleModules} disabled={user.role === "sentidino_admin"} />
+        <AddonModulesField addons={user.addonModules} disabled={user.role === "sentidino_admin"} />
         <div className="sm:col-span-4">
           <Result state={state} />
         </div>

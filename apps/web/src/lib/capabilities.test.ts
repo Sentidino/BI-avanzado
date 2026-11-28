@@ -36,4 +36,8 @@ describe("permisos por capacidad", () => {
     expect(effectiveModules("asesoria", null, null)).toEqual(["finanzas", "bi_plus"]);
     expect(effectiveModules("asesoria", null, ["finanzas"])).toEqual(["finanzas"]);
   });
+
+  it("crear y editar planes del simulador: administrador, asesoría y Sentidiño, no un lector", () => {
+    expect(ROLES.filter((role) => can(role, "simulador.editar")).sort()).toEqual(["asesoria", "cliente_admin", "sentidino_admin"]);
+  });
 });

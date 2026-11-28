@@ -36,7 +36,8 @@ export type NavIcon =
   | "cierre"
   | "ganadas"
   | "origen"
-  | "velocidad";
+  | "velocidad"
+  | "simulador";
 
 export type NavItem = {
   /** Ruta que marca el enlace como activo (y sus subrutas, salvo `exact`). */
@@ -92,6 +93,9 @@ const BI_PLUS: NavItem[] = [
   { href: "/bi-plus/fiscalidad", label: "Fiscalidad", icon: "fiscal" },
 ];
 
+/** Simulador de gestión: presupuestos y previsiones sobre los datos de la empresa. */
+const SIMULATOR: NavItem[] = [{ href: "/simulador", label: "Mis planes", icon: "simulador" }];
+
 export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
   const groups: NavGroup[] = [];
   if (user.modules.includes("finanzas")) groups.push({ id: "finanzas", label: "Finanzas", items: FINANCE });
@@ -100,6 +104,7 @@ export function navFor(user: { modules: Module[]; role: Role }): NavGroup[] {
     groups.push({ id: "crm", label: "CRM y ventas", items: [...CRM, { href: "/crm/informes", label: "Informes comerciales", icon: "informes", except: CRM_OWN_REPORTS }, { href: "/crm/linkedin", label: "LinkedIn", icon: "linkedin" }] });
   }
   if (user.modules.includes("bi_plus")) groups.push({ id: "bi_plus", label: "Sentidiño BI+", items: BI_PLUS });
+  if (user.modules.includes("simulador")) groups.push({ id: "simulador", label: "Simulador de gestión", items: SIMULATOR });
   const tools: NavItem[] = [];
   // El asistente responde con métricas del catálogo: sin Finanzas ni CRM no tiene nada que contestar.
   if (DATA_MODULES.some((module) => user.modules.includes(module))) tools.push({ href: "/preguntar", label: "Preguntar", icon: "preguntar" });

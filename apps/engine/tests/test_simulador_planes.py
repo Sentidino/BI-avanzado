@@ -1,0 +1,244 @@
+"""Simulador de gestión (SIM-1): ajustes, planes, visibilidad entre usuarios y aislamiento."""
+
+from datetime import date
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
+
+from engine.simulador.planes import default_start
+from tests.test_autorizacion_endpoints import ROUTES
+from tests.test_bi_plus_fiscal import company, make_user
+
+ROOT = "/simulador"
+
+
+def headers(auth: dict[str, str], tenant: str) -> dict[str, str]:
+    return {**auth, "X-Tenant-Id": tenant}
+
+
+def body(user: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "nombre": "Plan 2027",
+        "anio": 2027,
+        "mes_inicio": 1,
+        "horizonte": 12,
+        "origen": "odoo",
+        "empresa": 1,
+        "user_id": user,
+        **extra,
+    }
+
+
+@pytest.fixture
+def setup(
+    db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
+) -> tuple[Engine, str, TestClient, dict[str, str], str, str]:
+    engine, tenant = db
+    company(engine, tenant)
+    ana = make_user(engine, tenant, "cliente_admin", "ana@cliente.es")
+    luis = make_user(engine, tenant, "asesoria", "luis@cliente.es")
+    return engine, tenant, client, headers(auth_headers, tenant), ana, luis
+
+
+# ---------------------------------------------------------------------------------------- ajustes
+
+
+def test_los_ajustes_tienen_valores_por_defecto_y_se_guardan(setup: Any) -> None:
+    _, _, client, h, ana, _ = setup
+    first = client.get(f"{ROOT}/ajustes", headers=h).json()
+    assert first["horizonte"] == 12 and first["mes_inicio"] is None and first["sector"] is None
+    assert first["compartir_por_defecto"] is False and first["max_escenarios"] == 20
+    assert first["nuevo_plan"] == {"anio": date.today().year + 1, "mes_inicio": 1}
+    saved = client.put(
+        f"{ROOT}/ajustes",
+        headers=h,
+        json={
+            "horizonte": 24,
+            "mes_inicio": 7,
+            "sector": "distribucion",
+            "compartir_por_defecto": True,
+            "ayuda_claude": False,
+            "max_escenarios": 10,
+            "user_id": ana,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    again = client.get(f"{ROOT}/ajustes", headers=h).json()
+    assert again["horizonte"] == 24 and again["sector"] == "distribucion"
+    assert again["ayuda_claude"] is False and again["actualizado"] is not None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"horizonte": 0},
+        {"horizonte": 37},
+        {"mes_inicio": 13},
+        {"sector": "minería"},
+        {"max_escenarios": 0},
+    ],
+)
+def test_los_ajustes_fuera_de_rango_se_rechazan(setup: Any, bad: dict[str, Any]) -> None:
+    _, _, client, h, _, _ = setup
+    payload = {"horizonte": 12, "max_escenarios": 20, **bad}
+    assert client.put(f"{ROOT}/ajustes", headers=h, json=payload).status_code == 422
+
+
+def test_el_mes_de_inicio_por_defecto_es_el_proximo_que_llega() -> None:
+    base = {"mes_inicio": None}
+    assert default_start(base, date(2026, 11, 28)) == {"anio": 2027, "mes_inicio": 1}
+    assert default_start({"mes_inicio": 12}, date(2026, 11, 28)) == {"anio": 2026, "mes_inicio": 12}
+    assert default_start({"mes_inicio": 3}, date(2026, 11, 28)) == {"anio": 2027, "mes_inicio": 3}
+
+
+# ----------------------------------------------------------------------------------------- planes
+
+
+def test_crear_ver_editar_y_borrar_un_plan(setup: Any) -> None:
+    _, _, client, h, ana, _ = setup
+    created = client.post(f"{ROOT}/planes", headers=h, json=body(ana, nombre="  Plan   2027  "))
+    assert created.status_code == 200, created.text
+    plan = created.json()
+    assert plan["nombre"] == "Plan 2027" and plan["estado"] == "borrador" and plan["revision"] == 0
+    assert plan["empresa"] == {"id": 1, "nombre": "Empresa Demo"} and plan["es_mio"] is True
+    assert [e["accion"] for e in plan["historial"]] == ["creado"]
+
+    url = f"{ROOT}/planes/{plan['id']}"
+    edit = {k: plan[k] for k in ("anio", "mes_inicio", "horizonte", "compartido")}
+    updated = client.put(
+        url, headers=h, json={**edit, "nombre": "Plan revisado", "revision": 0, "user_id": ana}
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["revision"] == 1 and updated.json()["nombre"] == "Plan revisado"
+    # Con una revisión antigua no se pisa el cambio de otro.
+    stale = client.put(
+        url, headers=h, json={**edit, "nombre": "Pisado", "revision": 0, "user_id": ana}
+    )
+    assert stale.status_code == 409
+
+    listed = client.get(f"{ROOT}/planes", headers=h, params={"usuario": ana}).json()["planes"]
+    assert [p["nombre"] for p in listed] == ["Plan revisado"]
+    assert client.post(f"{url}/borrar", headers=h, json={"user_id": ana}).json() == {
+        "borrado": True
+    }
+    assert client.get(url, headers=h, params={"usuario": ana}).status_code == 404
+
+
+def test_un_plan_desde_cero_no_necesita_empresa_y_uno_de_odoo_si(setup: Any) -> None:
+    _, _, client, h, ana, _ = setup
+    zero = client.post(f"{ROOT}/planes", headers=h, json=body(ana, origen="cero", empresa=None))
+    assert zero.status_code == 200 and zero.json()["empresa"] is None
+    no_company = client.post(f"{ROOT}/planes", headers=h, json=body(ana, empresa=None))
+    assert no_company.status_code == 400 and "empresa" in no_company.json()["detail"]
+    unknown = client.post(f"{ROOT}/planes", headers=h, json=body(ana, empresa=99))
+    assert unknown.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"nombre": "ab"},
+        {"nombre": "   a   "},
+        {"horizonte": 0},
+        {"horizonte": 37},
+        {"mes_inicio": 0},
+        {"anio": 1999},
+        {"origen": "inventada"},
+    ],
+)
+def test_un_plan_con_datos_imposibles_se_rechaza(setup: Any, bad: dict[str, Any]) -> None:
+    _, _, client, h, ana, _ = setup
+    assert client.post(f"{ROOT}/planes", headers=h, json=body(ana, **bad)).status_code == 422
+
+
+def test_un_plan_privado_no_existe_para_otro_usuario_y_uno_compartido_solo_se_lee(
+    setup: Any,
+) -> None:
+    _, _, client, h, ana, luis = setup
+    private = client.post(f"{ROOT}/planes", headers=h, json=body(ana)).json()
+    shared = client.post(
+        f"{ROOT}/planes", headers=h, json=body(ana, nombre="Compartido", compartido=True)
+    ).json()
+
+    seen = client.get(f"{ROOT}/planes", headers=h, params={"usuario": luis}).json()["planes"]
+    assert [p["nombre"] for p in seen] == ["Compartido"] and seen[0]["es_mio"] is False
+    assert seen[0]["propietario"] == "cliente_admin"
+
+    private_url = f"{ROOT}/planes/{private['id']}"
+    assert client.get(private_url, headers=h, params={"usuario": luis}).status_code == 404
+    assert (
+        client.post(f"{private_url}/borrar", headers=h, json={"user_id": luis}).status_code == 404
+    )
+
+    shared_url = f"{ROOT}/planes/{shared['id']}"
+    assert client.get(shared_url, headers=h, params={"usuario": luis}).status_code == 200
+    edit = {k: shared[k] for k in ("nombre", "anio", "mes_inicio", "horizonte", "compartido")}
+    forbidden = client.put(shared_url, headers=h, json={**edit, "revision": 0, "user_id": luis})
+    assert forbidden.status_code == 403 and "otra persona" in forbidden.json()["detail"]
+    assert client.post(f"{shared_url}/borrar", headers=h, json={"user_id": luis}).status_code == 403
+    # Lo de Ana sigue igual.
+    assert client.get(shared_url, headers=h, params={"usuario": ana}).json()["revision"] == 0
+
+
+def test_un_usuario_que_no_es_del_cliente_no_tiene_planes(
+    setup: Any, auth_headers: dict[str, str]
+) -> None:
+    engine, _, client, h, ana, _ = setup
+    client.post(f"{ROOT}/planes", headers=h, json=body(ana))
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro', 'Otro') RETURNING id")
+            ).scalar_one()
+        )
+    stranger = make_user(engine, other, "cliente_admin", "ajeno@otro.es")
+    # Con el cliente A en la cabecera y un usuario de B: no hay planes ni se pueden crear.
+    assert client.get(f"{ROOT}/planes", headers=h, params={"usuario": stranger}).status_code == 404
+    assert client.post(f"{ROOT}/planes", headers=h, json=body(stranger)).status_code == 404
+
+
+# -------------------------------------------------------------------------- aislamiento (08a)
+
+ISOLATION: dict[tuple[str, str], str] = {
+    ("GET", "/simulador/planes/{plan_id}"): "test_otro_cliente_no_ve_ni_toca_los_planes",
+    ("PUT", "/simulador/planes/{plan_id}"): "test_otro_cliente_no_ve_ni_toca_los_planes",
+    ("POST", "/simulador/planes/{plan_id}/borrar"): "test_otro_cliente_no_ve_ni_toca_los_planes",
+}
+
+
+def test_toda_ruta_del_simulador_con_identificador_tiene_su_prueba_de_aislamiento() -> None:
+    with_id = {(m, p) for m, p in ROUTES if p.startswith("/simulador") and "{" in p}
+    assert with_id == set(ISOLATION), sorted(with_id ^ set(ISOLATION))
+    assert set(ISOLATION.values()) <= set(globals())
+
+
+def test_otro_cliente_no_ve_ni_toca_los_planes(setup: Any, auth_headers: dict[str, str]) -> None:
+    engine, _, client, h, ana, _ = setup
+    plan = client.post(f"{ROOT}/planes", headers=h, json=body(ana, compartido=True)).json()
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro', 'Otro') RETURNING id")
+            ).scalar_one()
+        )
+    intruder_user = make_user(engine, other, "cliente_admin", "admin@otro.es")
+    intruder = headers(auth_headers, other)
+    url = f"{ROOT}/planes/{plan['id']}"
+    edit = {k: plan[k] for k in ("nombre", "anio", "mes_inicio", "horizonte", "compartido")}
+    assert client.get(url, headers=intruder, params={"usuario": intruder_user}).status_code == 404
+    assert (
+        client.put(
+            url, headers=intruder, json={**edit, "revision": 0, "user_id": intruder_user}
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(f"{url}/borrar", headers=intruder, json={"user_id": intruder_user}).status_code
+        == 404
+    )
+    assert client.get(
+        f"{ROOT}/planes", headers=intruder, params={"usuario": intruder_user}
+    ).json() == {"planes": []}
+    assert client.get(url, headers=h, params={"usuario": ana}).json()["revision"] == 0

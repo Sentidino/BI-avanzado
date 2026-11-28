@@ -1,0 +1,136 @@
+"""Simulador de gestión (SIM-1): ajustes del módulo y planes.
+
+Todas las rutas cuelgan del secreto compartido y del cliente de la sesión (`X-Tenant-Id`). El
+usuario que actúa lo manda la interfaz desde la sesión; el motor solo lo usa para saber qué planes
+son suyos.
+"""
+
+import uuid
+from collections.abc import Callable
+from datetime import date
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
+
+from engine.routers.odoo import Db, TenantId
+from engine.simulador import planes
+
+router = APIRouter(prefix="/simulador", tags=["simulador"])
+
+Sector = Literal["comercio", "distribucion", "fabricacion", "servicios"]
+Origin = Literal["odoo", "cero"]
+
+
+def _raise(error: planes.SimError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.message)
+
+
+def _commit(db: Session, work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    try:
+        result = work()
+        db.commit()
+        return result
+    except planes.SimError as error:
+        db.rollback()
+        raise _raise(error) from error
+
+
+# ---------------------------------------------------------------------------------------- ajustes
+
+
+@router.get("/ajustes")
+def get_settings(tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Ajustes del módulo. Sin guardar, los valores por defecto del diseño."""
+    settings = planes.get_settings(db, tenant)
+    return {**settings, "nuevo_plan": planes.default_start(settings, date.today())}
+
+
+class SettingsBody(BaseModel):
+    horizonte: int = Field(ge=1, le=36)
+    mes_inicio: int | None = Field(default=None, ge=1, le=12)
+    sector: Sector | None = None
+    compartir_por_defecto: bool = False
+    ayuda_claude: bool = True
+    max_escenarios: int = Field(ge=1, le=50)
+    user_id: uuid.UUID | None = None
+
+
+@router.put("/ajustes")
+def save_settings(tenant: TenantId, db: Db, body: SettingsBody) -> dict[str, Any]:
+    values = body.model_dump(exclude={"user_id"})
+    saved = _commit(db, lambda: planes.save_settings(db, tenant, values, body.user_id))
+    return {**saved, "nuevo_plan": planes.default_start(saved, date.today())}
+
+
+# ----------------------------------------------------------------------------------------- planes
+
+User = Annotated[uuid.UUID, Query(description="Usuario de la sesión, que manda la interfaz.")]
+
+
+class PlanFields(BaseModel):
+    nombre: str = Field(min_length=3, max_length=120)
+    anio: int = Field(ge=2000, le=2100)
+    mes_inicio: int = Field(ge=1, le=12)
+    horizonte: int = Field(ge=1, le=36)
+    compartido: bool = False
+
+    @field_validator("nombre")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 3:
+            raise ValueError("El nombre necesita al menos tres letras.")
+        return value
+
+
+class PlanCreate(PlanFields):
+    origen: Origin
+    empresa: int | None = Field(default=None, ge=0)
+    user_id: uuid.UUID
+
+
+class PlanUpdate(PlanFields):
+    revision: int = Field(ge=0)
+    user_id: uuid.UUID
+
+
+class PlanDelete(BaseModel):
+    user_id: uuid.UUID
+
+
+@router.get("/planes")
+def list_plans(tenant: TenantId, db: Db, usuario: User) -> dict[str, Any]:
+    try:
+        return planes.list_plans(db, tenant, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+@router.post("/planes")
+def create_plan(tenant: TenantId, db: Db, body: PlanCreate) -> dict[str, Any]:
+    values = body.model_dump(exclude={"user_id"})
+    return _commit(db, lambda: planes.create_plan(db, tenant, values, body.user_id))
+
+
+@router.get("/planes/{plan_id}")
+def get_plan(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict[str, Any]:
+    try:
+        return planes.get_plan(db, tenant, plan_id, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+@router.put("/planes/{plan_id}")
+def update_plan(tenant: TenantId, db: Db, plan_id: int, body: PlanUpdate) -> dict[str, Any]:
+    values = body.model_dump(exclude={"user_id", "revision"})
+    return _commit(
+        db,
+        lambda: planes.update_plan(db, tenant, plan_id, values, body.revision, body.user_id),
+    )
+
+
+@router.post("/planes/{plan_id}/borrar")
+def delete_plan(tenant: TenantId, db: Db, plan_id: int, body: PlanDelete) -> dict[str, Any]:
+    return _commit(db, lambda: planes.delete_plan(db, tenant, plan_id, body.user_id))

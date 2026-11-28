@@ -7,7 +7,7 @@ import { passwordProblem } from "@/lib/password";
 import { clientIp } from "@/lib/request";
 import { hasRole, isRole, type Role } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
-import { CONFIGURABLE_ROLES, MODULES, parseModules, type Module } from "@/lib/modules";
+import { CONFIGURABLE_ROLES, parseAddonModules, parseModules, ROLE_MODULES, type Module } from "@/lib/modules";
 import { createUser, EmailTakenError, listUsers, saveRoleModules, setPassword, updateUser, type DataScope } from "@/lib/users";
 
 export type UserActionState = { ok: boolean; message: string } | null;
@@ -29,6 +29,15 @@ function modulesFrom(form: FormData, role: Role): Module[] | null {
   return parseModules(form.getAll("modulo")) ?? [];
 }
 
+/**
+ * Módulos que se activan solo para esta persona (decisión S8: el simulador). Sentidiño ya lo ve todo
+ * y quien solo ve su cartera comercial no puede tenerlos: se ignoran.
+ */
+function addonsFrom(form: FormData, role: Role, scope: DataScope): Module[] {
+  if (role === "sentidino_admin" || scope.comercial) return [];
+  return parseAddonModules(form.getAll("adicional"));
+}
+
 export async function addUser(_previous: UserActionState, form: FormData): Promise<UserActionState> {
   const actor = await requireRole("cliente_admin");
   const name = String(form.get("nombre") ?? "").trim();
@@ -42,15 +51,16 @@ export async function addUser(_previous: UserActionState, form: FormData): Promi
   if (problem) return { ok: false, message: problem };
   const scope = scopeFrom(form, role);
   const modules = modulesFrom(form, role);
+  const addons = addonsFrom(form, role, scope);
   try {
-    const id = await createUser({ tenantId: actor.tenantId, email, name, password, role, scope, modules });
+    const id = await createUser({ tenantId: actor.tenantId, email, name, password, role, scope, modules, addons });
     await audit({
       tenantId: actor.tenantId,
       userId: actor.id,
       action: "usuario.creado",
       entity: "user",
       entityId: id,
-      detail: { rol: role, comercial: scope.comercial, modulos: modules ?? "los de su rol" },
+      detail: { rol: role, comercial: scope.comercial, modulos: modules ?? "los de su rol", adicionales: addons },
       ip: await clientIp(),
     });
   } catch (error) {
@@ -77,14 +87,15 @@ export async function saveUser(_previous: UserActionState, form: FormData): Prom
   }
   const scope = scopeFrom(form, role);
   const modules = modulesFrom(form, role);
-  await updateUser(actor.tenantId, id, { role, active, scope, modules });
+  const addons = addonsFrom(form, role, scope);
+  await updateUser(actor.tenantId, id, { role, active, scope, modules, addons });
   await audit({
     tenantId: actor.tenantId,
     userId: actor.id,
     action: "usuario.actualizado",
     entity: "user",
     entityId: id,
-    detail: { rol: role, activo: active, comercial: scope.comercial, modulos: modules ?? "los de su rol" },
+    detail: { rol: role, activo: active, comercial: scope.comercial, modulos: modules ?? "los de su rol", adicionales: addons },
     ip: await clientIp(),
   });
   revalidatePath("/ajustes/usuarios");
@@ -116,7 +127,8 @@ export async function saveRoleModulesAction(_previous: UserActionState, form: Fo
   const actor = await requireRole("cliente_admin");
   const saved: Record<string, Module[]> = {};
   for (const role of CONFIGURABLE_ROLES) {
-    const modules = MODULES.filter((module) => form.get(`${role}:${module}`) === "on");
+    // El simulador nunca se da por rol (decisión S8): solo se ofrecen los módulos configurables.
+    const modules = ROLE_MODULES.filter((module) => form.get(`${role}:${module}`) === "on");
     await saveRoleModules(actor.tenantId, role, modules);
     saved[role] = modules;
   }
