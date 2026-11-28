@@ -233,7 +233,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
                 </div>
                 <div className="rounded-xl border bg-card p-4">
                   <dt className="text-muted-foreground">Margen de seguridad</dt>
-                  <dd className="mt-1 text-xl font-semibold tabular-nums">{formatEurosExact((Number(company.ventas_actual) - Number(company.equilibrio.punto_equilibrio)).toFixed(2))}</dd>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums">{formatEurosExact(company.equilibrio.margen_seguridad ?? "0.00")}</dd>
                 </div>
               </dl>
             ) : (

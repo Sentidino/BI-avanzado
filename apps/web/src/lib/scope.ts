@@ -31,6 +31,8 @@ export const currentModules = cache(async (): Promise<Module[]> => (await curren
 /** Exige un módulo para devolver datos. Se llama en las funciones que hablan con el motor. */
 export async function requireModuleData(module: Module): Promise<void> {
   if (!(await currentModules()).includes(module)) throw new EngineError("restricted", moduleDenied(module));
+  // BI+ (hallazgos, plan, diagnóstico, fiscalidad) es de toda la empresa y no se puede limitar a una cartera.
+  if (module === "bi_plus" && (await currentScope()).comercial) throw restricted();
 }
 
 export const RESTRICTED_MESSAGE =
