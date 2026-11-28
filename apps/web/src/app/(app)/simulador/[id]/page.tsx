@@ -1,4 +1,4 @@
-import { ArrowLeft, FlaskConical, Lock, Users } from "lucide-react";
+import { ArrowLeft, FlaskConical, ListChecks, Lock, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,8 +15,6 @@ import { getSimPlan } from "@/lib/simulador";
 import { EVENT_LABELS, ORIGIN_LABELS, periodLabel, STATE_LABELS } from "@/lib/simulador-schema";
 
 export const metadata: Metadata = { title: "Plan del simulador" };
-
-const NEXT_STEPS = ["Lo que vendes", "Lo que te cuesta vender", "Tu equipo", "Tus gastos fijos", "Inversiones y préstamos", "Cobros y pagos"];
 
 async function Plan({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -73,16 +71,12 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         </section>
       ) : null}
 
-      <section aria-labelledby="siguientes" className="grid gap-3 rounded-2xl border bg-card p-5 sm:p-6">
-        <SectionTitle id="siguientes" title="Lo que rellenarás en este plan" lead="El asistente paso a paso llega en la próxima versión del simulador. Estos son los pasos que te pedirá, cada uno con tus datos reales ya puestos." />
-        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {NEXT_STEPS.map((step, index) => (
-            <li key={step} className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 text-sm">
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground tabular-nums">{index + 2}</span>
-              {step}
-            </li>
-          ))}
-        </ol>
+      <section aria-labelledby="asistente" className="grid gap-3 rounded-2xl border bg-card p-5 sm:p-6">
+        <SectionTitle id="asistente" title="Asistente paso a paso" lead="Siete preguntas sencillas, cada una con su ayuda y un ejemplo, para poner tus ventas, costes, equipo y gastos. Si tienes datos en Odoo, empiezas con ellos ya puestos." />
+        <Link href={`/simulador/${plan.id}/asistente`} className="inline-flex h-10 w-fit items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50">
+          <ListChecks aria-hidden className="size-4" />
+          {editable ? "Abrir el asistente" : "Ver el plan"}
+        </Link>
       </section>
 
       {editable ? (

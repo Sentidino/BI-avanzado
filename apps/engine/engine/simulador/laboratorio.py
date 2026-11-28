@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from engine.bi_plus.escenarios_modelo import money
+from engine.simulador.coherencia import coherencia
 from engine.simulador.modelo import Palancas, Plan, SupplierRise, descomponer, simular
 from engine.simulador.punto_partida import punto_de_partida
 
@@ -97,14 +98,48 @@ def _differences(base: dict[str, Any], scenario: dict[str, Any]) -> dict[str, An
 def laboratorio(
     db: Session,
     tenant: uuid.UUID,
-    company: int,
+    company: int | None,
     horizon: int,
     levers: Palancas,
     cut: date | None,
     today: date,
+    saved: Plan | None = None,
 ) -> dict[str, Any]:
-    start = punto_de_partida(db, tenant, company, cut, horizon, today)
-    plan = Plan.model_validate(start["plan"])
+    """Laboratorio sobre el plan real de la empresa o, con `saved`, sobre el que el usuario ha
+    rellenado en el asistente (que puede no tener empresa de Odoo)."""
+    if saved is None:
+        if company is None:
+            raise ValueError("Hace falta una empresa o un plan guardado.")
+        start = punto_de_partida(db, tenant, company, cut, horizon, today)
+    elif company is not None:
+        start = punto_de_partida(
+            db, tenant, company, cut, horizon, today, (saved.anio, saved.mes_inicio)
+        )
+    else:
+        start = {
+            "empresa": {"id": 0, "nombre": None},
+            "moneda": "EUR",
+            "corte": None,
+            "plan": saved.model_dump(mode="json", exclude_none=True),
+            "origen": {},
+            "avisos": [],
+            "fiable": True,
+            "fuera_del_plan": {},
+            "cuadre": {"comprobado": False},
+            "proveedores_principales": [],
+        }
+    plan = saved or Plan.model_validate(start["plan"])
+    if saved is not None:
+        start = {
+            **start,
+            "plan": saved.model_dump(mode="json", exclude_none=True),
+            "cuadre": {
+                "comprobado": False,
+                "motivo": "El plan es el que has rellenado tú, no el real de Odoo.",
+            },
+            "avisos": [a["texto"] for a in coherencia(saved)["avisos"]],
+            "fiable": True,
+        }
     base = simular(plan)
     moved = levers.model_dump(mode="json", exclude_defaults=True)
     scenario = simular(plan, levers) if moved else base

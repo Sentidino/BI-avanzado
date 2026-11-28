@@ -42,7 +42,7 @@ const side = z.object({ resultado: money, caja_minima: money }).nullable();
 export const labSchema = z.object({
   etiqueta: z.string(),
   empresa: z.object({ id: z.number().int(), nombre: z.string().nullable() }),
-  corte: z.string(),
+  corte: z.string().nullable(),
   avisos: z.array(z.string()),
   fiable: z.boolean(),
   fuera_del_plan: z.record(z.string(), money),

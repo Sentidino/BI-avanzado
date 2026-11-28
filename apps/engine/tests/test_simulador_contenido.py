@@ -298,3 +298,80 @@ def test_la_ruta_de_coherencia_no_guarda_nada_y_rechaza_un_decimal_flotante(
     assert ok.status_code == 200 and ok.json()["total"] == len(ok.json()["avisos"])
     bad = client.post(f"{ROOT}/coherencia", headers=h, json={"plan": plan_json(caja_inicial=5.5)})
     assert bad.status_code == 422
+
+
+# ------------------------------------------------------------- resumen, referencia y laboratorio
+
+
+def test_el_contenido_trae_los_totales_por_elemento_calculados_por_el_motor(setup: Any) -> None:
+    _, _, client, h, ana = setup
+    plan = new_plan(client, h, ana)
+    out = put(client, h, plan, ana).json()
+    # 10.000 al mes x 12; alquiler 500 x 12; 24.000 x 1,30 de coste de empresa.
+    assert out["resumen"] == {
+        "meses": 12, "ventas": {"v_a": "120000.00"}, "ventas_total": "120000.00",
+        "gastos_fijos": {"g1": "6000.00"}, "puestos": {"p1": "31200.00"},
+    }  # fmt: skip
+
+
+def test_la_referencia_da_lo_real_con_el_periodo_del_plan_y_no_guarda_nada(setup: Any) -> None:
+    _, _, client, h, ana = setup
+    plan = new_plan(client, h, ana, anio=int(NEXT[:4]), mes_inicio=int(NEXT[5:]))
+    res = client.get(f"{ROOT}/planes/{plan['id']}/referencia", headers=h, params={"usuario": ana})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["plan"]["anio"] == int(NEXT[:4]) and out["plan"]["caja_inicial"] == "50500.00"
+    assert out["resumen"]["ventas_total"] == "120000.00" and out["fiable"] is True
+    assert out["proveedores_principales"] == []
+    stored = client.get(f"{ROOT}/planes/{plan['id']}/contenido", headers=h, params={"usuario": ana})
+    assert stored.json()["contenido"] is None  # solo se consulta
+    scratch = new_plan(client, h, ana, origen="cero", empresa=None)
+    res = client.get(
+        f"{ROOT}/planes/{scratch['id']}/referencia", headers=h, params={"usuario": ana}
+    )
+    assert res.status_code == 400 and "desde cero" in res.json()["detail"]
+
+
+def lab_saved(client: TestClient, h: dict[str, str], plan_id: int, user: str, **body: Any) -> Any:
+    return client.post(
+        f"{ROOT}/laboratorio", headers=h, json={"plan_id": plan_id, "user_id": user, **body}
+    )
+
+
+def test_el_laboratorio_usa_el_plan_guardado_y_no_el_real(setup: Any) -> None:
+    _, _, client, h, ana = setup
+    plan = new_plan(client, h, ana)
+    missing = lab_saved(client, h, plan["id"], ana)
+    assert missing.status_code == 400 and "todavía no tiene contenido" in missing.json()["detail"]
+    assert put(client, h, plan, ana).status_code == 200
+    out = lab_saved(client, h, plan["id"], ana, palancas={"precio_pct": "10"}).json()
+    # 120.000 - 48.000 de coste - 31.200 de personal - 6.000 de gastos = 34.800 antes de impuesto;
+    # con el 25 % mensual sobre el beneficio queda 26.100,00. No es el real de Odoo (40.500).
+    assert out["base"]["indicadores"]["resultado_total"] == "26100.00"
+    assert out["plan"]["ventas"][0]["id"] == "v_a"
+    assert out["cuadre"]["comprobado"] is False and "has rellenado tú" in out["cuadre"]["motivo"]
+    assert out["descomposicion"]["efectos"][0]["palanca"] == "precio"
+    assert out["diferencias"]["ventas"] == "12000.00"  # +10 % sobre 120.000
+
+
+def test_el_laboratorio_funciona_con_un_plan_desde_cero_y_respeta_la_visibilidad(
+    setup: Any, auth_headers: dict[str, str]
+) -> None:
+    engine, tenant, client, h, ana = setup
+    scratch = new_plan(client, h, ana, origen="cero", empresa=None)
+    assert put(client, h, scratch, ana).status_code == 200
+    out = lab_saved(client, h, scratch["id"], ana)
+    assert out.status_code == 200, out.text
+    assert out.json()["base"]["indicadores"]["resultado_total"] == "26100.00"
+    ben = make_user(engine, tenant, "asesoria", "ben@asesoria.es")
+    assert lab_saved(client, h, scratch["id"], ben).status_code == 404  # privado
+    assert client.post(f"{ROOT}/laboratorio", headers=h, json={}).status_code == 422
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro4', 'Otro 4') RETURNING id")
+            ).scalar_one()
+        )
+    alien = make_user(engine, other, "cliente_admin", "x@otro4.es")
+    res = lab_saved(client, headers(auth_headers, other), scratch["id"], alien)
+    assert res.status_code == 404

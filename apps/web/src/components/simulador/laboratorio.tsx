@@ -54,9 +54,9 @@ function Card({ title, value, children, alert }: { title: string; value: string;
   );
 }
 
-type Props = { planId: number; planName: string; initial: Lab };
+type Props = { planId: number; planName: string; initial: Lab; /** Parte del plan rellenado en el asistente, no del real de Odoo. */ saved?: boolean };
 
-export function Laboratorio({ planId, planName, initial }: Props) {
+export function Laboratorio({ planId, planName, initial, saved = false }: Props) {
   const [lab, setLab] = useState<Lab>(initial);
   const [levers, setLevers] = useState<Levers>(NO_LEVERS);
   const [history, setHistory] = useState<Levers[]>([]);
@@ -76,7 +76,7 @@ export function Laboratorio({ planId, planName, initial }: Props) {
     const id = ++request.current;
     const timer = setTimeout(() => {
       startTransition(async () => {
-        const response = await runLabAction({ id: planId, palancas: toPalancas(levers) });
+        const response = await runLabAction({ id: planId, palancas: toPalancas(levers), guardado: saved });
         if (id !== request.current) return; // el usuario ha seguido moviendo: esta respuesta ya es vieja
         if (response.ok) {
           setLab(response.data);
@@ -87,7 +87,7 @@ export function Laboratorio({ planId, planName, initial }: Props) {
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [levers, planId]);
+  }, [levers, planId, saved]);
 
   // Aviso antes de abandonar un escenario con palancas movidas: aún no se guarda.
   useEffect(() => {
@@ -150,7 +150,7 @@ export function Laboratorio({ planId, planName, initial }: Props) {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[68ch] text-sm text-muted-foreground">
-          Parte de lo que ha hecho {initial.empresa.nombre ?? "la empresa"} en los últimos 12 meses (hasta {formatMonth(initial.corte.slice(0, 7))}). Mueve una palanca y el motor recalcula el escenario frente al plan.
+          {saved || !initial.corte ? "Parte del plan que has rellenado en el asistente." : `Parte de lo que ha hecho ${initial.empresa.nombre ?? "la empresa"} en los últimos 12 meses (hasta ${formatMonth(initial.corte.slice(0, 7))}).`} Mueve una palanca y el motor recalcula el escenario frente al plan.
         </p>
         <SimulationBadge />
       </div>

@@ -971,6 +971,44 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
   await elena.goto(planUrl);
 
+  // Asistente: parte de lo real, se corrige un valor y el motor recalcula la franja al momento.
+  await elena.getByRole("link", { name: "Abrir el asistente" }).filter({ visible: true }).click();
+  await elena.waitForURL(/\/asistente/);
+  await expect(elena.getByRole("heading", { name: "Asistente del plan", level: 1 })).toBeVisible();
+  await elena.getByRole("button", { name: "Rellenar con mis datos de Odoo" }).click();
+  await expect(elena.getByText("Borrador guardado")).toBeVisible();
+  await elena.getByRole("button", { name: "Siguiente" }).click();
+  await expect(elena.getByRole("heading", { name: /Paso 2 de 7/ })).toBeVisible();
+  await expect(elena.getByText("De Odoo").first()).toBeVisible();
+  const strip = elena.getByRole("region", { name: "Efecto en tu plan" });
+  await expect(strip).toContainText("Resultado del periodo");
+  const before = await strip.innerText();
+  const firstLine = elena.getByRole("listitem", { name: /^Línea de ventas/ }).first();
+  await firstLine.getByLabel("¿Cómo quieres decirlo?").selectOption("importe");
+  await firstLine.getByLabel("Importe al mes").fill("1.000");
+  await expect.poll(async () => strip.innerText()).not.toBe(before);
+  await expect(elena.getByText("Borrador guardado")).toBeVisible();
+  // Un importe que no es un número se explica junto al campo y no se manda.
+  await firstLine.getByLabel("Importe al mes").fill("1.2.3");
+  await expect(firstLine.getByText(/no es un importe válido/)).toBeVisible();
+  await firstLine.getByLabel("Importe al mes").fill("1.000");
+  // Pasa por todos los pasos hasta el resumen con Intro.
+  for (const next of [/Paso 3 de 7/, /Paso 4 de 7/, /Paso 5 de 7/, /Paso 6 de 7/, /Paso 7 de 7/]) {
+    await elena.getByRole("button", { name: "Siguiente" }).click();
+    await expect(elena.getByRole("heading", { name: next })).toBeVisible();
+  }
+  await elena.getByRole("button", { name: "Ver el resumen" }).click();
+  await expect(elena.getByRole("heading", { name: "Resumen de tu plan" })).toBeVisible();
+  await expect(elena.getByText(/^Con este plan (ganas|pierdes|ni ganas)/)).toBeVisible();
+  // Se guardó: al recargar el contenido sigue ahí y el laboratorio parte de él.
+  await expect(elena.getByText("Borrador guardado")).toBeVisible();
+  await elena.reload();
+  await expect(elena.getByRole("heading", { name: "Resumen de tu plan" })).toBeVisible();
+  await elena.getByRole("link", { name: "Probar escenarios en el laboratorio" }).click();
+  await elena.waitForURL(/\/laboratorio$/);
+  await expect(elena.getByText("Parte del plan que has rellenado en el asistente").first()).toBeVisible();
+  await elena.goto(planUrl);
+
   // Es privado: la administradora no lo ve en su lista ni entrando por la dirección.
   await page.goto("/simulador");
   await expect(page.getByText("Plan e2e revisado")).toHaveCount(0);
