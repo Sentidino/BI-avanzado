@@ -1198,10 +1198,34 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.reload();
   await expect(elena.getByRole("region", { name: "Pregúntame" }).filter({ visible: true })).toBeVisible();
 
-  // Borrarlo pide confirmación y vuelve a la lista.
+  // Presupuesto: aprobar congela el plan y sus desviaciones se miden contra lo real. El plan de la
+  // prueba empieza en el futuro, así que aún no ha terminado ningún mes y no hay nada que comparar.
+  await elena.goto(planUrl);
+  const approval = elena.getByRole("region", { name: /Aprobar como presupuesto/ }).filter({ visible: true });
+  await expect(approval).toBeVisible();
+  await approval.getByRole("button", { name: "Aprobar como presupuesto" }).click();
+  await expect(approval.getByText("Marca la casilla para confirmar que quieres aprobarlo y congelarlo.")).toBeVisible();
+  await approval.getByLabel(/Quiero aprobar «Plan e2e revisado» como presupuesto/).check();
+  await approval.getByRole("button", { name: "Aprobar como presupuesto" }).click();
+  await elena.waitForURL(/\/simulador\/\d+\/presupuesto$/);
+  await expect(elena.getByRole("heading", { name: "Presupuesto y desviaciones", level: 1 })).toBeVisible();
+  await expect(elena.getByText("SIMULACIÓN — NO REAL").first()).toBeVisible();
+  await expect(elena.getByText(/Congelado el /)).toBeVisible();
+  await expect(elena.getByText(/Todavía no ha terminado ningún mes del presupuesto/)).toBeVisible();
+  // En el plan queda el aviso de congelado: ni se vuelve a aprobar ni se edita.
+  await elena.goto(planUrl);
+  await expect(elena.getByRole("heading", { name: "Presupuesto aprobado" }).filter({ visible: true })).toBeVisible();
+  await expect(elena.getByText(/Este plan está congelado/).filter({ visible: true })).toBeVisible();
+  await expect(elena.getByRole("link", { name: "Ver las desviaciones frente al real" }).filter({ visible: true })).toBeVisible();
+  await expect(elena.getByRole("region", { name: /Aprobar como presupuesto/ })).toHaveCount(0);
+  await expect(elena.getByLabel("Nombre del plan").filter({ visible: true })).toHaveCount(0);
+  await expect(elena.getByText("Aprobado como presupuesto").filter({ visible: true }).first()).toBeVisible();
+
+  // Borrarlo pide confirmación y vuelve a la lista; uno aprobado avisa de que también se va su presupuesto.
   await elena.goto(planUrl);
   await elena.getByRole("button", { name: "Borrar el plan" }).click();
   await expect(elena.getByText("Marca la casilla para confirmar que quieres borrarlo.")).toBeVisible();
+  await expect(elena.getByText(/también su presupuesto congelado y sus desviaciones/)).toBeVisible();
   await elena.getByLabel(/Quiero borrar «Plan e2e revisado»/).check();
   await elena.getByRole("button", { name: "Borrar el plan" }).click();
   await elena.waitForURL(/\/simulador$/);

@@ -1,17 +1,17 @@
-import { ArrowLeft, FlaskConical, ListChecks, Lock, Users } from "lucide-react";
+import { ArrowLeft, FlaskConical, ListChecks, Lock, Scale, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { DashboardError, DashboardSkeleton, SectionTitle } from "@/components/dashboard/states";
-import { DeletePlanForm, EditPlanForm } from "@/components/simulador/plan-forms";
+import { ApprovePlanForm, DeletePlanForm, EditPlanForm } from "@/components/simulador/plan-forms";
 import { SimulationBadge } from "@/components/simulador/simulation-badge";
 import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
 import { formatDateTime } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
-import { getSimPlan } from "@/lib/simulador";
+import { getSimBudget, getSimContent, getSimPlan } from "@/lib/simulador";
 import { EVENT_LABELS, ORIGIN_LABELS, periodLabel, STATE_LABELS } from "@/lib/simulador-schema";
 
 export const metadata: Metadata = { title: "Plan del simulador" };
@@ -26,7 +26,13 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
     return <DashboardError message={loaded.error} retryHref={`/simulador/${id}`} />;
   }
   const plan = loaded.data;
-  const editable = plan.es_mio && can(user.role, "simulador.editar") && plan.estado !== "presupuesto";
+  const canEdit = plan.es_mio && can(user.role, "simulador.editar");
+  const editable = canEdit && plan.estado !== "presupuesto";
+  const approved = plan.estado === "presupuesto";
+  // Aprobar exige contenido del asistente y una empresa de Odoo: sin ellos no hay con qué comparar.
+  const content = editable && plan.origen === "odoo" && plan.empresa ? await attempt(getSimContent(user.tenantId, user.id, id)) : null;
+  const approvable = content?.ok === true && content.data.contenido !== null;
+  const budget = approved ? await attempt(getSimBudget(user.tenantId, user.id, id)) : null;
   return (
     <div className="grid gap-8">
       <header className="grid gap-3">
@@ -86,6 +92,33 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         </section>
       ) : null}
 
+      {approved ? (
+        <section aria-labelledby="presupuesto" className="grid gap-3 rounded-2xl border border-primary/40 bg-card p-5 sm:p-6">
+          <SectionTitle id="presupuesto" title="Presupuesto aprobado" lead="Este plan está congelado: ya no se puede cambiar su contenido ni sus datos. Cada mes cerrado se compara con lo real de Odoo." />
+          {budget?.ok && budget.data.aprobado ? (
+            <p className="text-[13px] text-muted-foreground">
+              Aprobado el {formatDateTime(budget.data.aprobado_en)}
+              {budget.data.aprobado_por ? ` por ${budget.data.aprobado_por}` : ""}, con los datos de {budget.data.empresa.nombre ?? "la empresa"}.
+            </p>
+          ) : null}
+          <Link href={`/simulador/${plan.id}/presupuesto`} className="inline-flex h-10 w-fit items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Scale aria-hidden className="size-4" />
+            Ver las desviaciones frente al real
+          </Link>
+        </section>
+      ) : editable ? (
+        <section aria-labelledby="aprobar" className="grid gap-3 rounded-2xl border bg-card p-5 sm:p-6">
+          <SectionTitle id="aprobar" title="Aprobar como presupuesto" lead="Cuando el plan esté listo, apruébalo como el presupuesto del periodo: se congela una copia y cada mes cerrado se compara con lo real de Odoo, con las desviaciones explicadas en lenguaje llano." />
+          {approvable ? (
+            <ApprovePlanForm id={plan.id} name={plan.nombre} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {plan.origen !== "odoo" || !plan.empresa ? "Para aprobarlo como presupuesto el plan tiene que partir de una empresa de Odoo: sin ella no hay datos reales con los que compararlo." : "Rellena antes el plan con el asistente paso a paso: sin contenido no hay nada que congelar."}
+            </p>
+          )}
+        </section>
+      ) : null}
+
       <section aria-labelledby="historial" className="grid gap-3">
         <SectionTitle id="historial" title="Historial" lead="Quién ha hecho qué en este plan." />
         <ul className="grid gap-1.5 text-[13px]">
@@ -101,10 +134,10 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         </ul>
       </section>
 
-      {editable ? (
+      {canEdit ? (
         <section aria-labelledby="borrar" className="grid gap-3 rounded-2xl border border-destructive/30 p-5 sm:p-6">
           <SectionTitle id="borrar" title="Borrar el plan" />
-          <DeletePlanForm id={plan.id} name={plan.nombre} />
+          <DeletePlanForm id={plan.id} name={plan.nombre} approved={approved} />
         </section>
       ) : null}
     </div>
