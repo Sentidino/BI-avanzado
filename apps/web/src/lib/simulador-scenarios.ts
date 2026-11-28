@@ -168,19 +168,25 @@ export function fromPalancas(raw: Record<string, unknown>): Levers | null {
 
 const signed = (value: number): string => `${value > 0 ? "+" : ""}${formatPercent(value)}`;
 
-/** Lo que se movió en un escenario, en pocas palabras, para su fila de la lista. */
-export function leversSummary(levers: Levers, months: string[] = []): string {
-  const parts: string[] = [];
-  if (levers.volumen !== 0) parts.push(`Volumen ${signed(levers.volumen)}`);
-  if (levers.precio !== 0) parts.push(`Precio ${signed(levers.precio)}`);
+/** Las palancas movidas, una por línea y con signo. Los sucesos se describen aparte (cada uno con su texto). */
+export function leverLines(levers: Levers, months: string[] = []): string[] {
+  const lines: string[] = [];
+  if (levers.volumen !== 0) lines.push(`Volumen ${signed(levers.volumen)}`);
+  if (levers.precio !== 0) lines.push(`Precio ${signed(levers.precio)}`);
   if (levers.proveedores !== 0) {
     const from = months[levers.proveedoresDesde - 1];
-    parts.push(`Proveedores ${signed(levers.proveedores)}${from ? ` desde ${formatMonthYearShort(from)}` : ""}`);
+    lines.push(`Proveedores ${signed(levers.proveedores)}${from ? ` desde ${formatMonthYearShort(from)}` : ""}`);
   }
-  if (levers.personal !== 0) parts.push(`Personal ${signed(levers.personal)}`);
-  if (levers.gastos !== 0) parts.push(`Gastos fijos ${signed(levers.gastos)}`);
-  if (levers.diasCobro !== null) parts.push(`Cobro a ${levers.diasCobro} días`);
-  if (levers.diasPago !== null) parts.push(`Pago a ${levers.diasPago} días`);
+  if (levers.personal !== 0) lines.push(`Personal ${signed(levers.personal)}`);
+  if (levers.gastos !== 0) lines.push(`Gastos fijos ${signed(levers.gastos)}`);
+  if (levers.diasCobro !== null) lines.push(`Cobro a ${levers.diasCobro} días`);
+  if (levers.diasPago !== null) lines.push(`Pago a ${levers.diasPago} días`);
+  return lines;
+}
+
+/** Lo que se movió en un escenario, en pocas palabras, para su fila de la lista. */
+export function leversSummary(levers: Levers, months: string[] = []): string {
+  const parts = leverLines(levers, months);
   if (levers.sucesos.length > 0) parts.push(`${levers.sucesos.length} suceso${levers.sucesos.length > 1 ? "s" : ""}`);
   return parts.length > 0 ? parts.join(" · ") : "Sin tocar nada: es el plan tal cual";
 }
