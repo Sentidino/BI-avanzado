@@ -6,7 +6,8 @@ import { audit } from "@/lib/audit";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
 import { getCurrentUser, requireCapability } from "@/lib/session";
-import { fillSimContentFromOdoo, previewSimPlan, saveSimContent } from "@/lib/simulador";
+import { fillSimContentFromOdoo, previewSimPlan, saveSimContent, simSpread, simTableImport, simTableView } from "@/lib/simulador";
+import { MAX_CELL, MAX_COLUMNS, MAX_ROWS, type TableImport, type TableView } from "@/lib/simulador-table";
 import type { PlanContentResponse, Preview } from "@/lib/simulador-wizard";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -63,6 +64,56 @@ export async function previewPlanAction(raw: unknown): Promise<Result<Preview>> 
   if (!parsed.success) return { ok: false, error: "Hay algo en el plan que no se puede calcular todavía." };
   try {
     return { ok: true, data: await previewSimPlan(user.tenantId, parsed.data.plan, parsed.data.referencia) };
+  } catch (error) {
+    return { ok: false, error: explain(error) };
+  }
+}
+
+// ----------------------------------------------------------------------------- tabla mes a mes
+
+const tableInput = z.object({ plan: planBody });
+
+/** Las ventas y los gastos del plan que se está rellenando, mes a mes. */
+export async function tableViewAction(raw: unknown): Promise<Result<TableView>> {
+  const user = await getCurrentUser();
+  const parsed = tableInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Hay algo en el plan que no se puede mostrar como tabla todavía." };
+  try {
+    return { ok: true, data: await simTableView(user.tenantId, parsed.data.plan) };
+  } catch (error) {
+    return { ok: false, error: explain(error) };
+  }
+}
+
+// Solo el texto de las celdas, acotado: el archivo lo ha leído el navegador y el motor nunca lo ve.
+const cell = z.string().max(MAX_CELL).nullable();
+const importInput = z.object({ plan: planBody, filas: z.array(z.array(cell).max(MAX_COLUMNS)).max(MAX_ROWS) });
+
+/** Valida una tabla subida o pegada. No guarda nada: el plan nuevo se guarda como cualquier cambio. */
+export async function importTableAction(raw: unknown): Promise<Result<TableImport>> {
+  const user = await getCurrentUser();
+  const parsed = importInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "La tabla es demasiado grande o tiene celdas con demasiado texto." };
+  try {
+    return { ok: true, data: await simTableImport(user.tenantId, parsed.data.plan, parsed.data.filas) };
+  } catch (error) {
+    return { ok: false, error: explain(error) };
+  }
+}
+
+const spreadInput = z.object({
+  total: z.string().regex(/^-?\d{1,13}(\.\d{1,2})?$/, "Escribe un total con como mucho dos decimales."),
+  meses: z.number().int().min(1).max(36),
+  pesos: z.array(z.string().regex(/^\d{1,13}(\.\d{1,4})?$/)).max(36).nullable(),
+});
+
+/** Reparte un total anual entre los meses sin perder ni un céntimo (lo calcula el motor). */
+export async function spreadAction(raw: unknown): Promise<Result<string[]>> {
+  const user = await getCurrentUser();
+  const parsed = spreadInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "No se puede repartir ese total." };
+  try {
+    return { ok: true, data: await simSpread(user.tenantId, parsed.data.total, parsed.data.meses, parsed.data.pesos) };
   } catch (error) {
     return { ok: false, error: explain(error) };
   }

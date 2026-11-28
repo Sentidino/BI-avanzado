@@ -209,6 +209,10 @@ export function Asistente({ planId, planName, period, periodText, companyName, f
       setReplace(false);
       setSave("guardado");
     });
+  const touch = useCallback((keys: string[]) => {
+    dirty.current = true;
+    setOrigins((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, "usuario" as const])) }));
+  }, []);
   const startBlank = () => {
     dirty.current = true;
     setPlan(blankPlan(period));
@@ -337,7 +341,7 @@ export function Asistente({ planId, planName, period, periodText, companyName, f
               ) : plan ? (
                 <>
                   <Issues coherence={coherence} step={step} />
-                  <StepBody step={step as StepId} plan={plan} months={months} origins={origins} edit={edit} reference={reference} summary={summary} />
+                  <StepBody key={step} step={step as StepId} plan={plan} months={months} origins={origins} edit={edit} touch={touch} canEdit={canEdit} reference={reference} summary={summary} />
                 </>
               ) : (
                 <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">Empieza por el paso 1: elige de dónde parte tu plan.</p>

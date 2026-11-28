@@ -68,6 +68,9 @@ def test_la_tabla_enseña_lo_que_se_simula_mes_a_mes() -> None:
     # Un gasto que empieza en el mes 3 no cuenta antes.
     assert rows["g_a"]["valores"][:4] == ["0.00", "0.00", "500.00", "500.00"]
     assert rows["g_b"]["metodo"] == "serie" and rows["g_b"]["convierte"] is False
+    # Los totales los da el motor: 12 x 10.000, 12 x 4.800, 10 meses de alquiler (del 3 al 12) y 12 x 100.
+    assert (rows["v_a"]["total"], rows["v_b"]["total"]) == ("120000.00", "57600.00")
+    assert (rows["g_a"]["total"], rows["g_b"]["total"]) == ("5000.00", "1200.00")
 
 
 def test_subir_otra_vez_la_plantilla_sin_tocar_nada_no_cambia_nada() -> None:

@@ -4,6 +4,7 @@ import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 import { requireRole } from "@/lib/session";
 import { labSchema, type Lab } from "@/lib/simulador-lab";
+import { spreadSchema, tableImportSchema, tableViewSchema, type Grid, type TableImport, type TableView } from "@/lib/simulador-table";
 import { contentSchema, previewSchema, referenceSchema, type Preview, type PlanContentResponse, type Reference } from "@/lib/simulador-wizard";
 import {
   planDetailSchema,
@@ -140,4 +141,25 @@ export async function previewSimPlan(tenantId: string, plan: Record<string, unkn
   const simulacion = await engineFetch("/simulador/simular", { tenantId, method: "POST", body: { plan, palancas: {} } });
   const coherencia = await engineFetch("/simulador/coherencia", { tenantId, method: "POST", body: { plan, ...(referencia ? { referencia } : {}) } });
   return parse(previewSchema, { simulacion, coherencia }, "la simulación del plan");
+}
+
+// ----------------------------------------------------------------------------- tabla mes a mes
+
+/** Las ventas y los gastos fijos del plan, mes a mes, tal como se simulan. No guarda nada. */
+export async function simTableView(tenantId: string, plan: Record<string, unknown>): Promise<TableView> {
+  await requireModuleData("simulador");
+  return parse(tableViewSchema, await engineFetch("/simulador/tabla/vista", { tenantId, method: "POST", body: { plan } }), "la tabla del plan");
+}
+
+/** Valida una tabla subida o pegada (solo el texto de las celdas) con un mensaje por celda mala. */
+export async function simTableImport(tenantId: string, plan: Record<string, unknown>, filas: Grid): Promise<TableImport> {
+  await requireModuleData("simulador");
+  return parse(tableImportSchema, await engineFetch("/simulador/tabla/importar", { tenantId, method: "POST", body: { plan, filas } }), "la validación de la tabla");
+}
+
+/** Reparte un total entre meses en céntimos exactos, a partes iguales o con unos pesos. */
+export async function simSpread(tenantId: string, total: string, meses: number, pesos: string[] | null): Promise<string[]> {
+  await requireModuleData("simulador");
+  const body = { total, meses, ...(pesos ? { pesos } : {}) };
+  return parse(spreadSchema, await engineFetch("/simulador/tabla/repartir", { tenantId, method: "POST", body }), "el reparto").valores;
 }

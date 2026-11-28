@@ -1,9 +1,11 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Table2, Trash2, TextCursorInput } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { formatEuros } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   EMPTY_COST,
   EMPTY_POSITION,
@@ -22,6 +24,7 @@ import {
   type StepId,
 } from "@/lib/simulador-wizard";
 
+import { MonthGrid } from "./month-grid";
 import { AmountField, CountField, monthOptions, OriginBadge, PercentField, SelectField, TextField } from "./wizard-fields";
 
 export type StepProps = {
@@ -32,6 +35,9 @@ export type StepProps = {
   edit: (producer: (plan: PlanContent) => PlanContent, key?: string) => void;
   reference: Reference | null;
   summary: PlanSummary | undefined;
+  /** Marca varios valores como «tuyos» de una vez (lo usa la tabla mes a mes). */
+  touch: (keys: string[]) => void;
+  canEdit: boolean;
 };
 
 const Card = ({ children, label }: { children: React.ReactNode; label: string }) => (
@@ -309,21 +315,55 @@ export function CashStep({ plan, origins, edit, reference }: StepProps) {
   );
 }
 
+function ModeToggle({ mode, onChange }: { mode: "form" | "grid"; onChange: (mode: "form" | "grid") => void }) {
+  const options = [
+    ["form", "Formulario", TextCursorInput],
+    ["grid", "Tabla mes a mes", Table2],
+  ] as const;
+  return (
+    <div role="group" aria-label="Cómo quieres rellenarlo" className="flex w-fit rounded-lg border p-0.5">
+      {options.map(([key, label, Icon]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={mode === key}
+          onClick={() => onChange(key)}
+          className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", mode === key && "bg-secondary text-foreground")}
+        >
+          <Icon aria-hidden className="size-3.5" />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function StepBody(props: StepProps & { step: StepId }) {
-  switch (props.step) {
-    case 2:
-      return <SalesStep {...props} />;
-    case 3:
-      return <CostsStep {...props} />;
-    case 4:
-      return <TeamStep {...props} />;
-    case 5:
-      return <ExpensesStep {...props} />;
-    case 6:
-      return <InvestmentsStep {...props} />;
-    case 7:
-      return <CashStep {...props} />;
-    default:
-      return null;
-  }
+  const [mode, setMode] = useState<"form" | "grid">("form");
+  const gridKind = props.step === 2 ? "ventas" : props.step === 5 ? "gastos" : null;
+  const form = (() => {
+    switch (props.step) {
+      case 2:
+        return <SalesStep {...props} />;
+      case 3:
+        return <CostsStep {...props} />;
+      case 4:
+        return <TeamStep {...props} />;
+      case 5:
+        return <ExpensesStep {...props} />;
+      case 6:
+        return <InvestmentsStep {...props} />;
+      case 7:
+        return <CashStep {...props} />;
+      default:
+        return null;
+    }
+  })();
+  if (!gridKind) return form;
+  return (
+    <div className="grid gap-4">
+      <ModeToggle mode={mode} onChange={setMode} />
+      {mode === "grid" ? <MonthGrid kind={gridKind} plan={props.plan} months={props.months} edit={props.edit} touch={props.touch} reference={props.reference} canEdit={props.canEdit} /> : form}
+    </div>
+  );
 }
