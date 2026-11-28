@@ -7,7 +7,7 @@ const labels = (groups: ReturnType<typeof navFor>) => groups.map((g) => [g.label
 describe("navFor", () => {
   it("un lector solo con CRM no ve Finanzas ni Ajustes", () => {
     expect(labels(navFor({ modules: ["crm"], role: "lector" }))).toEqual([
-      ["CRM y ventas", ["Acción de hoy", "Preparar la llamada", "Previsión", "Previsión de cierre", "Ganadas y perdidas", "Origen", "Velocidad", "Actividad", "Contratación", "Informes comerciales", "LinkedIn"]],
+      ["CRM y ventas", ["Acción de hoy", "Preparar la llamada", "Previsión", "Previsión de cierre", "Ganadas y perdidas", "Velocidad", "Actividad", "Contratación", "Informes comerciales", "LinkedIn"]],
       ["Herramientas", ["Preguntar"]],
     ]);
   });
@@ -63,7 +63,6 @@ describe("informes del CRM con entrada propia", () => {
     const hrefs = Object.fromEntries(crm.items.map((item) => [item.label, item.href]));
     expect(hrefs["Previsión de cierre"]).toBe("/crm/informes/cierre");
     expect(hrefs["Ganadas y perdidas"]).toBe("/crm/informes/ganadas");
-    expect(hrefs["Origen"]).toBe("/crm/informes/origen");
     expect(hrefs["Velocidad"]).toBe("/crm/informes/velocidad");
     // «Previsión» sigue siendo la previsión de contratación.
     expect(hrefs["Previsión"]).toBe("/crm");

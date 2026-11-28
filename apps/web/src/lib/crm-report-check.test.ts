@@ -48,7 +48,7 @@ describe("reportAiSchema", () => {
   });
 });
 
-describe("cifras de los informes de previsión de cierre, ganadas, origen y velocidad", () => {
+describe("cifras de los informes de previsión de cierre, ganadas y velocidad", () => {
   // Nombres de campo y valores como los devuelve el motor: tantos por uno y euros como texto.
   const data = {
     tablas: [

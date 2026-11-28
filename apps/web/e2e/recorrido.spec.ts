@@ -693,7 +693,7 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   await expect(page.getByText("Generado por Claude con las cifras del informe.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("99.999 €")).toHaveCount(0);
 
-  // Previsión de cierre, ganadas y perdidas, origen y velocidad: entradas propias del menú.
+  // Previsión de cierre, ganadas y perdidas y velocidad: entradas propias del menú.
   const menu = page.getByRole("navigation", { name: "Principal" });
   // Las gráficas de ECharts fallan en silencio si falta registrar un tipo: se vigilan los errores.
   const chartErrors: string[] = [];
@@ -704,7 +704,6 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
   for (const [entry, heading, chart] of [
     ["Previsión de cierre", "Las cuatro miradas al cierre del periodo", ["Las cuatro previsiones frente al objetivo", "Reparto de la probabilidad por método"]],
     ["Ganadas y perdidas", "Cierre del periodo frente al anterior", ["Diagrama de caja del ciclo: ganadas y perdidas"]],
-    ["Origen", "Rendimiento por origen", ["Mapa de calor de las consultas por día y franja"]],
     ["Velocidad", "El ritmo de ventas y sus palancas", ["Diagrama de caja del ciclo de las ganadas"]],
   ] as const) {
     await menu.getByRole("link", { name: entry, exact: true }).click();
@@ -725,10 +724,8 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
     await expect(menu.getByRole("link", { name: "Informes comerciales", exact: true })).not.toHaveAttribute("aria-current", "page");
   }
   expect(chartErrors).toEqual([]);
-  await page.goto("/crm/informes/origen?periodo=anio");
-  await expect(page.getByRole("heading", { name: "Posibles duplicados" })).toBeVisible();
-  // Los duplicados se detectan por correo o teléfono, pero esos datos no salen en pantalla.
-  await expect(page.locator("main")).not.toContainText("@");
+  // El informe de origen ya no existe: su ruta no se sirve.
+  expect((await page.goto("/crm/informes/origen"))?.status()).toBe(404);
 
   // Salud de las propuestas: los mensajes de Odoo (solo metadatos) dan la última señal del cliente.
   await page.goto("/crm/informes/salud");

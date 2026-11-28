@@ -19,7 +19,7 @@ const tableSchema = z.object({
 export type ReportTable = z.infer<typeof tableSchema>;
 
 const reportSchema = z.object({
-  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion", "fiabilidad", "cierre", "ganadas", "origen", "velocidad"]),
+  informe: z.enum(["direccion", "cambios", "captacion", "conversion", "contratacion", "referidos", "salud", "decision", "seguimiento", "prioridad", "atencion", "fiabilidad", "cierre", "ganadas", "velocidad"]),
   titulo: z.string(),
   pregunta: z.string(),
   corte: z.string(),
@@ -47,7 +47,7 @@ export type DecisionParams = { oportunidad: number };
 export type ReportParams = ChangesParams | PeriodParams | DecisionParams;
 
 /** Informes de un periodo (3 a 6): `POST /crm/reports/periodo/<informe>`. */
-export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos", "atencion", "cierre", "ganadas", "origen"] as const;
+export const PERIOD_REPORTS = ["captacion", "conversion", "contratacion", "referidos", "atencion", "cierre", "ganadas"] as const;
 export type PeriodReportId = (typeof PERIOD_REPORTS)[number];
 export const isPeriodReport = (value: string): value is PeriodReportId => (PERIOD_REPORTS as readonly string[]).includes(value);
 
@@ -56,7 +56,7 @@ export const isPeriodReport = (value: string): value is PeriodReportId => (PERIO
  * - Dirección (1), cambios en la previsión (9), contratación con margen (5) y fiabilidad del
  *   forecast (15): comparan personas, enseñan márgenes o juzgan el método; solo la administración.
  * - Captación (3), conversión (4), referidos (6), seguimientos (11), mapa de decisión (12), salud (14),
- *   previsión de cierre, ganadas y perdidas, origen y velocidad: la administración, todo; un comercial
+ *   previsión de cierre, ganadas y perdidas y velocidad: la administración, todo; un comercial
  *   con cartera, solo lo suyo.
  */
 const ADMIN_ONLY: ReadonlySet<ReportId> = new Set(["direccion", "cambios", "contratacion", "fiabilidad"]);

@@ -5,7 +5,6 @@ import {
   BarChart3,
   CalendarCheck,
   ClipboardList,
-  Compass,
   Gauge,
   FileSearch,
   FileText,
@@ -70,7 +69,6 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   fiscal: Receipt,
   cierre: CalendarCheck,
   ganadas: Trophy,
-  origen: Compass,
   velocidad: Gauge,
   simulador: SlidersHorizontal,
 };

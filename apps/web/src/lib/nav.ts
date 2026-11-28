@@ -35,7 +35,6 @@ export type NavIcon =
   | "fiscal"
   | "cierre"
   | "ganadas"
-  | "origen"
   | "velocidad"
   | "simulador";
 
@@ -67,7 +66,7 @@ const FINANCE: NavItem[] = [
 ];
 
 /** Informes comerciales con su propia entrada en el menú: «Informes comerciales» no se marca en ellos. */
-const CRM_OWN_REPORTS = ["/crm/informes/cierre", "/crm/informes/ganadas", "/crm/informes/origen", "/crm/informes/velocidad"];
+const CRM_OWN_REPORTS = ["/crm/informes/cierre", "/crm/informes/ganadas", "/crm/informes/velocidad"];
 
 const CRM: NavItem[] = [
   { href: "/crm/hoy", label: "Acción de hoy", icon: "hoy" },
@@ -75,7 +74,6 @@ const CRM: NavItem[] = [
   { href: "/crm", label: "Previsión", icon: "prevision", exact: true },
   { href: "/crm/informes/cierre", label: "Previsión de cierre", icon: "cierre" },
   { href: "/crm/informes/ganadas", label: "Ganadas y perdidas", icon: "ganadas" },
-  { href: "/crm/informes/origen", label: "Origen", icon: "origen" },
   { href: "/crm/informes/velocidad", label: "Velocidad", icon: "velocidad" },
   { href: "/crm/actividad", label: "Actividad", icon: "actividad" },
   { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },
