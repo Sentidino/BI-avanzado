@@ -6,8 +6,10 @@ import { useId, useState, useTransition } from "react";
 
 import { compareScenariosAction, deleteScenarioAction, quickScenariosAction, saveScenarioAction, type ScenarioResult } from "@/app/(app)/simulador/[id]/laboratorio/escenarios-actions";
 import { Delta } from "@/components/simulador/delta";
+import { SimExportButtons } from "@/components/simulador/export-buttons";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatEuros, formatPercent } from "@/lib/format";
+import { compareSheets } from "@/lib/simulador-export";
 import { signedEuros, toPalancas, type Levers } from "@/lib/simulador-lab";
 import {
   checkMargin,
@@ -41,6 +43,9 @@ type Props = {
   levers: Levers;
   moved: number;
   months: string[];
+  /** Para dar nombre a lo que se exporta. */
+  planName: string;
+  period: string;
   /** Carga un escenario guardado en las palancas del laboratorio. */
   onOpen: (levers: Levers, name: string) => void;
 };
@@ -58,7 +63,7 @@ function NotCurrent() {
   );
 }
 
-export function EscenariosPanel({ planId, saved, initial, initialError, levers, moved, months, onOpen }: Props) {
+export function EscenariosPanel({ planId, saved, initial, initialError, levers, moved, months, planName, period, onOpen }: Props) {
   const [list, setList] = useState<ScenarioList | null>(initial);
   const [name, setName] = useState("");
   const [margin, setMargin] = useState(String(DEFAULT_MARGIN));
@@ -195,7 +200,7 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
             event.preventDefault();
             if (canSave) save();
           }}
-          className="grid gap-2"
+          className="grid gap-2 print:hidden"
         >
           <label htmlFor={nameId} className="text-[13px] font-medium">
             Nombre del escenario
@@ -263,7 +268,7 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
                     Resultado al guardarlo: {formatEuros(scenario.resultado_guardado.resultado_total)} · {formatDate(scenario.creado)}
                     {scenario.creado_por ? ` · ${scenario.creado_por}` : ""}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
                     <label htmlFor={checkId} className="inline-flex items-center gap-2 text-[13px]">
                       <input id={checkId} type="checkbox" checked={selected.includes(scenario.id)} disabled={!selected.includes(scenario.id) && selected.length >= MAX_COMPARE} onChange={() => toggle(scenario.id)} className="size-4 accent-primary" />
                       Comparar<span className="sr-only"> «{scenario.nombre}»</span>
@@ -294,7 +299,7 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
               );
             })}
           </ul>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 print:hidden">
             <Button type="button" onClick={runCompare} disabled={selected.length < MIN_COMPARE || pending}>
               <GitCompareArrows aria-hidden />
               Comparar escenarios ({selected.length})
@@ -304,17 +309,20 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
         </>
       ) : null}
 
-      {compare ? <Comparison compare={compare} /> : null}
+      {compare ? <Comparison compare={compare} months={months} planName={planName} period={period} /> : null}
     </section>
   );
 }
 
 /** Columnas lado a lado; cada diferencia es contra la primera, calculada por el motor. */
-function Comparison({ compare }: { compare: Compare }) {
+function Comparison({ compare, months, planName, period }: { compare: Compare; months: string[]; planName: string; period: string }) {
   const rows = compareRows(compare);
   return (
     <div className="grid gap-2">
-      <h3 className="text-sm font-semibold">Comparación</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Comparación</h3>
+        <SimExportButtons planName={planName} period={period} kind="comparacion" getSheets={() => compareSheets(compare, compare.columnas.map((column) => rawSummary(column.palancas, months)))} />
+      </div>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[34rem] border-collapse text-sm">
           <caption className="px-3 py-2 text-left text-xs text-muted-foreground">

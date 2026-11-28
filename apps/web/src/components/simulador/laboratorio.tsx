@@ -6,9 +6,10 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { runLabAction } from "@/app/(app)/simulador/[id]/laboratorio/actions";
 import { Delta } from "@/components/simulador/delta";
 import { EscenariosPanel } from "@/components/simulador/escenarios-panel";
+import { SimExportButtons } from "@/components/simulador/export-buttons";
 import { SimulationBadge } from "@/components/simulador/simulation-badge";
 import { Button } from "@/components/ui/button";
-import { formatEuros, formatMonth, formatPercent } from "@/lib/format";
+import { formatDate, formatEuros, formatMonth, formatPercent } from "@/lib/format";
 import {
   MAX_EVENTS,
   movedIn,
@@ -23,11 +24,13 @@ import {
   type LeverGroup,
   type Levers,
 } from "@/lib/simulador-lab";
-import type { ScenarioList } from "@/lib/simulador-scenarios";
+import { labSheets, SIM_LABEL } from "@/lib/simulador-export";
+import { periodLabel } from "@/lib/simulador-schema";
+import { leverLines, type ScenarioList } from "@/lib/simulador-scenarios";
 import { cn } from "@/lib/utils";
 
 import { CashChart, ResultChart, TornadoChart, WaterfallChart } from "./lab-charts";
-import { EVENT_KINDS, EventEditor, LeverSlider, MonthSelect } from "./lever-controls";
+import { describeEvent, EVENT_KINDS, EventEditor, LeverSlider, MonthSelect } from "./lever-controls";
 
 const signedPct = (value: number) => `${value > 0 ? "+" : ""}${formatPercent(value)}`;
 
@@ -57,6 +60,10 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
   const [history, setHistory] = useState<Levers[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [opened, setOpened] = useState<{ name: string; key: string } | null>(null);
+  // Con qué palancas se calculó lo que se ve: mientras no coincidan con las de ahora, no se exporta.
+  const [labKey, setLabKey] = useState(() => JSON.stringify(NO_LEVERS));
+  const [printedOn, setPrintedOn] = useState("");
   const request = useRef(0);
   const touched = useRef(false);
   const plan = initial.plan;
@@ -75,6 +82,7 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
         if (id !== request.current) return; // el usuario ha seguido moviendo: esta respuesta ya es vieja
         if (response.ok) {
           setLab(response.data);
+          setLabKey(JSON.stringify(levers));
           setError(null);
         } else {
           setError(response.error);
@@ -83,6 +91,13 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
     }, 300);
     return () => clearTimeout(timer);
   }, [levers, planId, saved]);
+
+  // La fecha de impresión se pone al imprimir: en el servidor y al hidratar no hay «hoy» fiable.
+  useEffect(() => {
+    const stamp = () => setPrintedOn(formatDate(new Date().toISOString().slice(0, 10)));
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
 
   // Aviso antes de abandonar un escenario con palancas movidas: aún no se guarda.
   useEffect(() => {
@@ -120,6 +135,10 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
   const lines = plan.ventas.map((l) => ({ id: l.id, nombre: l.nombre }));
   const positions = plan.puestos.map((p) => ({ id: p.id, nombre: p.nombre }));
   const dayMax = (base: number) => Math.max(180, Math.ceil(base) + 60);
+  const period = periodLabel(plan.anio, plan.mes_inicio, plan.horizonte);
+  // Una línea por palanca movida y por suceso, tal como las ve el usuario.
+  const leverTexts = [...leverLines(levers, months), ...levers.sucesos.map((event) => describeEvent(event, months, lines, positions))];
+  const scenarioName = opened && opened.key === JSON.stringify(levers) ? opened.name : null;
 
   const groupHeader = (group: LeverGroup, title: string) => (
     <div className="flex items-center justify-between gap-2">
@@ -147,8 +166,25 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
         <p className="max-w-[68ch] text-sm text-muted-foreground">
           {saved || !initial.corte ? "Parte del plan que has rellenado en el asistente." : `Parte de lo que ha hecho ${initial.empresa.nombre ?? "la empresa"} en los últimos 12 meses (hasta ${formatMonth(initial.corte.slice(0, 7))}).`} Mueve una palanca y el motor recalcula el escenario frente al plan.
         </p>
-        <SimulationBadge />
+        <div className="flex flex-wrap items-center gap-2">
+          <SimulationBadge />
+          <SimExportButtons planName={planName} period={period} kind="escenario" disabled={labKey !== JSON.stringify(levers)} getSheets={() => labSheets({ lab, levers: leverTexts, scenarioName })} />
+        </div>
       </div>
+
+      {/* Solo al imprimir: qué plan es, qué se movió y la etiqueta en cada página. */}
+      <div className="hidden print:grid print:gap-1">
+        <p className="text-lg font-bold">{SIM_LABEL}</p>
+        <p className="text-sm">
+          {planName} · {period}
+          {scenarioName ? ` · Escenario «${scenarioName}»` : ""}
+          {printedOn ? ` · impreso el ${printedOn}` : ""}
+        </p>
+        <p className="text-sm">{leverTexts.length > 0 ? `Palancas movidas: ${leverTexts.join("; ")}.` : "Sin palancas movidas: el escenario es igual que el plan."}</p>
+      </div>
+      <p aria-hidden className="fixed inset-x-0 bottom-0 hidden text-center text-[10px] font-semibold tracking-wide text-neutral-600 print:block">
+        {SIM_LABEL}
+      </p>
 
       {initial.avisos.length > 0 ? (
         <details className="rounded-xl border bg-card px-4 py-3 text-sm">
@@ -166,7 +202,7 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <aside aria-label="Palancas" className="grid gap-5 rounded-2xl border bg-card p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+        <aside aria-label="Palancas" className="grid gap-5 rounded-2xl border bg-card p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto print:hidden">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
               <FlaskConical aria-hidden className="size-4" />
@@ -283,7 +319,10 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
             ))}
           </section>
 
-          <EscenariosPanel planId={planId} saved={saved} initial={scenarios.list} initialError={scenarios.error} levers={levers} moved={moved} months={months} onOpen={(opened) => update(() => opened)} />
+          <EscenariosPanel planId={planId} saved={saved} initial={scenarios.list} initialError={scenarios.error} levers={levers} moved={moved} months={months} planName={planName} period={period} onOpen={(next, name) => {
+            update(() => next);
+            setOpened({ name, key: JSON.stringify(next) });
+          }} />
 
           <div className={cn("grid gap-6 transition-opacity duration-200", pending && "opacity-55")}>
             <CashChart lab={lab} />

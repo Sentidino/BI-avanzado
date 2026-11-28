@@ -1098,6 +1098,19 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(comparison.getByRole("columnheader", { name: /^Optimista/ })).toBeVisible();
   for (const row of ["Ventas del periodo", "Resultado del periodo", "Caja mínima", "Caja al final", "Meses sin caja"]) await expect(comparison.getByRole("rowheader", { name: row })).toBeVisible();
   await expect(comparison.getByRole("row", { name: /^Ventas del periodo/ })).toContainText("más que la referencia");
+  // Excel de la comparación: una columna por escenario, la referencia marcada y la etiqueta en cada hoja.
+  const [comparisonFile] = await Promise.all([elena.waitForEvent("download"), panel.getByRole("button", { name: "Excel" }).click()]);
+  expect(comparisonFile.suggestedFilename()).toMatch(/^simulador-.*-comparacion-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const comparisonBook = new ExcelJS.Workbook();
+  await comparisonBook.xlsx.load(Buffer.concat(await (await comparisonFile.createReadStream()).toArray()) as unknown as ArrayBuffer);
+  expect(comparisonBook.worksheets.map((sheet) => sheet.name)).toEqual(["Comparación", "Escenarios", "Notas"]);
+  for (const sheet of comparisonBook.worksheets) expect(sheet.getCell("A1").value).toBe("SIMULACIÓN — NO REAL");
+  const figures = comparisonBook.getWorksheet("Comparación");
+  expect(figures?.getRow(4).values).toEqual([undefined, "Concepto", "Prudente (referencia)", "Optimista"]);
+  // Las cifras son números de Excel, y la referencia no tiene diferencia consigo misma.
+  expect(typeof figures?.getCell("B6").value).toBe("number");
+  expect(figures?.getCell("B10").value).toBeNull();
+  expect(typeof figures?.getCell("C10").value).toBe("number");
   // Con tres marcados no se puede añadir un cuarto.
   await panel.getByLabel("Comparar «Base»").check();
   await expect(panel.getByLabel("Comparar «Subida de precios»")).toBeDisabled();
@@ -1108,6 +1121,33 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await panel.getByRole("button", { name: "Abrir «Subida de precios» en el laboratorio" }).click();
   await expect(panel.getByText(/Abierto «Subida de precios» en el laboratorio/)).toBeVisible();
   await expect(price).toHaveValue(/^10/);
+  // Excel del escenario abierto: cinco hojas, con su nombre y la etiqueta de simulación.
+  const [scenarioFile] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Excel" }).filter({ visible: true }).first().click()]);
+  expect(scenarioFile.suggestedFilename()).toMatch(/^simulador-.*-escenario-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const scenarioBook = new ExcelJS.Workbook();
+  await scenarioBook.xlsx.load(Buffer.concat(await (await scenarioFile.createReadStream()).toArray()) as unknown as ArrayBuffer);
+  expect(scenarioBook.worksheets.map((sheet) => sheet.name)).toEqual(["Resumen", "Mes a mes", "Qué explica la diferencia", "Palancas", "Notas"]);
+  for (const sheet of scenarioBook.worksheets) expect(sheet.getCell("A1").value).toBe("SIMULACIÓN — NO REAL");
+  const summaryBook = scenarioBook.getWorksheet("Resumen");
+  expect(summaryBook?.getRow(4).values).toEqual([undefined, "Concepto", "Plan", "Escenario «Subida de precios»", "Diferencia"]);
+  expect(typeof summaryBook?.getCell("C6").value).toBe("number");
+  expect(scenarioBook.getWorksheet("Palancas")?.getCell("A5").value).toMatch(/^Precio \+10,0 %/);
+  // PDF: se imprime la página; en papel salen la etiqueta, el escenario y lo movido, y no los controles.
+  await elena.evaluate(() => {
+    (window as unknown as { __printed: boolean }).__printed = false;
+    window.print = () => {
+      (window as unknown as { __printed: boolean }).__printed = true;
+    };
+  });
+  await elena.getByRole("button", { name: "PDF" }).filter({ visible: true }).first().click();
+  await expect.poll(() => elena.evaluate(() => (window as unknown as { __printed: boolean }).__printed)).toBe(true);
+  await elena.emulateMedia({ media: "print" });
+  await expect(elena.getByText(/^Palancas movidas: Precio \+10,0 %/)).toBeVisible();
+  await expect(elena.getByText(/Escenario «Subida de precios»/).first()).toBeVisible();
+  await expect(elena.getByRole("complementary", { name: "Palancas" })).toBeHidden();
+  await expect(elena.getByRole("button", { name: "Excel" })).toHaveCount(0);
+  await elena.emulateMedia({ media: "screen" });
+  await expect(elena.getByText(/^Palancas movidas:/)).toBeHidden();
   // Borrar pide confirmación; cancelar no borra y confirmar sí.
   await panel.getByRole("button", { name: "Borrar «Base»" }).click();
   await panel.getByRole("button", { name: "Cancelar" }).click();
