@@ -15,6 +15,7 @@ import {
   LayoutPanelTop,
   ListChecks,
   type LucideIcon,
+  SlidersHorizontal,
   Megaphone,
   Package,
   Receipt,
@@ -71,6 +72,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   ganadas: Trophy,
   origen: Compass,
   velocidad: Gauge,
+  simulador: SlidersHorizontal,
 };
 
 function Item({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {

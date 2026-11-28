@@ -17,6 +17,7 @@ from engine.routers import (
     odoo,
     query,
     reports,
+    simulador,
     status,
     sync,
     tenant,
@@ -52,6 +53,7 @@ app.include_router(tenant.router, dependencies=protected)
 app.include_router(crm.router, dependencies=protected)
 app.include_router(bi_plus.router, dependencies=protected)
 app.include_router(clientes.router, dependencies=protected)
+app.include_router(simulador.router, dependencies=protected)
 
 logger = logging.getLogger(__name__)
 

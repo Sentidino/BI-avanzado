@@ -130,4 +130,14 @@ describe("getEngineStatus", () => {
     expect(logged).not.toContain("B12345678");
     expect(loggable("/clientes/buscar?q=Ana")).toBe("/clientes/buscar");
   });
+
+  it("traslada el motivo del motor cuando rechaza la petición (400 y 403 incluidos)", async () => {
+    for (const status of [400, 403]) {
+      setup(Response.json({ detail: "Este plan es de otra persona: puedes verlo, pero no cambiarlo." }, { status }));
+      await expect(engineFetch("/simulador/planes/1", { method: "PUT", body: {}, tenantId: "t" })).rejects.toMatchObject({
+        kind: "rejected",
+        message: "Este plan es de otra persona: puedes verlo, pero no cambiarlo.",
+      });
+    }
+  });
 });

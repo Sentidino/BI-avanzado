@@ -38,7 +38,8 @@ async function Users() {
         <h2 id="modulos" className="text-base font-semibold tracking-tight">Qué ve cada rol</h2>
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted-foreground">
           Módulos que ve cada rol por defecto. A una persona concreta se le pueden dar otros más abajo. Quien no tiene un módulo no
-          ve su menú ni sus cifras, tampoco a través del asistente. Los administradores de Sentidiño lo ven todo.
+          ve su menú ni sus cifras, tampoco a través del asistente. El Simulador de gestión no se da por rol: se activa persona a
+          persona. Los administradores de Sentidiño lo ven todo.
         </p>
         <RoleModulesForm current={byRole} />
       </section>
@@ -84,6 +85,7 @@ async function Users() {
                 active: user.active,
                 scope: user.scope.comercial,
                 ownModules: user.ownModules,
+                addonModules: user.addonModules,
                 roleModules: user.role === "sentidino_admin" ? [] : byRole[user.role],
               }}
               roles={roles}

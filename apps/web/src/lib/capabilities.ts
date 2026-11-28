@@ -18,6 +18,8 @@ export const CAPABILITIES = {
   "fiscal.registrar_ajuste": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Congelar una base real y crear escenarios de simulación sobre ella. Nunca cambia datos reales. */
   "escenarios.crear": ["cliente_admin", "asesoria", "sentidino_admin"],
+  /** Crear y editar planes del simulador de gestión. Nunca cambia datos reales ni escribe en Odoo. */
+  "simulador.editar": ["cliente_admin", "asesoria", "sentidino_admin"],
   /** Crear, verificar y retirar reglas normativas: solo Sentidiño, con revisor profesional. */
   "fiscal.verificar_regla": ["sentidino_admin"],
 } as const satisfies Record<string, readonly Role[]>;

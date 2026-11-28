@@ -82,4 +82,10 @@ describe("buscador de clientes", () => {
     expect(isActive(clients!, "/clientes/buscar")).toBe(false);
     expect(isActive(clients!, "/clientes")).toBe(true);
   });
+
+  it("el simulador tiene su grupo solo si la persona lo tiene activado", () => {
+    const withIt = navFor({ modules: ["finanzas", "simulador"], role: "lector" });
+    expect(withIt.find((group) => group.id === "simulador")?.items.map((item) => item.href)).toEqual(["/simulador"]);
+    expect(navFor({ modules: ["finanzas"], role: "cliente_admin" }).some((group) => group.id === "simulador")).toBe(false);
+  });
 });
