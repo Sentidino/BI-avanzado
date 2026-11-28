@@ -99,24 +99,28 @@ def tabla_de(plan: Plan) -> dict[str, Any]:
     horizon = plan.horizonte
     rows: list[dict[str, Any]] = []
     for line in plan.ventas:
+        sales = [_sales_plan(line, t)[0] for t in range(1, horizon + 1)]
         rows.append(
             {
                 "tipo": "ventas",
                 "id": line.id,
                 "nombre": line.nombre,
                 "metodo": line.metodo,
-                "valores": [money(_sales_plan(line, t)[0]) for t in range(1, horizon + 1)],
+                "valores": [money(v) for v in sales],
+                "total": money(sum(sales, ZERO)),
                 "convierte": line.metodo != "serie",
             }
         )
     for cost in plan.gastos_fijos:
+        costs = _cost_values(cost, horizon)
         rows.append(
             {
                 "tipo": "gastos",
                 "id": cost.id,
                 "nombre": cost.nombre,
                 "metodo": "serie" if cost.serie is not None else "mensual",
-                "valores": [money(v) for v in _cost_values(cost, horizon)],
+                "valores": [money(v) for v in costs],
+                "total": money(sum(costs, ZERO)),
                 "convierte": cost.serie is None,
             }
         )

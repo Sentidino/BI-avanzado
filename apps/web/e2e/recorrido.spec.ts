@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import ExcelJS from "exceljs";
 
 /**
  * Recorrido completo de un cliente nuevo, en el orden en que lo haría de verdad: instalación,
@@ -992,6 +993,50 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await firstLine.getByLabel("Importe al mes").fill("1.2.3");
   await expect(firstLine.getByText(/no es un importe válido/)).toBeVisible();
   await firstLine.getByLabel("Importe al mes").fill("1.000");
+  // Tabla mes a mes: una celda cambia, el motor valida y el total se actualiza; un error se explica en su celda.
+  await elena.getByRole("button", { name: "Tabla mes a mes" }).click();
+  const grid = elena.getByRole("table", { name: /Ventas de cada línea, mes a mes/ });
+  await expect(grid).toBeVisible();
+  const firstRow = grid.getByRole("row").nth(1);
+  const firstCell = firstRow.getByRole("textbox").first();
+  const rowTotal = firstRow.locator("td").nth(-2);
+  const totalBefore = await rowTotal.innerText();
+  await firstCell.fill("1.234,56");
+  await expect.poll(async () => rowTotal.innerText()).not.toBe(totalBefore);
+  await firstCell.fill("1.2.3");
+  await expect(elena.getByRole("alert", { name: "Errores de la tabla" })).toContainText("no es un importe válido");
+  await firstCell.fill("1.234,56");
+  await expect(elena.getByRole("alert", { name: "Errores de la tabla" })).toHaveCount(0);
+  // Plantilla: se descarga, se estropea una celda y el motor da exactamente ese error.
+  const [download] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Descargar la plantilla de Excel" }).click()]);
+  const template = new ExcelJS.Workbook();
+  await template.xlsx.readFile(await download.path());
+  const sheet = template.getWorksheet("Plan");
+  expect(sheet?.getCell("A1").value).toBe("Tipo");
+  expect(sheet?.getCell("A2").value).toBe("Ventas");
+  const upload = async (value: string | number) => {
+    sheet!.getCell("C2").value = value;
+    const buffer = Buffer.from(await template.xlsx.writeBuffer());
+    await elena.getByLabel("Archivo de Excel con la tabla del plan").setInputFiles({ name: "plan.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+  };
+  await upload("1.2.3");
+  const preview = elena.getByRole("region", { name: "Vista previa de la tabla" });
+  await expect(preview.getByRole("heading", { name: "Hay 1 error en la tabla" })).toBeVisible();
+  await expect(preview).toContainText("No se ha cambiado nada");
+  await expect(preview.getByText("C2", { exact: true })).toBeVisible();
+  await expect(preview).toContainText(/Fila 2, .* de \d{4}: «1\.2\.3» no es un importe válido\. Escribe, por ejemplo, 1\.234,56\./);
+  // Una tabla pegada sin meses también se explica antes de cambiar nada.
+  await elena.getByRole("button", { name: "Pegar una tabla" }).click();
+  await elena.getByLabel("Pega aquí la tabla copiada de Excel").fill("Tipo\tConcepto\nVentas\tX");
+  await elena.getByRole("button", { name: "Revisar la tabla pegada" }).click();
+  await expect(elena.getByRole("region", { name: "Vista previa de la tabla" })).toContainText("La tabla tiene 0 meses y el plan dura 18.");
+  // Un Excel correcto enseña lo que cambia y, al aplicarlo, la tabla lo recoge.
+  await upload(777);
+  await expect(elena.getByRole("region", { name: "Vista previa de la tabla" }).getByRole("heading", { name: "Esto es lo que cambiaría" })).toBeVisible();
+  await elena.getByRole("button", { name: "Aplicar estos cambios" }).click();
+  await expect(firstCell).toHaveValue("777");
+  await expect(elena.getByText("Borrador guardado")).toBeVisible();
+  await elena.getByRole("button", { name: "Formulario", exact: true }).click();
   // Pasa por todos los pasos hasta el resumen con Intro.
   for (const next of [/Paso 3 de 7/, /Paso 4 de 7/, /Paso 5 de 7/, /Paso 6 de 7/, /Paso 7 de 7/]) {
     await elena.getByRole("button", { name: "Siguiente" }).click();
