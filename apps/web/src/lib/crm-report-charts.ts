@@ -93,29 +93,6 @@ function forecastSpec(table: ReportTable | undefined): ChartSpec | null {
   };
 }
 
-function heatSpec(table: ReportTable | undefined): ChartSpec | null {
-  if (!table || table.filas.length === 0) return null;
-  const slotColumns = table.columnas.filter((column) => column.id !== "dia" && column.id !== "total");
-  const days = table.filas.map((row) => asText(row.dia));
-  const cells: [number, number, number][] = [];
-  table.filas.forEach((row, y) => slotColumns.forEach((column, x) => cells.push([x, y, toNumber(row[column.id]) ?? 0])));
-  const max = Math.max(0, ...cells.map((cell) => cell[2]));
-  return {
-    kind: "heat",
-    id: "cuando-entran",
-    title: "Mapa de calor de las consultas por día y franja",
-    description: "Consultas de los últimos 12 meses por día de la semana y franja horaria (hora de Madrid). Más oscuro, más consultas. Son cinco franjas, no las 24 horas.",
-    days,
-    slots: slotColumns.map((column) => column.label),
-    cells,
-    max,
-    table: {
-      columns: ["Día", ...slotColumns.map((column) => column.label), "Total"],
-      rows: table.filas.map((row) => [asText(row.dia), ...slotColumns.map((column) => formatInteger(toNumber(row[column.id]) ?? 0)), formatInteger(toNumber(row.total) ?? 0)]),
-    },
-  };
-}
-
 /** Las gráficas de un informe, con las tablas que el motor ha devuelto. Un informe sin gráficas, vacío. */
 export function chartsFor(informe: ReportId, tables: ReportTable[]): ChartSpec[] {
   const table = (id: string) => tables.find((item) => item.id === id);
@@ -129,9 +106,6 @@ export function chartsFor(informe: ReportId, tables: ReportTable[]): ChartSpec[]
       break;
     case "ganadas":
       specs.push(boxSpec("ciclo-ganadas-perdidas", "Diagrama de caja del ciclo: ganadas y perdidas", `Días desde la creación hasta el cierre. ${BOX_HELP}`, "days", "Grupo", boxRows(table("ciclo"), "grupo", "oportunidades")));
-      break;
-    case "origen":
-      specs.push(heatSpec(table("cuando_entran")));
       break;
     case "velocidad":
       specs.push(boxSpec("ciclo-ventanas", "Diagrama de caja del ciclo de las ganadas", `Días desde la creación hasta el cierre en los últimos 12 meses y en los 12 anteriores. ${BOX_HELP}`, "days", "Ventana", boxRows(table("ciclo"), "ventana", "ganadas")));

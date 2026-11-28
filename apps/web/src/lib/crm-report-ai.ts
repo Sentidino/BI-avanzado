@@ -161,14 +161,6 @@ Explica qué se gana y qué se pierde en el periodo frente al anterior, con las 
 - Una perdida sin motivo no se puede explicar: usa la tabla «calidad» para pedir que se registre el motivo.
 - No inventes causas. Un motivo de pérdida es lo que anotó el comercial, no una conclusión del cliente.
 - En decision, una acción para el equipo comercial.`,
-  origen: `# Informe: origen de las consultas
-Explica de dónde vienen las consultas y cuáles acaban en venta, con las tablas de origen, medio y campaña.
-- Distingue volumen (creadas) de calidad (a oportunidad, tasa de cierre, importe ganado por consulta). Un origen con mucho volumen y poco importe ganado merece una pregunta, no una conclusión.
-- La cohorte son los últimos 12 meses y las recientes no han tenido tiempo de cerrarse: dilo si baja una tasa. Con pocos casos, di que no es concluyente.
-- Usa la tabla «incompletos»: sin origen o sin contacto no se puede medir. Propón registrar el dato antes que decidir sobre él.
-- Los posibles duplicados son candidatos, no una confirmación: pueden ser la misma persona en dos empresas. No se conocen ni el correo ni el teléfono; no los menciones.
-- «cuando_entran» es por día y franja de creación: úsala solo para sugerir cuándo hay más entrada, no para atribuir causas.
-- En decision, qué origen vigilar o qué dato registrar.`,
   velocidad: `# Informe: velocidad de ventas
 Explica cuánto tarda en entrar el dinero y qué palanca lo frena, con la tabla «ritmo». La velocidad es lo que entraría al día si el ritmo de los últimos 12 meses se mantuviera: una referencia, no una previsión.
 - Cita la velocidad y sus cuatro palancas (abiertas, tasa de cierre, importe medio ganado y ciclo) frente a los 12 meses anteriores. Una cifra null es «No evaluable»: no la sustituyas.

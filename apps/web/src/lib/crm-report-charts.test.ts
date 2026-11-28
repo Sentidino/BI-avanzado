@@ -81,29 +81,10 @@ describe("gráficas de cada informe", () => {
     expect(plain(probability.table.rows[0])).toEqual(["Comerciales", "1", "50,0 %", "50,0 %", "50,0 %", "50,0 %", "50,0 %"]);
   });
 
-  it("Origen: mapa de calor de día por franja con su tabla", () => {
-    const columnas: ReportTable["columnas"] = [
-      { id: "dia", label: "Día", kind: "text" },
-      { id: "manana", label: "De 8 a 13 h", kind: "int" },
-      { id: "tarde", label: "De 16 a 20 h", kind: "int" },
-      { id: "total", label: "Total", kind: "int" },
-    ];
-    const [spec] = chartsFor("origen", [table("cuando_entran", [{ dia: "Lunes", manana: 4, tarde: 0, total: 4 }, { dia: "Martes", manana: 1, tarde: 7, total: 8 }], columnas)]);
-    expect(spec?.kind).toBe("heat");
-    if (spec?.kind !== "heat") return;
-    expect(spec.days).toEqual(["Lunes", "Martes"]);
-    expect(spec.slots).toEqual(["De 8 a 13 h", "De 16 a 20 h"]);
-    expect(spec.cells).toEqual([[0, 0, 4], [1, 0, 0], [0, 1, 1], [1, 1, 7]]);
-    expect(spec.max).toBe(7);
-    expect(spec.table.columns).toEqual(["Día", "De 8 a 13 h", "De 16 a 20 h", "Total"]);
-    expect(spec.table.rows[1]).toEqual(["Martes", "1", "7", "8"]);
-  });
-
   it("un informe sin gráficas, o un motor que aún no trae la tabla, no pinta nada ni falla", () => {
     expect(chartsFor("direccion", [])).toEqual([]);
     expect(chartsFor("ganadas", [])).toEqual([]);
     expect(chartsFor("cierre", [table("otra", [])])).toEqual([]);
-    expect(chartsFor("origen", [table("cuando_entran", [])])).toEqual([]);
     expect(chartsFor("velocidad", [table("ciclo", [])])).toEqual([]);
   });
 });

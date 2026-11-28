@@ -10,7 +10,7 @@ import { Restricted } from "./restricted";
 
 export const metadata: Metadata = { title: "Informes comerciales" };
 
-const ORDER: ReportId[] = ["direccion", "cambios", "fiabilidad", "atencion", "prioridad", "seguimiento", "salud", "decision", "cierre", "ganadas", "origen", "velocidad", "captacion", "conversion", "contratacion", "referidos"];
+const ORDER: ReportId[] = ["direccion", "cambios", "fiabilidad", "atencion", "prioridad", "seguimiento", "salud", "decision", "cierre", "ganadas", "velocidad", "captacion", "conversion", "contratacion", "referidos"];
 
 async function List() {
   const allowed = (await Promise.all(ORDER.map(async (id) => ((await reportAccess(id)).ok ? id : null)))).filter((id): id is ReportId => id !== null);
