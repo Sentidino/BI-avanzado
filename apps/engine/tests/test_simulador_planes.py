@@ -321,7 +321,40 @@ ISOLATION: dict[tuple[str, str], str] = {
             ("POST", "/simulador/escenarios/{escenario_id}/borrar"),
         )
     },
+    **{
+        route: "test_otro_cliente_no_ve_ni_toca_el_presupuesto"
+        for route in (
+            ("POST", "/simulador/planes/{plan_id}/aprobar"),
+            ("GET", "/simulador/planes/{plan_id}/presupuesto"),
+            ("GET", "/simulador/planes/{plan_id}/desviaciones"),
+        )
+    },
 }
+
+
+def test_otro_cliente_no_ve_ni_toca_el_presupuesto(
+    setup: Any, auth_headers: dict[str, str]
+) -> None:
+    """Las tres rutas del presupuesto responden 404 a otro cliente. La prueba con un presupuesto ya
+    aprobado y sus cifras está en `test_simulador_presupuesto.py`."""
+    engine, _, client, h, ana, _ = setup
+    plan = client.post(f"{ROOT}/planes", headers=h, json=body(ana, compartido=True)).json()
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro8b', 'Otro 8b') RETURNING id")
+            ).scalar_one()
+        )
+    stranger = make_user(engine, other, "cliente_admin", "admin@otro8b.es")
+    intruder = headers(auth_headers, other)
+    base = f"{ROOT}/planes/{plan['id']}"
+    who = {"usuario": stranger}
+    assert client.get(f"{base}/presupuesto", headers=intruder, params=who).status_code == 404
+    assert client.get(f"{base}/desviaciones", headers=intruder, params=who).status_code == 404
+    attack = client.post(f"{base}/aprobar", headers=intruder, json={"user_id": stranger})
+    assert attack.status_code == 404
+    detail = client.get(base, headers=h, params={"usuario": ana}).json()
+    assert detail["estado"] != "presupuesto"
 
 
 def test_toda_ruta_del_simulador_con_identificador_tiene_su_prueba_de_aislamiento() -> None:

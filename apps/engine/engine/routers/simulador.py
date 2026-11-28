@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from engine.bi_plus.errors import AuditError
 from engine.routers.odoo import Db, TenantId
-from engine.simulador import contenido, escenarios, planes
+from engine.simulador import contenido, escenarios, planes, presupuesto
 from engine.simulador.coherencia import coherencia
 from engine.simulador.laboratorio import laboratorio
 from engine.simulador.modelo import Money, Palancas, Pct, Plan, Qty, descomponer, simular
@@ -415,5 +415,38 @@ def compare_scenarios(
     """De 2 a 3 escenarios del mismo plan, recalculados con el plan actual, frente al primero."""
     try:
         return escenarios.compare(db, tenant, ref, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+# ------------------------------------------------------------- presupuesto y desviaciones (SIM-8a)
+
+
+@router.post("/planes/{plan_id}/aprobar")
+def approve_plan(tenant: TenantId, db: Db, plan_id: int, body: PlanDelete) -> dict[str, Any]:
+    """Congela el plan como presupuesto (solo su dueño)."""
+    return _commit(db, lambda: presupuesto.approve(db, tenant, plan_id, body.user_id))
+
+
+@router.get("/planes/{plan_id}/presupuesto")
+def get_budget(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict[str, Any]:
+    """El presupuesto congelado de un plan, o `aprobado: false` si aún no lo es."""
+    try:
+        return presupuesto.get_budget(db, tenant, plan_id, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+@router.get("/planes/{plan_id}/desviaciones")
+def get_variances(
+    tenant: TenantId,
+    db: Db,
+    plan_id: int,
+    usuario: User,
+    corte: Annotated[date | None, Query(description="Último día de un mes, no futuro.")] = None,
+) -> dict[str, Any]:
+    """Cada mes cerrado frente al presupuesto por bloque, con frases y previsión actualizada."""
+    try:
+        return presupuesto.desviaciones(db, tenant, plan_id, usuario, corte, date.today())
     except planes.SimError as error:
         raise _raise(error) from error
