@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from engine.bi_plus.errors import AuditError
 from engine.routers.odoo import Db, TenantId
 from engine.simulador import planes
+from engine.simulador.laboratorio import laboratorio
 from engine.simulador.modelo import Palancas, Plan, descomponer, simular
 from engine.simulador.punto_partida import punto_de_partida
 
@@ -187,3 +188,29 @@ def starting_point(
         return punto_de_partida(db, tenant, empresa, corte, months, date.today())
     except AuditError as error:
         raise HTTPException(status_code=error.status, detail=str(error)) from error
+
+
+# ------------------------------------------------------------------------------------ laboratorio
+
+
+class LabBody(BaseModel):
+    empresa: int = Field(ge=1)
+    horizonte: int = Field(default=12, ge=1, le=36)
+    corte: date | None = None
+    palancas: Palancas = Field(default_factory=Palancas)
+
+
+@router.post("/laboratorio")
+def lab(tenant: TenantId, db: Db, body: LabBody) -> dict[str, Any]:
+    """Plan real de la empresa, escenario con palancas, descomposición y sensibilidad.
+
+    Es un cálculo (POST por llevar las palancas), no cambia nada: no guarda ni escribe en Odoo.
+    """
+    try:
+        return laboratorio(
+            db, tenant, body.empresa, body.horizonte, body.palancas, body.corte, date.today()
+        )
+    except AuditError as error:
+        raise HTTPException(status_code=error.status, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error

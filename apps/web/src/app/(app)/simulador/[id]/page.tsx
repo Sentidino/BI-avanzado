@@ -1,4 +1,4 @@
-import { ArrowLeft, Lock, Users } from "lucide-react";
+import { ArrowLeft, FlaskConical, Lock, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -62,6 +62,16 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </dl>
       </header>
+
+      {plan.origen === "odoo" && plan.empresa ? (
+        <section aria-labelledby="laboratorio" className="grid gap-3 rounded-2xl border bg-card p-5 sm:p-6">
+          <SectionTitle id="laboratorio" title="Laboratorio de escenarios" lead="Prueba decisiones sobre tus datos reales: sube precios, pierde un cliente, contrata, compra una furgoneta… y mira al momento qué pasa con el resultado y con la caja." />
+          <Link href={`/simulador/${plan.id}/laboratorio`} className="inline-flex h-10 w-fit items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50">
+            <FlaskConical aria-hidden className="size-4" />
+            Abrir el laboratorio
+          </Link>
+        </section>
+      ) : null}
 
       <section aria-labelledby="siguientes" className="grid gap-3 rounded-2xl border bg-card p-5 sm:p-6">
         <SectionTitle id="siguientes" title="Lo que rellenarás en este plan" lead="El asistente paso a paso llega en la próxima versión del simulador. Estos son los pasos que te pedirá, cada uno con tus datos reales ya puestos." />
