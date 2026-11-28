@@ -159,8 +159,14 @@ export async function loadBiPlusBlocks(tenantId: string, elements: BiPlusElement
     // La huella es la de los datos de los demás bloques: si cambian, la narrativa guardada queda desfasada.
     const huella = outputHash(results);
     const { hasContent } = buildNarrativePayload({ blocks: [...results.values()], scope, meta });
-    const saved = options.slug ? await latestNarrative(tenantId, options.slug, scope).catch(() => null) : null;
+    const saved = options.slug && !(run && !run.ok && restricted(run.error)) ? await latestNarrative(tenantId, options.slug, scope).catch(() => null) : null;
+    // Sin acceso a BI+ (módulo o ámbito) tampoco se enseña lo que Claude redactó con esos datos.
+    const denied = run && !run.ok && restricted(run.error) ? failure(run.error) : null;
     for (const element of narratives) {
+      if (denied) {
+        results.set(element.id, denied);
+        continue;
+      }
       results.set(element.id, { bloque: "narrativa", hay_contenido: hasContent, guardada: saved, desfasada: saved !== null && saved.huella !== huella, huella, alcance: scope });
     }
   }

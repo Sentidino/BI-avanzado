@@ -347,12 +347,15 @@ def run_audit(
         db.execute(
             text(
                 "UPDATE audit_runs SET estado = 'en_curso', error = NULL, iniciado = now() "
-                "WHERE id = :i"
+                "WHERE tenant_id = :t AND id = :i"
             ),
-            {"i": existing[0]},
+            {"t": tenant, "i": existing[0]},
         )
         run_id = int(existing[0])
-        db.execute(text("DELETE FROM audit_rule_results WHERE run_id = :i"), {"i": run_id})
+        db.execute(
+            text("DELETE FROM audit_rule_results WHERE tenant_id = :t AND run_id = :i"),
+            {"t": tenant, "i": run_id},
+        )
     else:
         run_id = int(created[0])
 
@@ -390,8 +393,11 @@ def run_audit(
         for group in outcome.grupos:
             _store_group(db, tenant, run_id, rule, group)
     db.execute(
-        text("UPDATE audit_runs SET estado = 'completa', finalizado = now() WHERE id = :i"),
-        {"i": run_id},
+        text(
+            "UPDATE audit_runs SET estado = 'completa', finalizado = now() "
+            "WHERE tenant_id = :t AND id = :i"
+        ),
+        {"t": tenant, "i": run_id},
     )
     return {**run_summary(db, tenant, run_id), "reutilizada": False}
 
@@ -442,9 +448,9 @@ def run_summary(db: Session, tenant: uuid.UUID, run_id: int) -> dict[str, Any]:
         for r in db.execute(
             text(
                 "SELECT regla, estado, poblacion, evaluados, excepciones, motivo "
-                "FROM audit_rule_results WHERE run_id = :i ORDER BY regla"
+                "FROM audit_rule_results WHERE tenant_id = :t AND run_id = :i ORDER BY regla"
             ),
-            {"i": run_id},
+            {"t": tenant, "i": run_id},
         )
     ]
     states = [r["estado"] for r in results]
@@ -541,8 +547,8 @@ def list_findings(
             "  LEFT JOIN raw.res_company c ON c.tenant_id = f.tenant_id "
             "AND c.odoo_id = f.empresa_id "
             "  LEFT JOIN users u ON u.id = f.responsable_id "
-            "  LEFT JOIN audit_rule_results r ON r.run_id = CAST(:last AS bigint) "
-            "AND r.regla = f.regla "
+            "  LEFT JOIN audit_rule_results r ON r.tenant_id = f.tenant_id "
+            "AND r.run_id = CAST(:last AS bigint) AND r.regla = f.regla "
             f" WHERE {clause} ORDER BY {ORDERS[order]} LIMIT :limit OFFSET :offset"
         ),
         params,
@@ -616,9 +622,9 @@ def get_finding(db: Session, tenant: uuid.UUID, finding_id: int) -> dict[str, An
         db.execute(
             text(
                 "SELECT estado IN ('PASS', 'FAIL', 'REVIEW') FROM audit_rule_results "
-                "WHERE run_id = CAST(:l AS bigint) AND regla = :r"
+                "WHERE tenant_id = :t AND run_id = CAST(:l AS bigint) AND regla = :r"
             ),
-            {"l": latest, "r": row[1]},
+            {"t": tenant, "l": latest, "r": row[1]},
         ).scalar_one_or_none()
         if latest
         else None

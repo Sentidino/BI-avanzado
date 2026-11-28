@@ -10,6 +10,8 @@ const bi = vi.hoisted(() => ({
   listFindings: vi.fn(),
 }));
 vi.mock("@/lib/bi-plus", () => bi);
+const store = vi.hoisted(() => ({ latestNarrative: vi.fn() }));
+vi.mock("@/lib/reports/narrative-store", () => store);
 
 import { EngineError } from "@/lib/engine";
 
@@ -119,5 +121,13 @@ describe("huella de la salida", () => {
   it("cambia si cambia la salida", () => {
     const changed = new Map<string, BlockResult>([["x", { bloque: "limitaciones", avisos: ["dos"], sin_resultado: [] }]]);
     expect(outputHash(changed)).not.toBe(outputHash(a));
+  });
+
+  it("sin acceso a BI+ la narrativa guardada no se enseña ni se lee", async () => {
+    bi.getLatestRun.mockRejectedValue(new EngineError("restricted", "Sin acceso a BI+."));
+    store.latestNarrative.mockResolvedValue({ texto: "Ventas de 1.000 €" });
+    const { blocks } = await loadBiPlusBlocks("t", [element({ id: "n", bloque: "narrativa" })], SCOPE, { slug: "informe" });
+    expect(blocks.get("n")).toEqual({ bloque: "restringido", mensaje: "Sin acceso a BI+." });
+    expect(store.latestNarrative).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { engineFetch, EngineError, failureCause, getEngineStatus, resolveEngineUrl } from "./engine";
+import { engineFetch, EngineError, failureCause, getEngineStatus, loggable, resolveEngineUrl } from "./engine";
 
 describe("resolveEngineUrl", () => {
   it("usa la URL tal cual y quita la barra final", () => {
@@ -117,5 +117,17 @@ describe("getEngineStatus", () => {
     vi.stubEnv("ENGINE_SHARED_SECRET", "");
     await expect(getEngineStatus()).rejects.toBeInstanceOf(EngineError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("los registros de fallo no llevan la búsqueda del usuario (NIF, nombre o correo)", async () => {
+    const fetchMock = setup(new TypeError("fetch failed"));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warnLog = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(engineFetch("/clientes/buscar?q=B12345678&limite=10", { tenantId: "t" })).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetchMock).toHaveBeenCalled();
+    const logged = [...errorLog.mock.calls, ...warnLog.mock.calls].flat().join(" ");
+    expect(logged).toContain("/clientes/buscar");
+    expect(logged).not.toContain("B12345678");
+    expect(loggable("/clientes/buscar?q=Ana")).toBe("/clientes/buscar");
   });
 });

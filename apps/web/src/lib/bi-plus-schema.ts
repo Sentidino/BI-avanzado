@@ -202,6 +202,7 @@ export const diagnosticSchema = z.object({
       circulante: z.object({ base_dias: z.number(), cobro: workingCapitalLine, inventario: workingCapitalLine, pago: workingCapitalLine, notas: z.array(z.string()) }),
       equilibrio: z.object({
         punto_equilibrio: decimal.nullable(),
+        margen_seguridad: decimal.optional(),
         motivo: z.string().nullable(),
         costes_fijos: decimal.optional(),
         costes_variables: decimal.optional(),

@@ -252,7 +252,13 @@ def break_even(sales: Decimal, cost_of_sales: Decimal, fixed: Decimal) -> dict[s
             "punto_equilibrio": None,
             "motivo": "La tasa de contribución no es positiva.",
         }
-    return {**base, "punto_equilibrio": money(fixed / rate), "motivo": None}
+    equilibrium = fixed / rate
+    return {
+        **base,
+        "punto_equilibrio": money(equilibrium),
+        "margen_seguridad": money(sales - equilibrium),
+        "motivo": None,
+    }
 
 
 @dataclass
