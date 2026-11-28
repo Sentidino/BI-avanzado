@@ -201,10 +201,54 @@ def test_un_usuario_que_no_es_del_cliente_no_tiene_planes(
 
 # -------------------------------------------------------------------------- aislamiento (08a)
 
+
+def test_otro_cliente_no_ve_ni_toca_el_contenido(setup: Any, auth_headers: dict[str, str]) -> None:
+    engine, _, client, h, ana, _ = setup
+    plan = client.post(f"{ROOT}/planes", headers=h, json=body(ana, compartido=True)).json()
+    content = {
+        "anio": 2027, "mes_inicio": 1, "horizonte": 12,
+        "ventas": [{"id": "v", "nombre": "Ventas", "metodo": "importe",
+                    "importe_mensual": "100.00", "coste_pct": "10"}],
+    }  # fmt: skip
+    saved = client.put(
+        f"{ROOT}/planes/{plan['id']}/contenido",
+        headers=h,
+        json={"user_id": ana, "revision": 0, "plan": content},
+    )
+    assert saved.status_code == 200, saved.text
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro3', 'Otro 3') RETURNING id")
+            ).scalar_one()
+        )
+    intruder_user = make_user(engine, other, "cliente_admin", "admin@otro3.es")
+    intruder = headers(auth_headers, other)
+    url = f"{ROOT}/planes/{plan['id']}/contenido"
+    attack = {"user_id": intruder_user, "revision": 1}
+    assert client.get(url, headers=intruder, params={"usuario": intruder_user}).status_code == 404
+    forged = {**attack, "plan": {**content, "dias_cobro": "999"}}
+    assert client.put(url, headers=intruder, json=forged).status_code == 404
+    assert client.post(f"{url}/desde-odoo", headers=intruder, json=attack).status_code == 404
+    intact = client.get(url, headers=h, params={"usuario": ana}).json()
+    assert intact["revision"] == 1 and intact["contenido"]["dias_cobro"] == "0"
+
+
 ISOLATION: dict[tuple[str, str], str] = {
     ("GET", "/simulador/planes/{plan_id}"): "test_otro_cliente_no_ve_ni_toca_los_planes",
     ("PUT", "/simulador/planes/{plan_id}"): "test_otro_cliente_no_ve_ni_toca_los_planes",
     ("POST", "/simulador/planes/{plan_id}/borrar"): "test_otro_cliente_no_ve_ni_toca_los_planes",
+    (
+        "GET",
+        "/simulador/planes/{plan_id}/contenido",
+    ): "test_otro_cliente_no_ve_ni_toca_el_contenido",
+    (
+        "PUT",
+        "/simulador/planes/{plan_id}/contenido",
+    ): "test_otro_cliente_no_ve_ni_toca_el_contenido",
+    ("POST", "/simulador/planes/{plan_id}/contenido/desde-odoo"): (
+        "test_otro_cliente_no_ve_ni_toca_el_contenido"
+    ),
 }
 
 

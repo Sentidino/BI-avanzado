@@ -66,9 +66,16 @@ def _ident(prefix: str, name: str, used: set[str]) -> str:
     return candidate
 
 
-def _series(values: dict[str, Decimal], months: list[str], horizon: int) -> list[Decimal]:
-    """Los 12 meses reales, repetidos si el plan dura más: «como el año pasado»."""
-    return [values.get(months[i % 12], ZERO) for i in range(horizon)]
+def _series(
+    values: dict[str, Decimal], months: list[str], first: str, horizon: int
+) -> list[Decimal]:
+    """Los 12 meses reales, alineados por mes del calendario («como el año pasado»).
+
+    El mes `i` del plan toma lo que pasó en ese mismo mes del calendario. Si el plan dura más de 12
+    meses, se repite.
+    """
+    by_calendar_month = {m[5:7]: m for m in months}
+    return [values.get(by_calendar_month[add_months(first, i)[5:7]], ZERO) for i in range(horizon)]
 
 
 def _pct(part: Decimal, whole: Decimal) -> Decimal:
@@ -84,8 +91,13 @@ def punto_de_partida(
     cut: date | None,
     horizon: int,
     today: date,
+    start_month: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
-    """Construye el plan de partida de una empresa a una fecha de corte (fin de mes)."""
+    """Construye el plan de partida de una empresa a una fecha de corte (fin de mes).
+
+    `start_month` es (año, mes) del primer mes del plan; por defecto, el mes siguiente al corte. Las
+    series se alinean por mes del calendario, así que un plan que empieza en enero toma lo que se
+    vendió el enero anterior."""
     if cut is None:
         cut = today.replace(day=1) - timedelta(days=1)
     if not _month_end(cut):
@@ -104,7 +116,9 @@ def punto_de_partida(
     cut_month = f"{cut.year:04d}-{cut.month:02d}"
     months = [add_months(cut_month, -i) for i in range(11, -1, -1)]
     start = date(int(months[0][:4]), int(months[0][5:]), 1)
-    first = add_months(cut_month, 1)
+    first = (
+        f"{start_month[0]:04d}-{start_month[1]:02d}" if start_month else add_months(cut_month, 1)
+    )
     params = {"t": tenant, "c": company, "cut": cut, "start": start}
 
     monthly = _monthly_by_line(db, params)
@@ -136,9 +150,9 @@ def punto_de_partida(
             "reales. Crea el plan desde cero."
         )
 
-    lines, origins = _sales_lines(db, params, months, horizon, monthly, real, warnings)
+    lines, origins = _sales_lines(db, params, months, first, horizon, monthly, real, warnings)
     positions, personal_origin = _personal(real["personal"], horizon, warnings)
-    expenses = _expenses(db, params, months, horizon, monthly, real, warnings)
+    expenses = _expenses(db, params, months, first, horizon, monthly, real, warnings)
     cash = balances.get("tesoreria", ZERO)
     customers = balances.get("clientes", ZERO)
     suppliers = -balances.get("proveedores", ZERO)
@@ -313,6 +327,7 @@ def _sales_lines(
     db: Session,
     params: dict[str, Any],
     months: list[str],
+    first: str,
     horizon: int,
     monthly: dict[str, dict[str, Decimal]],
     real: dict[str, Decimal],
@@ -363,7 +378,7 @@ def _sales_lines(
             "id": ident,
             "nombre": group[:80],
             "metodo": "serie",
-            "serie": [money(v) for v in _series(combined, months, horizon)],
+            "serie": [money(v) for v in _series(combined, months, first, horizon)],
             "crecimiento_mensual_pct": "0",
             "coste_pct": str(_pct(g_cost, g_total)),
         }
@@ -422,6 +437,7 @@ def _expenses(
     db: Session,
     params: dict[str, Any],
     months: list[str],
+    first: str,
     horizon: int,
     monthly: dict[str, dict[str, Decimal]],
     real: dict[str, Decimal],
@@ -465,7 +481,7 @@ def _expenses(
             {
                 "id": _ident("g", name, used),
                 "nombre": name[:80],
-                "serie": [money(v) for v in _series(values, months, horizon)],
+                "serie": [money(v) for v in _series(values, months, first, horizon)],
                 "subida_anual_pct": "0",
                 "desde_mes": 1,
             }
