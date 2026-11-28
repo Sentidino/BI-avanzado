@@ -12,6 +12,7 @@ from engine.simulador.coherencia import coherencia
 from engine.simulador.modelo import Plan
 from tests.test_bi_plus_fiscal import make_user
 from tests.test_simulador_punto_partida import CUT, MONTHS, seed_book
+from tests.test_simulador_tabla import template
 
 D = Decimal
 ROOT = "/simulador"
@@ -375,3 +376,34 @@ def test_el_laboratorio_funciona_con_un_plan_desde_cero_y_respeta_la_visibilidad
     alien = make_user(engine, other, "cliente_admin", "x@otro4.es")
     res = lab_saved(client, headers(auth_headers, other), scratch["id"], alien)
     assert res.status_code == 404
+
+
+# ------------------------------------------------------------------- importar = teclear (SIM-5a)
+
+
+def test_lo_importado_se_guarda_igual_que_lo_tecleado(setup: Any) -> None:
+    _, _, client, h, ana = setup
+    plan = new_plan(client, h, ana)
+    saved = put(client, h, plan, ana)
+    assert saved.status_code == 200, saved.text
+    content = saved.json()["contenido"]
+    grid = template(Plan.model_validate(content))
+    grid[1][4] = "12.000,50"  # «Ventas», marzo
+    done = client.post(
+        f"{ROOT}/tabla/importar", headers=h, json={"plan": content, "filas": grid}
+    ).json()
+    assert done["errores"] == [] and done["aplicable"] is True
+    imported = put(
+        client, h, {**plan, "revision": saved.json()["revision"]}, ana, content=done["plan"]
+    )
+    assert imported.status_code == 200, imported.text
+    # El mismo plan, tecleado a mano como una serie, queda guardado exactamente igual.
+    typed = plan_json()
+    typed["ventas"][0] = {
+        "id": "v_a", "nombre": "Ventas", "metodo": "serie", "coste_pct": "40",
+        "crecimiento_mensual_pct": "0",
+        "serie": [*["10000.00"] * 2, "12000.50", *["10000.00"] * 9],
+    }  # fmt: skip
+    again = put(client, h, {**plan, "revision": imported.json()["revision"]}, ana, content=typed)
+    assert again.status_code == 200, again.text
+    assert again.json()["contenido"] == imported.json()["contenido"]
