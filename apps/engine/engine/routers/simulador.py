@@ -19,8 +19,9 @@ from engine.routers.odoo import Db, TenantId
 from engine.simulador import contenido, planes
 from engine.simulador.coherencia import coherencia
 from engine.simulador.laboratorio import laboratorio
-from engine.simulador.modelo import Palancas, Plan, descomponer, simular
+from engine.simulador.modelo import Money, Palancas, Plan, Qty, descomponer, simular
 from engine.simulador.punto_partida import punto_de_partida
+from engine.simulador.tabla import importar, repartir, tabla_de
 
 router = APIRouter(prefix="/simulador", tags=["simulador"])
 
@@ -296,3 +297,51 @@ def get_reference(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict
         return contenido.reference(db, tenant, plan_id, usuario, date.today())
     except planes.SimError as error:
         raise _raise(error) from error
+
+
+# ------------------------------------------------------------------------- tabla mes a mes (SIM-5a)
+
+Cell = Annotated[str, Field(max_length=40)]
+
+
+class TableViewBody(BaseModel):
+    plan: Plan
+
+
+@router.post("/tabla/vista")
+def table_view(tenant: TenantId, body: TableViewBody) -> dict[str, Any]:
+    """Las ventas y los gastos fijos del plan, mes a mes, tal como se simulan. No guarda nada."""
+    del tenant  # la ruta es del cliente de la sesión, pero el cálculo no usa datos suyos
+    return tabla_de(body.plan)
+
+
+class TableImportBody(BaseModel):
+    plan: Plan
+    # Solo el texto de las celdas: el archivo lo lee la interfaz y el análisis es de aquí.
+    filas: list[Annotated[list[Cell | None], Field(max_length=40)]] = Field(max_length=100)
+
+
+@router.post("/tabla/importar")
+def table_import(tenant: TenantId, body: TableImportBody) -> dict[str, Any]:
+    """Valida una tabla subida o pegada, con un mensaje por celda mala; no guarda nada.
+
+    Sin errores devuelve el plan con la tabla aplicada, que la interfaz guarda como cualquier otro
+    cambio (con la validación y la revisión de siempre)."""
+    del tenant
+    return importar(body.plan, body.filas)
+
+
+class SpreadBody(BaseModel):
+    total: Money
+    meses: int = Field(ge=1, le=36)
+    pesos: list[Qty] | None = Field(default=None, max_length=36)
+
+
+@router.post("/tabla/repartir")
+def table_spread(tenant: TenantId, body: SpreadBody) -> dict[str, Any]:
+    """Reparte un total entre meses en céntimos exactos, a partes iguales o con unos pesos."""
+    del tenant
+    try:
+        return {"valores": repartir(body.total, body.meses, body.pesos)}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
