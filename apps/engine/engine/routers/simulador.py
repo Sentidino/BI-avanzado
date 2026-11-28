@@ -14,9 +14,11 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
+from engine.bi_plus.errors import AuditError
 from engine.routers.odoo import Db, TenantId
 from engine.simulador import planes
 from engine.simulador.modelo import Palancas, Plan, descomponer, simular
+from engine.simulador.punto_partida import punto_de_partida
 
 router = APIRouter(prefix="/simulador", tags=["simulador"])
 
@@ -162,3 +164,26 @@ def simulate(tenant: TenantId, body: SimulateBody) -> dict[str, Any]:
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return result
+
+
+# ------------------------------------------------------------------------------ punto de partida
+
+
+@router.get("/punto-de-partida")
+def starting_point(
+    tenant: TenantId,
+    db: Db,
+    empresa: Annotated[int, Query(ge=1)],
+    corte: date | None = None,
+    horizonte: Annotated[int | None, Query(ge=1, le=36)] = None,
+) -> dict[str, Any]:
+    """Plan rellenado con los últimos 12 meses reales de la empresa, con el origen de cada cifra.
+
+    Lee solo del libro publicado de PostgreSQL y no guarda nada: el usuario lo revisa, lo ajusta y
+    entonces crea su plan. Lo que Odoo no tiene se dice en `avisos`.
+    """
+    months = horizonte or int(planes.get_settings(db, tenant)["horizonte"])
+    try:
+        return punto_de_partida(db, tenant, empresa, corte, months, date.today())
+    except AuditError as error:
+        raise HTTPException(status_code=error.status, detail=str(error)) from error
