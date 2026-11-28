@@ -724,8 +724,11 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
     await expect(menu.getByRole("link", { name: "Informes comerciales", exact: true })).not.toHaveAttribute("aria-current", "page");
   }
   expect(chartErrors).toEqual([]);
-  // El informe de origen ya no existe: su ruta no se sirve.
-  expect((await page.goto("/crm/informes/origen"))?.status()).toBe(404);
+  // El informe de origen ya no existe: su ruta no pinta nada de él (la respuesta llega en flujo, con 200).
+  await page.goto("/crm/informes/origen");
+  await expect(page.getByRole("heading", { name: "Origen de las consultas" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Rendimiento por origen" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Origen", exact: true })).toHaveCount(0);
 
   // Salud de las propuestas: los mensajes de Odoo (solo metadatos) dan la última señal del cliente.
   await page.goto("/crm/informes/salud");
