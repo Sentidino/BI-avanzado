@@ -17,6 +17,7 @@ al dato real.
 import json
 import uuid
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from pydantic import ValidationError
@@ -24,9 +25,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from engine.bi_plus.errors import AuditError
+from engine.bi_plus.escenarios_modelo import cents, money
 from engine.simulador import planes
-from engine.simulador.coherencia import coherencia
-from engine.simulador.modelo import Plan
+from engine.simulador.coherencia import _annual, coherencia
+from engine.simulador.modelo import ZERO, Plan, _sales_plan
 from engine.simulador.planes import Conflict, NotFound, SimError
 from engine.simulador.punto_partida import punto_de_partida
 
@@ -83,6 +85,27 @@ def _header(db: Session, tenant: uuid.UUID, plan_id: int, user: uuid.UUID) -> di
     }
 
 
+def summary(plan: Plan) -> dict[str, Any]:
+    """Totales de los primeros 12 meses por elemento, para que la pantalla no sume importes.
+
+    Ventas por línea, gastos fijos por concepto y coste anual de cada puesto (con su coste de
+    empresa). Todo con `Decimal`."""
+    months = range(1, min(12, plan.horizonte) + 1)
+    sales = {
+        line.id: money(sum((_sales_plan(line, t)[0] for t in months), ZERO)) for line in plan.ventas
+    }
+    return {
+        "meses": len(months),
+        "ventas": sales,
+        "ventas_total": money(sum((Decimal(v) for v in sales.values()), ZERO)),
+        "gastos_fijos": {cost.id: money(_annual(cost)) for cost in plan.gastos_fijos},
+        "puestos": {
+            p.id: money(cents(p.personas * p.sueldo_bruto_anual * (1 + p.coste_empresa_pct / 100)))
+            for p in plan.puestos
+        },
+    }
+
+
 def get_content(db: Session, tenant: uuid.UUID, plan_id: int, user: uuid.UUID) -> dict[str, Any]:
     header = _header(db, tenant, plan_id, user)
     row = db.execute(
@@ -103,6 +126,7 @@ def get_content(db: Session, tenant: uuid.UUID, plan_id: int, user: uuid.UUID) -
         "pasos": row[2],
         "actualizado": row[3].isoformat(),
         "coherencia": coherencia(plan),
+        "resumen": summary(plan),
     }
 
 
@@ -244,3 +268,50 @@ def content_from_odoo(
     result["avisos_de_odoo"] = start["avisos"]
     result["fiable"] = start["fiable"]
     return result
+
+
+def reference(
+    db: Session, tenant: uuid.UUID, plan_id: int, user: uuid.UUID, today: date
+) -> dict[str, Any]:
+    """Los últimos 12 meses reales de la empresa del plan, alineados con su periodo.
+
+    Sirve al asistente para «volver al dato real» y «no lo sé», y para comparar. No guarda nada."""
+    header = _header(db, tenant, plan_id, user)
+    if header["origen"] != "odoo" or header["empresa"] is None:
+        raise SimError("Este plan se creó desde cero: no tiene datos de Odoo con los que comparar.")
+    try:
+        start = punto_de_partida(
+            db,
+            tenant,
+            int(header["empresa"]),
+            None,
+            int(header["horizonte"]),
+            today,
+            (int(header["anio"]), int(header["mes_inicio"])),
+        )
+    except AuditError as error:
+        raise SimError(str(error)) from error
+    return {
+        "plan": start["plan"],
+        "origen": start["origen"],
+        "avisos": start["avisos"],
+        "fiable": start["fiable"],
+        "corte": start["corte"],
+        "resumen": summary(Plan.model_validate(start["plan"])),
+        "proveedores_principales": start["proveedores_principales"],
+    }
+
+
+def saved_plan(
+    db: Session, tenant: uuid.UUID, plan_id: int, user: uuid.UUID
+) -> tuple[Plan, int | None, int]:
+    """El plan guardado de un plan visible, con su empresa de Odoo (si tiene) y su duración."""
+    header = _header(db, tenant, plan_id, user)
+    row = db.execute(
+        text("SELECT contenido FROM sim_plan_contents WHERE tenant_id = :t AND plan_id = :id"),
+        {"t": tenant, "id": plan_id},
+    ).one_or_none()
+    if row is None:
+        raise SimError("Este plan todavía no tiene contenido: rellénalo con el asistente.")
+    company = None if header["empresa"] is None else int(header["empresa"])
+    return Plan.model_validate(row[0]), company, int(header["horizonte"])

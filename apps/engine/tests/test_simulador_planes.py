@@ -230,6 +230,11 @@ def test_otro_cliente_no_ve_ni_toca_el_contenido(setup: Any, auth_headers: dict[
     forged = {**attack, "plan": {**content, "dias_cobro": "999"}}
     assert client.put(url, headers=intruder, json=forged).status_code == 404
     assert client.post(f"{url}/desde-odoo", headers=intruder, json=attack).status_code == 404
+    reference = f"{ROOT}/planes/{plan['id']}/referencia"
+    assert (
+        client.get(reference, headers=intruder, params={"usuario": intruder_user}).status_code
+        == 404
+    )
     intact = client.get(url, headers=h, params={"usuario": ana}).json()
     assert intact["revision"] == 1 and intact["contenido"]["dias_cobro"] == "0"
 
@@ -245,6 +250,10 @@ ISOLATION: dict[tuple[str, str], str] = {
     (
         "PUT",
         "/simulador/planes/{plan_id}/contenido",
+    ): "test_otro_cliente_no_ve_ni_toca_el_contenido",
+    (
+        "GET",
+        "/simulador/planes/{plan_id}/referencia",
     ): "test_otro_cliente_no_ve_ni_toca_el_contenido",
     ("POST", "/simulador/planes/{plan_id}/contenido/desde-odoo"): (
         "test_otro_cliente_no_ve_ni_toca_el_contenido"

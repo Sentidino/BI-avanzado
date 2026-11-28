@@ -195,22 +195,34 @@ def starting_point(
 
 
 class LabBody(BaseModel):
-    empresa: int = Field(ge=1)
+    empresa: int | None = Field(default=None, ge=1)
     horizonte: int = Field(default=12, ge=1, le=36)
     corte: date | None = None
     palancas: Palancas = Field(default_factory=Palancas)
+    # Con un plan guardado, el laboratorio usa lo que el usuario rellenó en el asistente.
+    plan_id: int | None = Field(default=None, ge=1)
+    user_id: uuid.UUID | None = None
 
 
 @router.post("/laboratorio")
 def lab(tenant: TenantId, db: Db, body: LabBody) -> dict[str, Any]:
-    """Plan real de la empresa, escenario con palancas, descomposición y sensibilidad.
+    """Plan real de la empresa (o el guardado), escenario con palancas, cascada y sensibilidad.
 
     Es un cálculo (POST por llevar las palancas), no cambia nada: no guarda ni escribe en Odoo.
     """
+    company, horizon, saved = body.empresa, body.horizonte, None
     try:
+        if body.plan_id is not None:
+            if body.user_id is None:
+                raise HTTPException(status_code=422, detail="Falta el usuario del plan guardado.")
+            saved, company, horizon = contenido.saved_plan(db, tenant, body.plan_id, body.user_id)
+        elif company is None:
+            raise HTTPException(status_code=422, detail="Indica la empresa o el plan guardado.")
         return laboratorio(
-            db, tenant, body.empresa, body.horizonte, body.palancas, body.corte, date.today()
+            db, tenant, company, horizon, body.palancas, body.corte, date.today(), saved
         )
+    except planes.SimError as error:
+        raise _raise(error) from error
     except AuditError as error:
         raise HTTPException(status_code=error.status, detail=str(error)) from error
     except ValueError as error:
@@ -275,3 +287,12 @@ def check_coherence(tenant: TenantId, body: CoherenceBody) -> dict[str, Any]:
     """Avisos del plan que se está rellenando; no guarda nada (los pide el asistente al teclear)."""
     del tenant  # la ruta es del cliente de la sesión, pero el cálculo no usa datos suyos
     return coherencia(body.plan, body.referencia)
+
+
+@router.get("/planes/{plan_id}/referencia")
+def get_reference(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict[str, Any]:
+    """Lo real de los últimos 12 meses con el periodo del plan, para «volver al dato real»."""
+    try:
+        return contenido.reference(db, tenant, plan_id, usuario, date.today())
+    except planes.SimError as error:
+        raise _raise(error) from error
