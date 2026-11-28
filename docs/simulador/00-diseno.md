@@ -1,6 +1,6 @@
 # Simulador de gestión: presupuestos y previsiones sobre los datos de la empresa
 
-Diseño del módulo nuevo. Estado: **propuesta para aprobar** (28/11/2026). Nada de esto está construido.
+Diseño del módulo nuevo. Estado: **propuesta con todas las decisiones tomadas** (28/11/2026): S1–S7 por delegación y S8–S9 confirmadas por Sentidiño. Nada de esto está construido todavía.
 
 ## 1. Para qué sirve
 
@@ -227,8 +227,8 @@ En **Ajustes → Simulador** (administradores del cliente):
 
 | Ajuste | Por defecto | Notas |
 | :--- | :--- | :--- |
-| Módulo activo por rol | Administrador del cliente y asesoría: sí. Lector: no | Usa la pantalla de módulos que ya existe |
-| Quién puede crear y editar planes | Capacidad `simulador.editar` para administrador del cliente y asesoría | Un lector ve los planes que le compartan |
+| Activación del módulo | **Desactivado para todos**; se activa usuario a usuario en Ajustes → Usuarios (decisión S8) | Bloqueado siempre para quien tenga ámbito de cartera comercial |
+| Quién puede crear y editar planes | Capacidad `simulador.editar` para administrador del cliente y asesoría con el módulo activado | Un lector con el módulo activado ve los planes que le compartan |
 | Planes compartidos por defecto | No (privados de quien los crea) | Se comparten uno a uno |
 | Horizonte por defecto | 12 meses | De 1 a 36 |
 | Mes de inicio por defecto | Enero del año siguiente | |
@@ -258,14 +258,14 @@ En **Ajustes → Simulador** (administradores del cliente):
 | S5 | Planes privados por defecto; se comparten uno a uno | Tomada |
 | S6 | Escenarios deterministas, sin probabilidades | Tomada |
 | S7 | Coste de empresa del personal tomado del histórico real; sin porcentaje legal codificado | Tomada |
-| S8 | ¿Se muestra el simulador también a lectores con ámbito comercial? Propuesta: no (es de toda la empresa, como BI+) | Pendiente de confirmar |
-| S9 | ¿Exportación del plan y los escenarios a Excel y PDF en la primera versión? Propuesta: sí, en la fase SIM-7 | Pendiente de confirmar |
+| S8 | El simulador se activa **usuario a usuario** desde la ficha del usuario (Ajustes → Usuarios); no viene activado por defecto en ningún rol. Un usuario limitado a su cartera comercial **no entra** aunque se le active: el simulador es de toda la empresa, como BI+ | Confirmada por Sentidiño el 28/11/2026 |
+| S9 | Exportación del plan y de los escenarios a **Excel y PDF en la primera versión** (fase SIM-7), con la etiqueta «SIMULACIÓN — NO REAL» | Confirmada por Sentidiño el 28/11/2026 |
 
 ## 11. Fases (una rama y un PR cada una)
 
 | Fase | Contenido | Aceptación |
 | :--- | :--- | :--- |
-| **SIM-1** Módulo, datos y ajustes | Módulo `simulador`, capacidad `simulador.editar`, migraciones, endpoints de planes, pantalla de Ajustes → Simulador, menú y página de inicio | Aislamiento por cliente probado (registro de 08a), guarda de acciones de servidor en verde, exportación y borrado cubren las tablas nuevas |
+| **SIM-1** Módulo, datos y ajustes | Módulo `simulador` activable solo por usuario y bloqueado con ámbito comercial, capacidad `simulador.editar`, migraciones, endpoints de planes, pantalla de Ajustes → Simulador, menú y página de inicio | Aislamiento por cliente probado (registro de 08a), guarda de acciones de servidor en verde, exportación y borrado cubren las tablas nuevas |
 | **SIM-2** Motor de simulación | `simular()` con ingresos, costes, personal, gastos fijos, CAPEX y préstamos, caja y punto de equilibrio; descomposición por palanca | Golden tests a mano; identidad de caja en cada ejecución; misma entrada, misma huella |
 | **SIM-3** Punto de partida desde Odoo | Últimos 12 meses por bloque, familias de producto, proveedores principales, días de cobro y pago, caja inicial y coste de empresa real; origen de cada cifra | Las cifras de partida cuadran con el informe de Pérdidas y Ganancias del mismo periodo |
 | **SIM-4** Asistente paso a paso | Los siete pasos con ayudas, glosario, avisos de coherencia, «no lo sé» y resumen en lenguaje llano | Recorrido e2e completo con un usuario lector de prueba; accesible con teclado |
