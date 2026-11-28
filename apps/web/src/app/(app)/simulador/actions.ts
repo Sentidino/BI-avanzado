@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import { EngineError, failureCause } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
-import { createSimPlan, deleteSimPlan, getSimPlan, updateSimPlan } from "@/lib/simulador";
+import { approveSimPlan, createSimPlan, deleteSimPlan, getSimPlan, updateSimPlan } from "@/lib/simulador";
 import { newPlanInput } from "@/lib/simulador-schema";
 import { requireCapability } from "@/lib/session";
 
@@ -94,4 +94,24 @@ export async function deletePlanAction(_: PlanActionState, form: FormData): Prom
   }
   revalidatePath("/simulador");
   redirect("/simulador");
+}
+
+/**
+ * Aprueba un plan propio como presupuesto: el motor congela una copia y el plan deja de poder
+ * editarse. Pide confirmación porque no se deshace. Solo el dueño; el motor lo vuelve a exigir.
+ */
+export async function approvePlanAction(_: PlanActionState, form: FormData): Promise<PlanActionState> {
+  const user = await requireCapability("simulador.editar");
+  const rawId = String(form.get("id") ?? "");
+  if (!PLAN_ID.test(rawId)) return { ok: false, message: "Ese plan no existe." };
+  if (form.get("confirmar") !== "on") return { ok: false, message: "Marca la casilla para confirmar que quieres aprobarlo y congelarlo." };
+  try {
+    const budget = await approveSimPlan(user.tenantId, user.id, Number(rawId));
+    await audit({ tenantId: user.tenantId, userId: user.id, action: "simulador.plan.aprobado", entity: "sim_plan", entityId: rawId, detail: { empresa: budget.aprobado ? budget.empresa.id : null }, ip: await clientIp() });
+  } catch (error) {
+    return { ok: false, message: explain(error) };
+  }
+  revalidatePath("/simulador");
+  revalidatePath(`/simulador/${rawId}`);
+  redirect(`/simulador/${rawId}/presupuesto`);
 }

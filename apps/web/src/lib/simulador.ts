@@ -4,6 +4,7 @@ import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 import { requireRole } from "@/lib/session";
 import { labSchema, type Lab } from "@/lib/simulador-lab";
+import { budgetSchema, variancesSchema, type Budget, type Variances } from "@/lib/simulador-budget";
 import { compareSchema, scenarioListSchema, scenarioSchema, type Compare, type Scenario, type ScenarioList } from "@/lib/simulador-scenarios";
 import { spreadSchema, tableImportSchema, tableViewSchema, type Grid, type TableImport, type TableView } from "@/lib/simulador-table";
 import { contentSchema, previewSchema, referenceSchema, type Preview, type PlanContentResponse, type Reference } from "@/lib/simulador-wizard";
@@ -213,4 +214,26 @@ export async function compareSimScenarios(tenantId: string, userId: string, ids:
   const params = new URLSearchParams({ usuario: userId });
   for (const id of ids) params.append("ref", String(id));
   return parse(compareSchema, await engineFetch(`/simulador/comparar?${params}`, { tenantId }), "la comparación");
+}
+
+// ----------------------------------------------------------------------------------- presupuesto
+
+/** Aprueba un plan como presupuesto: el motor congela una copia. Solo su dueño. */
+export async function approveSimPlan(tenantId: string, userId: string, id: number): Promise<Budget> {
+  await requireModuleData("simulador");
+  return parse(budgetSchema, await engineFetch(`/simulador/planes/${id}/aprobar`, { tenantId, method: "POST", body: { user_id: userId } }), "el presupuesto");
+}
+
+/** El presupuesto congelado de un plan visible, o `aprobado: false` si aún no lo es. */
+export async function getSimBudget(tenantId: string, userId: string, id: number): Promise<Budget> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId });
+  return parse(budgetSchema, await engineFetch(`/simulador/planes/${id}/presupuesto?${params}`, { tenantId }), "el presupuesto");
+}
+
+/** Cada mes cerrado frente al presupuesto, por bloque, con frases y previsión actualizada. */
+export async function getSimVariances(tenantId: string, userId: string, id: number, cut?: string): Promise<Variances> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId, ...(cut ? { corte: cut } : {}) });
+  return parse(variancesSchema, await engineFetch(`/simulador/planes/${id}/desviaciones?${params}`, { tenantId }), "las desviaciones");
 }

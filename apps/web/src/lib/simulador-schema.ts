@@ -67,7 +67,7 @@ export type SimPlanDetail = z.infer<typeof planDetailSchema>;
 
 export const planListSchema = z.object({ planes: z.array(planSchema) });
 
-export const EVENT_LABELS: Record<string, string> = { creado: "Creado", editado: "Editado", contenido: "Contenido editado en el asistente", contenido_desde_odoo: "Contenido rellenado con los datos de Odoo" };
+export const EVENT_LABELS: Record<string, string> = { creado: "Creado", editado: "Editado", contenido: "Contenido editado en el asistente", contenido_desde_odoo: "Contenido rellenado con los datos de Odoo", escenario_creado: "Escenario guardado", escenario_borrado: "Escenario borrado", aprobado: "Aprobado como presupuesto" };
 
 const trimmed = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : value);
 const int = (min: number, max: number, message: string) => z.coerce.number({ message }).int(message).min(min, message).max(max, message);

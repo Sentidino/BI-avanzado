@@ -3,7 +3,7 @@
 import { Database, FilePlus2 } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 
-import { createPlanAction, deletePlanAction, updatePlanAction, type PlanActionState } from "@/app/(app)/simulador/actions";
+import { approvePlanAction, createPlanAction, deletePlanAction, updatePlanAction, type PlanActionState } from "@/app/(app)/simulador/actions";
 import { Button } from "@/components/ui/button";
 import { MONTHS, periodLabel } from "@/lib/simulador-schema";
 import { cn } from "@/lib/utils";
@@ -208,14 +208,33 @@ export function EditPlanForm({ plan }: { plan: { id: number; nombre: string; ani
   );
 }
 
-export function DeletePlanForm({ id, name }: { id: number; name: string }) {
+export function ApprovePlanForm({ id, name }: { id: number; name: string }) {
+  const [state, action, pending] = useActionState<PlanActionState, FormData>(approvePlanAction, null);
+  return (
+    <form action={action} className="grid gap-3">
+      <input type="hidden" name="id" value={id} />
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" name="confirmar" className="mt-0.5 size-4 accent-[var(--primary)]" />
+        <span>Quiero aprobar «{name}» como presupuesto. Se congela: no podré cambiar su contenido ni sus datos, y para cambiarlo tendré que crear otro plan. Tus datos reales y Odoo no se tocan.</span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Aprobando…" : "Aprobar como presupuesto"}
+        </Button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function DeletePlanForm({ id, name, approved = false }: { id: number; name: string; approved?: boolean }) {
   const [state, action, pending] = useActionState<PlanActionState, FormData>(deletePlanAction, null);
   return (
     <form action={action} className="grid gap-3">
       <input type="hidden" name="id" value={id} />
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="confirmar" className="mt-0.5 size-4 accent-[var(--destructive)]" />
-        <span>Quiero borrar «{name}» y todo su contenido. No se puede deshacer; tus datos reales y Odoo no se tocan.</span>
+        <span>Quiero borrar «{name}» y todo su contenido{approved ? ", también su presupuesto congelado y sus desviaciones" : ""}. No se puede deshacer; tus datos reales y Odoo no se tocan.</span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="destructive" disabled={pending}>
