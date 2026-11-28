@@ -1003,9 +1003,9 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await firstCell.fill("1.234,56");
   await expect.poll(async () => rowTotal.innerText()).not.toBe(totalBefore);
   await firstCell.fill("1.2.3");
-  await expect(elena.getByRole("list", { name: "Errores de la tabla" })).toContainText("no es un importe válido");
+  await expect(elena.getByRole("alert", { name: "Errores de la tabla" })).toContainText("no es un importe válido");
   await firstCell.fill("1.234,56");
-  await expect(elena.getByRole("list", { name: "Errores de la tabla" })).toHaveCount(0);
+  await expect(elena.getByRole("alert", { name: "Errores de la tabla" })).toHaveCount(0);
   // Plantilla: se descarga, se estropea una celda y el motor da exactamente ese error.
   const [download] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Descargar la plantilla de Excel" }).click()]);
   const { Workbook } = await import("exceljs");

@@ -322,15 +322,17 @@ export function MonthGrid({ kind, plan, months, edit, touch, reference, canEdit 
       </div>
 
       {errors.length > 0 ? (
-        <ul role="alert" aria-label="Errores de la tabla" className="grid gap-1.5 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          <li className="font-medium">Hay celdas que no se pueden guardar todavía; el plan sigue como estaba:</li>
-          {[...general, ...errors.filter((error) => !general.includes(error))].slice(0, 20).map((error) => (
-            <li key={`${error.celda ?? "x"}-${error.mensaje}`} className="flex items-start gap-2">
-              {error.celda ? <code className="mt-0.5 shrink-0 rounded bg-background px-1.5 text-[12px]">{error.celda}</code> : null}
-              <span>{error.mensaje}</span>
-            </li>
-          ))}
-        </ul>
+        <div role="alert" aria-label="Errores de la tabla" className="grid gap-1.5 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <p className="font-medium">Hay celdas que no se pueden guardar todavía; el plan sigue como estaba:</p>
+          <ul className="grid gap-1.5">
+            {[...general, ...errors.filter((error) => !general.includes(error))].slice(0, 20).map((error) => (
+              <li key={`${error.celda ?? "x"}-${error.mensaje}`} className="flex items-start gap-2">
+                {error.celda ? <code className="mt-0.5 shrink-0 rounded bg-background px-1.5 text-[12px]">{error.celda}</code> : null}
+                <span>{error.mensaje}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );
