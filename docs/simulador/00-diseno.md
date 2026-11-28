@@ -1,6 +1,6 @@
 # Simulador de gestión: presupuestos y previsiones sobre los datos de la empresa
 
-Diseño del módulo nuevo. Estado: **propuesta con todas las decisiones tomadas** (28/11/2026): S1–S7 por delegación y S8–S9 confirmadas por Sentidiño. Nada de esto está construido todavía.
+Diseño del módulo nuevo. Estado: **aprobado para construir** (28/11/2026): S1–S7 por delegación, S8–S9 confirmadas por Sentidiño y sin maqueta previa (foco en la mejor UI y UX con los recursos de la app). Nada de esto está construido todavía.
 
 ## 1. Para qué sirve
 
@@ -238,14 +238,63 @@ En **Ajustes → Simulador** (administradores del cliente):
 | Ayuda con Claude en el módulo | Activada si hay clave de Claude | Cuenta contra el límite diario |
 | Máximo de escenarios por plan | 20 | |
 
-## 9. Diseño visual y accesibilidad
+## 9. Diseño visual, UX y accesibilidad
 
-- Mismo sistema de diseño de la app (claro, cielo y oscuro; componentes shadcn; ECharts con su tema).
-- Lenguaje llano en toda la interfaz; los términos técnicos siempre con su «¿qué es esto?».
-- Deslizadores con casilla numérica al lado, etiquetas visibles y control por teclado; cada gráfica con
-  su tabla alternativa; colores de estado siempre acompañados de texto e icono.
-- Funciona a 390 px: en móvil las palancas pasan a un panel desplegable encima de los resultados.
-- Formato es-ES en importes, porcentajes y fechas.
+Sin maqueta previa (decisión de Sentidiño): el listón lo marcan estos criterios, que se comprueban en
+cada fase y no al final.
+
+**Base.** El sistema de diseño de la app (`docs/diseno.md`): tokens OKLCH, fondos claro, cielo y oscuro,
+acento por cliente, shadcn/radix, Lucide, el componente `EChart` con su tema y TanStack Table. No se
+añade otra librería de componentes.
+
+**Principios de experiencia para un usuario sin formación financiera:**
+
+1. **Una pregunta por pantalla.** Cada paso del asistente responde una sola cosa («¿cuánto vas a vender?»)
+   con un titular en lenguaje llano, una línea de ayuda y el formulario. Nada de pantallas con veinte
+   campos.
+2. **Partir de lo que ya sabe la app.** Cada campo llega relleno con su dato real y la etiqueta *de Odoo*;
+   el usuario corrige, no rellena desde cero. Al cambiar un valor la etiqueta pasa a *tuya* y aparece
+   «volver al dato real».
+3. **Ver el efecto antes de seguir.** Una franja fija con tres cifras (ventas, resultado del año y caja
+   mínima) se actualiza al cambiar cualquier dato, en todos los pasos. El usuario entiende qué mueve qué
+   sin esperar al final.
+4. **Explicar con su propio ejemplo.** Las ayudas usan sus cifras («con tus ventas de 1.240.000 €, un 5 %
+   más de precio son 62.000 €»), no definiciones de manual.
+5. **Errores que ayudan.** El mensaje dice qué pasa y cómo arreglarlo, junto al campo, nunca en un aviso
+   genérico arriba. Nada bloquea salvo un dato imposible (un importe que no es un número).
+6. **Nunca perder trabajo.** Borrador guardado al salir de cada campo, «deshacer» en el laboratorio y
+   aviso antes de abandonar un escenario sin guardar.
+7. **Lo real y lo supuesto, distinguibles de un vistazo.** Real en tinta normal; tecleado con un punto
+   de acento; sugerido en cursiva con su icono. La leyenda está siempre a mano.
+
+**Laboratorio de escenarios:**
+
+- Deslizador **con casilla numérica al lado** y su unidad visible (%, días, €). Marca del valor del plan
+  base en el propio deslizador y doble clic o botón para volver a él.
+- Recalcula al soltar (o 300 ms después de teclear). Mientras tanto, las cifras se quedan visibles y
+  atenuadas: nunca un salto a vacío. La animación de las cifras es corta y se desactiva con «reducir
+  movimiento».
+- Las diferencias frente al plan, siempre con **signo, color e icono** (no solo color) y en euros y en %.
+- Las palancas se agrupan en **Ventas**, **Costes**, **Equipo**, **Cobros y pagos** y **Sucesos**, con un
+  contador de cuántas están movidas en cada grupo y «restablecer grupo».
+- Gráficas elegidas por la pregunta (como en la fase 2 de diseño): caja mes a mes en líneas con la del cero
+  marcada; resultado mensual en barras; cascada «del plan al escenario» por palanca. Cada gráfica con su
+  tabla alternativa y su descarga.
+
+**Accesibilidad y dispositivos:**
+
+- WCAG 2.1 AA comprobado con axe en el recorrido e2e (la prueba de calidad de 08b se amplía al módulo).
+- Todo con teclado: el asistente avanza con Intro, los deslizadores con flechas (1 paso) y Re Pág / Av Pág
+  (10 pasos), y el foco siempre visible.
+- Lector de pantalla: cada deslizador anuncia su nombre, valor y unidad; las tarjetas de resultado son una
+  región viva que anuncia el cambio («Resultado: 84.300 €, 12.000 € más que el plan»).
+- 390 px sin desbordamiento: en móvil el asistente es una columna y las palancas un panel inferior
+  desplegable sobre los resultados.
+- Formato es-ES en importes, porcentajes y fechas, también al teclear.
+
+**Calidad medible por fase:** cero errores de consola, cero desbordamientos a 390 px, cero violaciones de
+axe AA, y cada pantalla cargada en menos de 1,5 s y cada recálculo del laboratorio en menos de 500 ms con
+un plan de tamaño real. Los números exactos se ajustan en 08c (rendimiento) si hiciera falta.
 
 ## 10. Decisiones tomadas (por delegación de Sentidiño) y pendientes
 
