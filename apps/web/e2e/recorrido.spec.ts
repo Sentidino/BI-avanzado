@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import ExcelJS from "exceljs";
 
 /**
  * Recorrido completo de un cliente nuevo, en el orden en que lo haría de verdad: instalación,
@@ -1008,8 +1009,7 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(elena.getByRole("alert", { name: "Errores de la tabla" })).toHaveCount(0);
   // Plantilla: se descarga, se estropea una celda y el motor da exactamente ese error.
   const [download] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Descargar la plantilla de Excel" }).click()]);
-  const { Workbook } = await import("exceljs");
-  const template = new Workbook();
+  const template = new ExcelJS.Workbook();
   await template.xlsx.readFile(await download.path());
   const sheet = template.getWorksheet("Plan");
   expect(sheet?.getCell("A1").value).toBe("Tipo");
