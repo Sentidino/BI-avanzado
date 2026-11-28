@@ -93,7 +93,7 @@ def test_la_estimacion_de_circulante_no_es_ebitda() -> None:
 def test_punto_de_equilibrio() -> None:
     be = break_even(D(1000), D(600), D(300))
     assert be["tasa_contribucion"] == "0.4000" and be["punto_equilibrio"] == "750.00"
-    assert be["margen_seguridad"] == "250.00"  # ventas 1000 − equilibrio 750, en Decimal
+    assert be["margen_seguridad"] == "250.00"  # ventas 1000 menos equilibrio 750, en Decimal
     assert break_even(D(1000), D(1200), D(300))["punto_equilibrio"] is None
     assert break_even(D(0), D(0), D(300))["punto_equilibrio"] is None
 
