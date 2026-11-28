@@ -8,6 +8,7 @@ import { hasRole, type Role } from "@/lib/roles";
 /** Nombre del icono (Lucide). El componente cliente lo traduce: las funciones no viajan al cliente. */
 export type NavIcon =
   | "resumen"
+  | "mi_dashboard"
   | "resultados"
   | "tesoreria"
   | "clientes"
@@ -53,6 +54,7 @@ export type NavGroup = { id: string; label: string; items: NavItem[] };
 
 const FINANCE: NavItem[] = [
   { href: "/resumen", label: "Resumen", icon: "resumen" },
+  { href: "/mi-dashboard", label: "Mi dashboard", icon: "mi_dashboard" },
   { href: "/resultados", label: "Resultados", icon: "resultados" },
   { href: "/tesoreria", label: "Tesorería", icon: "tesoreria" },
   { href: "/clientes", label: "Clientes", icon: "clientes", except: ["/clientes/buscar"] },

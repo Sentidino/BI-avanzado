@@ -18,6 +18,12 @@ describe("navFor", () => {
     expect(groups.at(-1)!.items.map((i) => i.label)).toEqual(["Preguntar", "Ajustes"]);
   });
 
+  it("Mi dashboard va en Finanzas, justo tras el Resumen, y no aparece sin ese módulo", () => {
+    const finance = navFor({ modules: ["finanzas"], role: "lector" })[0]!;
+    expect(finance.items.slice(0, 2).map((item) => item.label)).toEqual(["Resumen", "Mi dashboard"]);
+    expect(labels(navFor({ modules: ["crm"], role: "lector" })).flatMap(([, items]) => items)).not.toContain("Mi dashboard");
+  });
+
   it("sin módulos no hay nada que preguntar", () => {
     expect(navFor({ modules: [], role: "lector" })).toEqual([]);
   });
