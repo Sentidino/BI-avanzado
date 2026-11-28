@@ -227,7 +227,8 @@ export function Asistente({ planId, planName, period, periodText, companyName, f
   const stepsWithIssues = coherence?.por_paso ?? {};
 
   return (
-    <div className="grid gap-5">
+    // El margen inferior deja subir los botones del final por encima del botón flotante «Preguntar».
+    <div className="grid gap-5 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[68ch] text-sm text-muted-foreground">
           {planName} · {periodText}
