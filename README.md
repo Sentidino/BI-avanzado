@@ -19,6 +19,7 @@ Business intelligence sobre Odoo, de Sentidiño Soluciones: dashboards financier
 | `docs/volumen.md` | Prueba de volumen con 5 millones de apuntes: tiempos de pantallas y sincronización |
 | `docs/pruebas.md` | Pruebas de extremo a extremo: qué recorren y cómo se ejecutan |
 | `docs/seguridad.md` | Informe de seguridad: qué se revisó, hallazgos, límites de peticiones y auditoría |
+| `docs/apertura-temporal-y-ahorro-ci.md` | Apertura temporal del repositorio para la CI y ahorro de minutos |
 | `docs/dashboard.md` | Páginas del dashboard, filtros, exportación y marca |
 | `docs/flujo-de-caja-libre.md` | Informe de flujo de caja libre: cálculo, proyección y recomendaciones |
 

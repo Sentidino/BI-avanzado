@@ -24,7 +24,7 @@ Así nada sale a Internet ni cuesta dinero, y el resultado no depende de servici
 
 ## Cómo se ejecutan
 
-En la CI se ejecutan en cada pull request (job «Extremo a extremo»). Si fallan, el informe y las capturas quedan como artefacto del job durante siete días.
+En la CI se ejecutan en cada pull request que toque código (job «Extremo a extremo»); los cambios que solo tocan documentación no la lanzan, y se puede lanzar a mano desde Actions. Si fallan, el informe y las capturas quedan como artefacto del job durante siete días.
 
 En local, con PostgreSQL en marcha:
 
