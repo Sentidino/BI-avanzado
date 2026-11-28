@@ -274,6 +274,7 @@ def test_sin_palancas_el_escenario_es_el_plan_y_no_hay_efectos(api: Any) -> None
     assert out["etiqueta"] == "SIMULACIÓN — NO REAL"
     assert out["escenario"] == out["base"]
     assert out["descomposicion"]["efectos"] == []
+    assert out["diferencias"]["resultado"] == "0.00"
     assert out["base"]["indicadores"]["resultado_total"] == "40500.00"
     assert out["plan"]["ventas"][0]["nombre"] == "Equipos"
 
@@ -286,6 +287,10 @@ def test_el_escenario_y_la_cascada_salen_del_motor_y_suman_el_cambio(api: Any) -
     assert out["descomposicion"]["total"]["resultado"] == "13800.00"
     assert out["escenario"]["indicadores"]["resultado_total"] == "54300.00"
     assert out["base"]["indicadores"]["resultado_total"] == "40500.00"  # el plan no se toca
+    # Diferencias frente al plan, calculadas por el motor: ventas 138.600 - 120.000 y 13.800 / 40.500.
+    assert out["diferencias"]["ventas"] == "18600.00"
+    assert out["diferencias"]["resultado"] == "13800.00"
+    assert out["diferencias"]["resultado_pct"] == "34.07"
 
 
 def test_la_sensibilidad_mueve_cada_palanca_sola_un_paso_arriba_y_abajo(api: Any) -> None:

@@ -957,6 +957,20 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(elena.getByText("Guardado.").filter({ visible: true })).toBeVisible();
   const planUrl = elena.url();
 
+  // Laboratorio: parte de los datos reales y el motor recalcula al mover una palanca.
+  await elena.getByRole("link", { name: "Abrir el laboratorio" }).filter({ visible: true }).click();
+  await elena.waitForURL(/\/laboratorio$/);
+  await expect(elena.getByRole("heading", { name: "Laboratorio de escenarios", level: 1 })).toBeVisible();
+  const results = elena.getByRole("list", { name: /^Resultados de/ }).filter({ visible: true });
+  await expect(results).toBeVisible();
+  await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
+  await elena.getByLabel("Precio de venta: valor exacto en %").filter({ visible: true }).fill("10");
+  await expect(elena.getByText(/El resultado del periodo (pasa de|se queda)/).filter({ visible: true })).toBeVisible();
+  await expect(elena.getByRole("heading", { name: "Del plan al escenario" }).filter({ visible: true })).toBeVisible();
+  await elena.getByRole("button", { name: "Todo al plan" }).filter({ visible: true }).click();
+  await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
+  await elena.goto(planUrl);
+
   // Es privado: la administradora no lo ve en su lista ni entrando por la dirección.
   await page.goto("/simulador");
   await expect(page.getByText("Plan e2e revisado")).toHaveCount(0);

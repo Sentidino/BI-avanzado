@@ -3,6 +3,7 @@ import "server-only";
 import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 import { requireRole } from "@/lib/session";
+import { labSchema, type Lab } from "@/lib/simulador-lab";
 import {
   planDetailSchema,
   planListSchema,
@@ -73,4 +74,18 @@ export async function updateSimPlan(
 export async function deleteSimPlan(tenantId: string, userId: string, id: number): Promise<void> {
   await requireModuleData("simulador");
   await engineFetch(`/simulador/planes/${id}/borrar`, { tenantId, method: "POST", body: { user_id: userId } });
+}
+
+/**
+ * Laboratorio de un plan «a partir de Odoo»: el motor junta el punto de partida real, el plan base,
+ * el escenario con las palancas y lo que explica la diferencia. Se comprueba antes que el plan es
+ * visible para quien lo pide (para los demás no existe) y que parte de una empresa de Odoo.
+ */
+export async function getSimLab(tenantId: string, userId: string, id: number, palancas: Record<string, unknown>): Promise<Lab> {
+  const plan = await getSimPlan(tenantId, userId, id);
+  if (plan.origen !== "odoo" || !plan.empresa) {
+    throw new EngineError("invalid", "El laboratorio parte de los datos de Odoo. Este plan se creó desde cero: crea uno a partir de Odoo para probarlo.");
+  }
+  const body = { empresa: plan.empresa.id, horizonte: plan.horizonte, palancas };
+  return parse(labSchema, await engineFetch("/simulador/laboratorio", { tenantId, method: "POST", body }), "el laboratorio");
 }

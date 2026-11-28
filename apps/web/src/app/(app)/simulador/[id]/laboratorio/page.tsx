@@ -1,0 +1,45 @@
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { DashboardError, DashboardSkeleton } from "@/components/dashboard/states";
+import { Laboratorio } from "@/components/simulador/laboratorio";
+import { attempt } from "@/lib/engine";
+import { getCurrentUser } from "@/lib/session";
+import { getSimLab, getSimPlan } from "@/lib/simulador";
+
+export const metadata: Metadata = { title: "Laboratorio del simulador" };
+
+async function Lab({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const user = await getCurrentUser();
+  const plan = await attempt(getSimPlan(user.tenantId, user.id, id));
+  if (!plan.ok) {
+    if (plan.error === "Ese plan no existe.") notFound();
+    return <DashboardError message={plan.error} retryHref={`/simulador/${id}/laboratorio`} />;
+  }
+  const lab = await attempt(getSimLab(user.tenantId, user.id, id, {}));
+  return (
+    <div className="grid gap-6">
+      <header className="grid gap-3">
+        <Link href={`/simulador/${id}`} className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+          <ArrowLeft aria-hidden className="size-4" />
+          {plan.data.nombre}
+        </Link>
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">Laboratorio de escenarios</h1>
+      </header>
+      {lab.ok ? <Laboratorio planId={id} planName={plan.data.nombre} initial={lab.data} /> : <DashboardError message={lab.error} retryHref={`/simulador/${id}/laboratorio`} />}
+    </div>
+  );
+}
+
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <Lab params={params} />
+    </Suspense>
+  );
+}

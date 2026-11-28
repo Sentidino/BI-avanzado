@@ -74,6 +74,26 @@ def _sensitivity(plan: Plan, base: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def _differences(base: dict[str, Any], scenario: dict[str, Any]) -> dict[str, Any]:
+    """Escenario menos plan, en euros y (el resultado) en %. Todo con `Decimal`."""
+    a, b = base["indicadores"], scenario["indicadores"]
+
+    def diff(key: str) -> Decimal:
+        return Decimal(b[key]) - Decimal(a[key])
+
+    result_base = Decimal(a["resultado_total"])
+    result_diff = diff("resultado_total")
+    return {
+        "ventas": money(diff("ventas_total")),
+        "resultado": money(result_diff),
+        "resultado_pct": money(result_diff / abs(result_base) * 100) if result_base != 0 else None,
+        "caja_minima": money(
+            Decimal(b["caja_minima"]["importe"]) - Decimal(a["caja_minima"]["importe"])
+        ),
+        "caja_final": money(diff("caja_final")),
+    }
+
+
 def laboratorio(
     db: Session,
     tenant: uuid.UUID,
@@ -107,6 +127,7 @@ def laboratorio(
         "proveedores_principales": start["proveedores_principales"],
         "base": base,
         "escenario": scenario,
+        "diferencias": _differences(base, scenario),
         "descomposicion": explanation,
         "sensibilidad": {
             "aviso": (
