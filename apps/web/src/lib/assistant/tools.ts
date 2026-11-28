@@ -8,8 +8,10 @@ import { getEntries, getInvoices } from "@/lib/dashboard";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { getForecasts, type Forecasts } from "@/lib/forecasts";
 import { queryMetrics, type QueryResult } from "@/lib/metrics";
-import { currentScope, restricted } from "@/lib/scope";
+import { currentScope, requireModuleData, restricted } from "@/lib/scope";
+import { compareSimScenarios, getSimLabForPlan, listSimScenarios, simHelpEnabled } from "@/lib/simulador";
 
+import { compactSimCompare, compactSimLab, compactSimScenarios } from "./simulador-compact";
 import { compactAuditSummary, compactDiagnostic, compactFinding, compactFindingList, compactFiscal, compactPlan, compactRecommendations, compactSituation, compactFiscalSummary, compactApplicability, compactMarginBridge } from "./audit-compact";
 
 /**
@@ -59,6 +61,14 @@ const inputs = {
       empresa: z.number().int().min(0).optional(),
       ejercicio: z.number().int().min(2000).max(2100).optional(),
       limite: z.number().int().min(1).max(15).optional(),
+    })
+    .strict(),
+  simulador: z
+    .object({
+      tipo: z.enum(["plan", "escenario_actual", "escenarios", "comparar", "probar"]),
+      plan: z.number().int().min(1).optional(),
+      escenarios: z.array(z.number().int().min(1)).min(2).max(3).optional(),
+      palancas: z.record(z.string().max(40), z.unknown()).optional(),
     })
     .strict(),
   mostrar_grafica: z
@@ -188,6 +198,22 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    name: "simulador",
+    description:
+      "Lee, en solo lectura, el Simulador de gestión del usuario: un plan o presupuesto con sus escenarios. Nunca guarda ni cambia nada y es la única fuente de cifras del simulador: las calcula el motor. `plan`: el plan simulado sin tocar nada, mes a mes (ventas, resultado y caja). `escenario_actual`: lo que el usuario tiene movido ahora en el laboratorio, frente al plan, con el efecto de cada palanca. `escenarios`: los escenarios guardados del plan. `comparar`: de 2 a 3 escenarios guardados (`escenarios`: sus identificadores), recalculados con el plan actual y con las diferencias frente al primero. `probar`: simula unas `palancas` que tú propones (texto decimal: volumen_pct, precio_pct, personal_pct, gastos_fijos_pct, dias_cobro, dias_pago) para responder «¿y si…?»; el resultado es una hipótesis que no se guarda y así hay que decirlo. El plan sale del contexto de la página (`plan`) si no lo indicas.",
+    input_schema: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: ["plan", "escenario_actual", "escenarios", "comparar", "probar"] },
+        plan: { type: "integer", description: "Identificador del plan. Si falta, el de la página en la que está el usuario." },
+        escenarios: { type: "array", items: { type: "integer" }, description: "Para `comparar`: de 2 a 3 identificadores de escenarios guardados del mismo plan." },
+        palancas: { type: "object", description: "Para `probar`: las palancas a simular, con porcentajes e importes como texto decimal.", additionalProperties: true },
+      },
+      required: ["tipo"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "mostrar_grafica",
     description:
       "Enseña al usuario los datos de una consulta ya hecha, con los mismos componentes del dashboard. `lineas` para una evolución (consulta con granularidad), `barras` para comparar categorías (consulta con una dimensión), `tabla` para lo demás. Llámala una vez, con la consulta que mejor responde a la pregunta.",
@@ -229,8 +255,18 @@ export type QueryRecord = {
   fiable: boolean;
 };
 
+export type SimulatorContext = {
+  /** Plan en cuya página está el usuario. */
+  plan: number;
+  /** Palancas que tiene movidas ahora en el laboratorio, tal como las enviaría al motor. */
+  palancas: Record<string, unknown> | null;
+};
+
 export type ToolContext = {
   tenantId: string;
+  /** Usuario de la sesión: el simulador es por usuario y sus planes son privados. */
+  userId: string | null;
+  simulador: SimulatorContext | null;
   /** Resultados de consultar, por consulta_id. */
   queries: Map<string, QueryResult>;
   /** Consultas pedidas hasta ahora; de aquí sale el consulta_id. */
@@ -241,8 +277,8 @@ export type ToolContext = {
   visualizations: Visualization[];
 };
 
-export function newToolContext(tenantId: string): ToolContext {
-  return { tenantId, queries: new Map(), sequence: 0, records: [], data: [], visualizations: [] };
+export function newToolContext(tenantId: string, extra: { userId?: string | null; simulador?: SimulatorContext | null } = {}): ToolContext {
+  return { tenantId, userId: extra.userId ?? null, simulador: extra.simulador ?? null, queries: new Map(), sequence: 0, records: [], data: [], visualizations: [] };
 }
 
 const catalogSchema = z.object({
@@ -552,6 +588,42 @@ export async function runTool(
             break;
           case "recomendaciones":
             output = compactRecommendations(await getRecommendations(context.tenantId, input.empresa));
+            break;
+        }
+        break;
+      }
+      case "simulador": {
+        const input = parsed.data as z.infer<typeof inputs.simulador>;
+        // El simulador es un módulo que se activa persona a persona y que no existe con ámbito comercial.
+        await requireModuleData("simulador");
+        if ((await currentScope()).comercial) throw restricted();
+        if (!context.userId) return { content: "No hay una sesión de usuario para leer el simulador.", isError: true };
+        if (!(await simHelpEnabled(context.tenantId))) {
+          return { content: "La ayuda con Claude está desactivada para el simulador (Ajustes → Simulador). Dilo sin rodeos.", isError: true };
+        }
+        const plan = input.plan ?? context.simulador?.plan;
+        if (!plan) return { content: "Falta el `plan`: el usuario no está en la página de un plan. Pídele que abra el plan y vuelva a preguntar.", isError: true };
+        switch (input.tipo) {
+          case "plan":
+            output = compactSimLab(await getSimLabForPlan(context.tenantId, context.userId, plan, {}), null, null);
+            break;
+          case "escenario_actual": {
+            const moved = context.simulador?.palancas ?? {};
+            output = compactSimLab(await getSimLabForPlan(context.tenantId, context.userId, plan, moved), moved, "actual");
+            break;
+          }
+          case "probar": {
+            if (!input.palancas || Object.keys(input.palancas).length === 0) return { content: "Falta `palancas`: qué quieres probar.", isError: true };
+            if (JSON.stringify(input.palancas).length > 20_000) return { content: "Hay demasiadas palancas: prueba menos cosas a la vez.", isError: true };
+            output = compactSimLab(await getSimLabForPlan(context.tenantId, context.userId, plan, input.palancas), input.palancas, "hipotesis");
+            break;
+          }
+          case "escenarios":
+            output = compactSimScenarios(await listSimScenarios(context.tenantId, context.userId, plan));
+            break;
+          case "comparar":
+            if (!input.escenarios) return { content: "Falta `escenarios`: de 2 a 3 identificadores de escenarios guardados (míralos con `escenarios`).", isError: true };
+            output = compactSimCompare(await compareSimScenarios(context.tenantId, context.userId, input.escenarios));
             break;
         }
         break;

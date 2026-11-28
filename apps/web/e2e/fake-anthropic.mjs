@@ -172,6 +172,25 @@ function answer(body, res) {
   if (typeof last.content === "string" && last.content.startsWith("El servidor ha rechazado")) {
     return reply(res, [{ type: "text", text: "No dispongo de esa cifra con las métricas actuales." }], "end_turn");
   }
+  // Simulador: lee el escenario que el usuario tiene movido y responde con cifras del motor.
+  if (question.includes("ha cambiado")) {
+    if (results.length === 0) {
+      return reply(res, [{ type: "tool_use", name: "simulador", input: { tipo: "escenario_actual" } }], "tool_use");
+    }
+    let data = null;
+    try {
+      data = JSON.parse(String(results[0].content));
+    } catch {
+      data = null;
+    }
+    const before = data?.plan_simulado_sin_palancas?.indicadores?.resultado_total;
+    const after = data?.escenario_simulado?.indicadores?.resultado_total;
+    const text =
+      before && after
+        ? `Con tus palancas, el resultado pasa de ${before} a ${after} €. Palancas aplicadas: precio ${data.palancas_aplicadas?.precio_pct ?? "ninguna"}.`
+        : "No he podido leer el escenario del simulador.";
+    return reply(res, [{ type: "text", text: `${text}\n\nPreguntas de seguimiento:\n- ¿Y la caja?\n- ¿Qué mes es el peor?` }], "end_turn");
+  }
   // Pregunta de auditoría: lee la última revisión con la herramienta `auditoria`.
   if (question.includes("auditoría")) {
     if (results.length === 0) {

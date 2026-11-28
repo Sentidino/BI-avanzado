@@ -40,6 +40,11 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export class AssistantConfigError extends Error {}
 
+/** ¿Hay clave de Claude y modelo? Sin ellos el asistente no responde y sus botones no se pintan. */
+export function assistantConfigured(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY) && Boolean(process.env.CLAUDE_MODEL?.trim());
+}
+
 /** Lanza AssistantConfigError si falta la clave o el modelo. */
 export function assertConfigured(): void {
   if (!process.env.ANTHROPIC_API_KEY) throw new AssistantConfigError("Falta la variable de entorno ANTHROPIC_API_KEY.");
@@ -101,6 +106,8 @@ function statusFor(name: string, input: unknown): string {
       return "Leyendo el detalle";
     case "prevision":
       return data.tipo === "tesoreria" ? "Leyendo la previsión de tesorería" : "Leyendo la previsión";
+    case "simulador":
+      return data.tipo === "probar" ? "Probando la hipótesis en el simulador" : "Leyendo el plan del simulador";
     case "mostrar_grafica":
       return "Preparando la gráfica";
     default:
@@ -110,6 +117,8 @@ function statusFor(name: string, input: unknown): string {
 
 export type RunInput = {
   tenantId: string;
+  /** Usuario de la sesión: lo necesita el simulador, que es por usuario. */
+  userId?: string;
   question: string;
   /** Turnos anteriores, solo texto. */
   history: { role: "user" | "assistant"; text: string }[];
@@ -125,7 +134,11 @@ export type RunInput = {
  * texto no se enseña al usuario hasta comprobar que cada cifra sale de una herramienta.
  */
 export async function* runAssistant(input: RunInput): AsyncGenerator<AssistantEvent, RunSummary> {
-  const tools = newToolContext(input.tenantId);
+  const simulator = input.context.simulador;
+  const tools = newToolContext(input.tenantId, {
+    userId: input.userId ?? null,
+    simulador: simulator ? { plan: simulator.plan, palancas: simulator.palancas ?? null } : null,
+  });
   const given = `${input.question}\n${contextBlock(input.context, input.today)}`;
   const messages: MessageParam[] = [
     ...input.history.map((turn): MessageParam => ({ role: turn.role, content: turn.text })),

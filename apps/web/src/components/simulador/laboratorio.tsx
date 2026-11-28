@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { runLabAction } from "@/app/(app)/simulador/[id]/laboratorio/actions";
 import { Delta } from "@/components/simulador/delta";
+import { AskHelp, LAB_QUESTIONS } from "@/components/simulador/ask-help";
 import { EscenariosPanel } from "@/components/simulador/escenarios-panel";
 import { SimExportButtons } from "@/components/simulador/export-buttons";
 import { SimulationBadge } from "@/components/simulador/simulation-badge";
@@ -52,9 +53,11 @@ type Props = {
   saved?: boolean;
   /** Los escenarios guardados del plan (solo con plan del asistente) o por qué no se han podido leer. */
   scenarios?: { list: ScenarioList | null; error: string | null };
+  /** Pintar «Pregúntame»: ayuda activada en Ajustes y clave de Claude configurada. */
+  help?: boolean;
 };
 
-export function Laboratorio({ planId, planName, initial, saved = false, scenarios = { list: null, error: null } }: Props) {
+export function Laboratorio({ planId, planName, initial, saved = false, scenarios = { list: null, error: null }, help = false }: Props) {
   const [lab, setLab] = useState<Lab>(initial);
   const [levers, setLevers] = useState<Levers>(NO_LEVERS);
   const [history, setHistory] = useState<Levers[]>([]);
@@ -318,6 +321,8 @@ export function Laboratorio({ planId, planName, initial, saved = false, scenario
               </p>
             ))}
           </section>
+
+          {help ? <AskHelp questions={LAB_QUESTIONS} palancas={toPalancas(levers)} /> : null}
 
           <EscenariosPanel planId={planId} saved={saved} initial={scenarios.list} initialError={scenarios.error} levers={levers} moved={moved} months={months} planName={planName} period={period} onOpen={(next, name) => {
             update(() => next);

@@ -976,6 +976,7 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("link", { name: "Abrir el asistente" }).filter({ visible: true }).click();
   await elena.waitForURL(/\/asistente/);
   await expect(elena.getByRole("heading", { name: "Asistente del plan", level: 1 })).toBeVisible();
+  await expect(elena.getByRole("region", { name: "Pregúntame" }).filter({ visible: true }).getByRole("button", { name: "¿Dónde pongo la paga extra?" })).toBeVisible();
   await elena.getByRole("button", { name: "Rellenar con mis datos de Odoo" }).click();
   await expect(elena.getByText("Borrador guardado")).toBeVisible();
   await elena.getByRole("button", { name: "Siguiente" }).click();
@@ -1121,6 +1122,16 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await panel.getByRole("button", { name: "Abrir «Subida de precios» en el laboratorio" }).click();
   await expect(panel.getByText(/Abierto «Subida de precios» en el laboratorio/)).toBeVisible();
   await expect(price).toHaveValue(/^10/);
+  // Pregúntame: la pregunta sale del laboratorio con las palancas movidas y el asistente lee el escenario del motor.
+  const help = elena.getByRole("region", { name: "Pregúntame" }).filter({ visible: true });
+  await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "¿Qué ha cambiado y por qué?" }).click();
+  const helper = elena.getByRole("dialog", { name: "Asistente" });
+  await helper.getByRole("button", { name: "Enviar la pregunta" }).click();
+  await expect(helper.getByText(/Con tus palancas, el resultado pasa de -?\d+\.\d{2} a -?\d+\.\d{2} €/)).toBeVisible({ timeout: 60_000 });
+  // Las palancas que tenía movidas en pantalla son las que llegaron al motor.
+  await expect(helper.getByText("Palancas aplicadas: precio 10.0000")).toBeVisible();
+  await helper.getByRole("button", { name: "Cerrar el asistente" }).click();
   // Excel del escenario abierto: cinco hojas, con su nombre y la etiqueta de simulación.
   const [scenarioFile] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Excel" }).filter({ visible: true }).first().click()]);
   expect(scenarioFile.suggestedFilename()).toMatch(/^simulador-.*-escenario-\d{4}-\d{2}-\d{2}\.xlsx$/);
@@ -1173,8 +1184,19 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await page.goto("/ajustes/simulador");
   await expect(page.getByText(/Lo tienen activado 1 persona: Elena Asesora\./)).toBeVisible();
   await page.getByLabel("Duración de un plan nuevo").selectOption("24");
+  await page.getByLabel("Ayuda con Claude dentro del simulador").uncheck();
   await page.getByRole("button", { name: "Guardar ajustes" }).click();
   await expect(page.getByText("Ajustes guardados.")).toBeVisible();
+  // Con la ayuda desactivada no sale «Pregúntame» y el laboratorio funciona entero.
+  await elena.goto(`${planUrl}/laboratorio`);
+  await expect(elena.getByRole("heading", { name: "Escenarios guardados" }).filter({ visible: true })).toBeVisible();
+  await expect(elena.getByRole("region", { name: "Pregúntame" })).toHaveCount(0);
+  await page.goto("/ajustes/simulador");
+  await page.getByLabel("Ayuda con Claude dentro del simulador").check();
+  await page.getByRole("button", { name: "Guardar ajustes" }).click();
+  await expect(page.getByText("Ajustes guardados.")).toBeVisible();
+  await elena.reload();
+  await expect(elena.getByRole("region", { name: "Pregúntame" }).filter({ visible: true })).toBeVisible();
 
   // Borrarlo pide confirmación y vuelve a la lista.
   await elena.goto(planUrl);

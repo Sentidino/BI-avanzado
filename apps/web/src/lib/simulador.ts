@@ -165,6 +165,20 @@ export async function simSpread(tenantId: string, total: string, meses: number, 
   return parse(spreadSchema, await engineFetch("/simulador/tabla/repartir", { tenantId, method: "POST", body }), "el reparto").valores;
 }
 
+/**
+ * Laboratorio con el plan que corresponda: el que el usuario rellenó en el asistente si tiene
+ * contenido y, si no, el real de Odoo. Lo usa la ayuda con Claude, que no sabe cuál es cuál.
+ */
+export async function getSimLabForPlan(tenantId: string, userId: string, id: number, palancas: Record<string, unknown>): Promise<Lab> {
+  const content = await getSimContent(tenantId, userId, id);
+  return getSimLab(tenantId, userId, id, palancas, content.contenido !== null);
+}
+
+/** ¿Tiene el cliente activada la ayuda con Claude en el simulador (Ajustes → Simulador)? */
+export async function simHelpEnabled(tenantId: string): Promise<boolean> {
+  return (await getSimSettings(tenantId)).ayuda_claude;
+}
+
 // ------------------------------------------------------------------------------------ escenarios
 
 /** Los escenarios guardados de un plan, con si siguen vigentes. Quien ve el plan los ve. */
