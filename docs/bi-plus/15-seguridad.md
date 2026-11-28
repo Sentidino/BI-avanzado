@@ -31,6 +31,22 @@ Las tablas hijas de la auditoría (`audit_rule_results`) se consultaban solo por
 explotable (el `run_id` sale de una fila ya filtrada por cliente), pero ahora todas las sentencias de
 `audit.py` llevan también `tenant_id`: un fallo futuro en un `run_id` no cruzaría clientes.
 
+## Hallazgos de la revisión independiente y decisión
+
+Una revisión de solo lectura del código de BI+ (motor y web) encontró tres puntos; los tres están corregidos
+con su prueba:
+
+| Hallazgo | Gravedad | Decisión | Prueba |
+| :--- | :--- | :--- | :--- |
+| Un usuario limitado a su cartera comercial veía todo BI+ si se le daba el módulo | Media | BI+ es de toda la empresa y no se puede limitar a una cartera: `requireModuleData("bi_plus")` lo deniega con el mensaje de cartera | `scope.test.ts` |
+| La narrativa guardada se enseñaba en un informe a quien no tenía acceso a BI+ | Media | Hereda la restricción de los datos: sin acceso, el bloque sale «restringido» y lo guardado ni se lee | `bi-plus-blocks.test.ts` |
+| El margen de seguridad del diagnóstico se restaba con `Number` en la web | Baja | Lo calcula el motor con `Decimal` (`margen_seguridad`) y la web solo lo muestra | `test_bi_plus_diagnostico.py` |
+
+Notas sin cambio, con su motivo: el motor acepta `user_id` en el cuerpo de algunas escrituras sin
+comprobar que el usuario es del cliente; la web lo toma siempre de la sesión y el motor solo atiende
+llamadas firmadas con el secreto compartido. La narrativa acepta la empresa que manda el navegador sin
+comprobar que existe: como mucho gasta una petición del límite diario del usuario y sale vacía.
+
 ## Datos personales
 
 - **NIF.** La evidencia de un hallazgo no guarda el NIF (se muestra solo el nombre). No viaja a Claude.
