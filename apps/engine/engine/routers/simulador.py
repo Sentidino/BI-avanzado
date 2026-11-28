@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from engine.bi_plus.errors import AuditError
 from engine.routers.odoo import Db, TenantId
-from engine.simulador import planes
+from engine.simulador import contenido, planes
+from engine.simulador.coherencia import coherencia
 from engine.simulador.laboratorio import laboratorio
 from engine.simulador.modelo import Palancas, Plan, descomponer, simular
 from engine.simulador.punto_partida import punto_de_partida
@@ -214,3 +215,63 @@ def lab(tenant: TenantId, db: Db, body: LabBody) -> dict[str, Any]:
         raise HTTPException(status_code=error.status, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+# --------------------------------------------------------------------- contenido del plan (SIM-4a)
+
+
+@router.get("/planes/{plan_id}/contenido")
+def get_content(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict[str, Any]:
+    """Lo que el asistente ha rellenado en el plan, con el origen de cada valor y los avisos."""
+    try:
+        return contenido.get_content(db, tenant, plan_id, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+class ContentBody(BaseModel):
+    user_id: uuid.UUID
+    revision: int = Field(ge=0)
+    # El motor valida el plan entero con su modelo y responde con el mensaje de lo que falla.
+    plan: dict[str, Any]
+    origenes: dict[str, str] = Field(default_factory=dict)
+    pasos: list[int] = Field(default_factory=list, max_length=7)
+
+
+@router.put("/planes/{plan_id}/contenido")
+def save_content(tenant: TenantId, db: Db, plan_id: int, body: ContentBody) -> dict[str, Any]:
+    return _commit(
+        db,
+        lambda: contenido.save_content(
+            db, tenant, plan_id, body.user_id, body.plan, body.origenes, body.pasos, body.revision
+        ),
+    )
+
+
+class FromOdooBody(BaseModel):
+    user_id: uuid.UUID
+    revision: int = Field(ge=0)
+    reemplazar: bool = False
+
+
+@router.post("/planes/{plan_id}/contenido/desde-odoo")
+def content_from_odoo(tenant: TenantId, db: Db, plan_id: int, body: FromOdooBody) -> dict[str, Any]:
+    """Rellena el contenido con los últimos 12 meses reales de la empresa del plan."""
+    return _commit(
+        db,
+        lambda: contenido.content_from_odoo(
+            db, tenant, plan_id, body.user_id, body.revision, body.reemplazar, date.today()
+        ),
+    )
+
+
+class CoherenceBody(BaseModel):
+    plan: Plan
+    referencia: Plan | None = None
+
+
+@router.post("/coherencia")
+def check_coherence(tenant: TenantId, body: CoherenceBody) -> dict[str, Any]:
+    """Avisos del plan que se está rellenando; no guarda nada (los pide el asistente al teclear)."""
+    del tenant  # la ruta es del cliente de la sesión, pero el cálculo no usa datos suyos
+    return coherencia(body.plan, body.referencia)

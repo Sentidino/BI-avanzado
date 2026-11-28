@@ -46,8 +46,7 @@ class Book:
             self.line(day, *line)
 
 
-@pytest.fixture
-def book(db: tuple[Engine, str]) -> Book:
+def seed_book(db: tuple[Engine, str]) -> Book:
     """Doce meses: ventas de 10.000 (familia Equipos 6.000 y Servicios 4.000), coste de 4.000
     (3.000 + 800 con producto y 200 sin él), personal 2.000, gastos 600 y un extra de 300 en el
     mes 3. Clientes 30.000 y proveedores 12.000 al corte."""
@@ -81,6 +80,11 @@ def book(db: tuple[Engine, str]) -> Book:
         extra = "400.00" if i == 2 else "100.00"
         b.entry(day, (628, extra), (570, f"-{extra}"))
     return b
+
+
+@pytest.fixture
+def book(db: tuple[Engine, str]) -> Book:
+    return seed_book(db)
 
 
 @pytest.fixture

@@ -1692,6 +1692,31 @@ class SimPlan(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SimPlanContent(Base):
+    """Contenido de un plan del simulador: lo que rellena el asistente y el origen de cada valor.
+
+    Los importes viajan y se guardan como texto decimal dentro del JSON; el motor lo valida entero
+    con el modelo del simulador en cada escritura.
+    """
+
+    __tablename__ = "sim_plan_contents"
+    __table_args__ = (Index("ix_sim_plan_contents_tenant", "tenant_id"),)
+
+    plan_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("sim_plans.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    contenido: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    origenes: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    pasos: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
 class SimPlanEvent(Base):
     """Registro de cambios de un plan del simulador."""
 
