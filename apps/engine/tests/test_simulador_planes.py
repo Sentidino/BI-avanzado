@@ -242,3 +242,82 @@ def test_otro_cliente_no_ve_ni_toca_los_planes(setup: Any, auth_headers: dict[st
         f"{ROOT}/planes", headers=intruder, params={"usuario": intruder_user}
     ).json() == {"planes": []}
     assert client.get(url, headers=h, params={"usuario": ana}).json()["revision"] == 0
+
+
+# ------------------------------------------------------------------------------------ simulación
+
+
+def plan_body() -> dict[str, Any]:
+    return {
+        "anio": 2027,
+        "mes_inicio": 1,
+        "horizonte": 12,
+        "ventas": [
+            {
+                "id": "venta",
+                "nombre": "Venta",
+                "metodo": "importe",
+                "importe_mensual": "10000.00",
+                "coste_pct": "60",
+            }
+        ],
+        "puestos": [
+            {
+                "id": "ana",
+                "nombre": "Administrativa",
+                "personas": 1,
+                "sueldo_bruto_anual": "24000.00",
+                "coste_empresa_pct": "30",
+            }
+        ],
+        "gastos_fijos": [{"id": "alquiler", "nombre": "Alquiler", "importe_mensual": "1000.00"}],
+        "caja_inicial": "5000.00",
+    }
+
+
+def test_simular_devuelve_las_cifras_del_motor_y_la_descomposicion(
+    setup: Any,
+) -> None:
+    _, _, client, h, _, _ = setup
+    response = client.post(
+        f"{ROOT}/simular",
+        headers=h,
+        json={
+            "plan": plan_body(),
+            "palancas": {"precio_pct": "10", "dias_cobro": "30"},
+            "descomponer": True,
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["indicadores"]["resultado_total"] == "16800.00"  # 4.800 + 10 % de 120.000
+    assert body["indicadores"]["caja_final"] == "10800.00"  # con 11.000 por cobrar al final
+    efectos = {e["palanca"]: e for e in body["descomposicion"]["efectos"]}
+    assert efectos["precio"]["efecto_resultado"] == "12000.00"
+    assert efectos["dias_cobro"]["efecto_caja_final"] == "-11000.00"
+    assert len(body["hash_entradas"]) == 64
+
+
+def test_simular_no_toca_la_base_de_datos(setup: Any) -> None:
+    engine, _, client, h, _, _ = setup
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT count(*) FROM sim_plans")).scalar_one()
+    assert client.post(f"{ROOT}/simular", headers=h, json={"plan": plan_body()}).status_code == 200
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM sim_plans")).scalar_one() == before
+
+
+def test_simular_explica_lo_que_no_cuadra_y_rechaza_importes_en_coma_flotante(setup: Any) -> None:
+    _, _, client, h, _, _ = setup
+    bad = client.post(
+        f"{ROOT}/simular",
+        headers=h,
+        json={
+            "plan": plan_body(),
+            "palancas": {"sucesos": [{"tipo": "baja_puesto", "puesto": "nadie", "desde_mes": 2}]},
+        },
+    )
+    assert bad.status_code == 422 and "puesto que no existe" in bad.json()["detail"]
+    floaty = plan_body()
+    floaty["caja_inicial"] = 5000.5
+    assert client.post(f"{ROOT}/simular", headers=h, json={"plan": floaty}).status_code == 422
