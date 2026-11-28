@@ -83,3 +83,45 @@ sumen nada, y un número de pesos distinto del de meses.
 
 La rejilla, el pegado, la plantilla y la subida en la web (SIM-5b) y guardar y comparar escenarios
 (SIM-6b).
+
+---
+
+# SIM-5b: la interfaz de la tabla
+
+Segunda mitad de SIM-5. En los pasos «Lo que vendes» y «Tus gastos fijos» del asistente hay un
+interruptor **Formulario / Tabla mes a mes**.
+
+- Código: `components/simulador/{month-grid,table-tools}.tsx`, `lib/simulador-table.ts` y las
+  acciones `tableViewAction`, `importTableAction` y `spreadAction`.
+
+## Cómo funciona
+
+- **Rejilla**: una fila por línea de venta o gasto y una columna por mes, con su total (lo da el motor).
+  Flechas arriba y abajo e Intro cambian de fila; Intro **no** avanza de paso dentro de la rejilla.
+- **Cada cambio se valida en el motor** 600 ms después de teclear: se manda la tabla entera y el motor
+  devuelve un mensaje por celda mala, que sale en la propia celda y en una alerta. **Con un error no se
+  aplica nada.** Sin errores se aplica igual que si se hubiera tecleado (misma validación y misma
+  revisión al guardar) y los elementos cambiados pasan a «Tuya».
+- **Copiar el primer mes al resto** y **repartir un total** (a partes iguales o con la estacionalidad
+  real del año pasado, si la línea existe en Odoo): lo calcula el motor en céntimos exactos.
+- **Pegar** un bloque en la rejilla (se recorta lo que no cabe y se dice) o **una tabla entera** con su
+  fila de títulos.
+- **Plantilla de Excel**: lo mismo que ve la tabla, con los importes como números de Excel.
+- **Subir un Excel** y **pegar una tabla** pasan siempre por una **vista previa**: con errores, la lista de
+  celdas (`C2`) y «no se ha cambiado nada»; sin ellos, qué cambia (acción, total y nota) con Aplicar o
+  Cancelar.
+
+## Seguridad y límites
+
+- El archivo **se lee en el navegador** (`exceljs`) y al motor solo viaja **el texto de las celdas**:
+  el servidor no recibe ni descomprime ningún archivo.
+- Solo `.xlsx`, hasta 1 MB, 100 filas, 40 columnas y 40 caracteres por celda; la acción de servidor lo
+  vuelve a acotar y el motor lo vuelve a comprobar.
+- Un número de Excel se escribe como texto con coma decimal **sin operar con él**: si trae decimales de
+  más (por una fórmula) el motor lo rechaza y pide redondear. Una celda con fórmula se lee por su
+  resultado y una fecha en un título de mes, como `AAAA-MM`.
+
+## Lo que no se ha medido todavía
+
+El diseño a 390 px (la tabla se desplaza en horizontal con la primera columna fija), axe sobre la
+rejilla y el tiempo de revisión con 36 meses y muchas filas. Quedan para SIM-9 y 08c.
