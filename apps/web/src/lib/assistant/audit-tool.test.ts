@@ -20,6 +20,7 @@ vi.mock("@/lib/scope", () => ({
 vi.mock("@/lib/metrics", () => ({ queryMetrics: vi.fn() }));
 vi.mock("@/lib/dashboard", () => ({ getEntries: vi.fn(), getInvoices: vi.fn() }));
 vi.mock("@/lib/forecasts", () => ({ getForecasts: vi.fn() }));
+vi.mock("@/lib/simulador", () => ({ getSimLabForPlan: vi.fn(), listSimScenarios: vi.fn(), compareSimScenarios: vi.fn(), simHelpEnabled: vi.fn() }));
 vi.mock("@/lib/bi-plus", () => ({
   getLatestRun: vi.fn(),
   listFindings: vi.fn(),

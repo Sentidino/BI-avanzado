@@ -2,7 +2,12 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
-type Ask = { elemento?: string; pregunta?: string };
+type Ask = {
+  elemento?: string;
+  pregunta?: string;
+  /** Simulador: las palancas que el usuario tiene movidas en el laboratorio al preguntar. */
+  palancas?: Record<string, unknown>;
+};
 
 type AssistantState = {
   open: boolean;

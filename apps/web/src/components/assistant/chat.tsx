@@ -42,6 +42,9 @@ const BI_PLUS_PAGES: Record<string, string> = {
   "/bi-plus/fiscalidad/deuda": "Deuda tributaria y pagos (Sentidiño BI+)",
 };
 
+/** Páginas de un plan del simulador: /simulador/12, /simulador/12/laboratorio, /simulador/12/asistente. */
+const SIMULATOR_PAGE = /^\/simulador\/(\d+)(?:\/(laboratorio|asistente))?$/;
+
 const BI_PLUS_SUGGESTIONS = [
   "¿Cómo está mi empresa, explicado de forma sencilla?",
   "¿Qué tres cosas debería mejorar primero y por qué?",
@@ -192,7 +195,7 @@ export function Chat({
   className,
 }: {
   /** Pregunta o elemento que llega desde un botón «Preguntar a la IA». */
-  pending?: { id: number; elemento?: string; pregunta?: string } | null;
+  pending?: { id: number; elemento?: string; pregunta?: string; palancas?: Record<string, unknown> } | null;
   onConsumed?: () => void;
   className?: string;
 }) {
@@ -201,6 +204,8 @@ export function Chat({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [element, setElement] = useState<string | undefined>();
+  // Palancas del laboratorio que acompañan a la próxima pregunta (solo si llegó de un botón del simulador).
+  const [levers, setLevers] = useState<Record<string, unknown> | undefined>();
   const busy = turns.some((turn) => turn.pendiente);
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -210,6 +215,7 @@ export function Chat({
   if (pending && pending.id !== seen) {
     setSeen(pending.id);
     setElement(pending.elemento);
+    setLevers(pending.palancas);
     setDraft(pending.pregunta ?? (pending.elemento ? `Explícame «${pending.elemento}»: qué dice y a qué debería prestar atención.` : ""));
   }
   useEffect(() => {
@@ -225,6 +231,12 @@ export function Chat({
   const context = () => {
     const state = parseFilters(Object.fromEntries(params.entries()), todayInMadrid());
     const onDashboard = pathname in PAGES && pathname !== "/preguntar";
+    const simulator = SIMULATOR_PAGE.exec(pathname);
+    if (simulator) {
+      const plan = Number(simulator[1]);
+      const where = simulator[2] === "laboratorio" ? "laboratorio de escenarios" : simulator[2] === "asistente" ? "asistente paso a paso del plan" : "plan";
+      return { pagina: `Simulador de gestión: ${where}`, simulador: { plan, ...(levers && simulator[2] === "laboratorio" ? { palancas: levers } : {}) } };
+    }
     if (pathname in BI_PLUS_PAGES) {
       const company = params.get("empresa");
       return { pagina: BI_PLUS_PAGES[pathname], ...(company && /^\d+$/.test(company) ? { empresa: company } : {}) };
@@ -257,6 +269,7 @@ export function Chat({
     setTurns((current) => [...current, { id, pregunta, elemento, estados: [], seguimiento: [], pendiente: true }]);
     setDraft("");
     setElement(undefined);
+    setLevers(undefined);
     const patch = (change: Partial<Turn> | ((turn: Turn) => Partial<Turn>)) =>
       setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, ...(typeof change === "function" ? change(turn) : change) } : turn)));
     try {

@@ -30,6 +30,15 @@ const bodySchema = z
         empresa: z.string().regex(/^\d{1,9}$/).optional(),
         filtros: z.record(z.string().max(30), z.string().max(80)).optional(),
         elemento: z.string().max(160).optional(),
+        // Simulador: el plan de la página y las palancas que el usuario tiene movidas. El motor
+        // valida las palancas enteras; aquí solo se acota el tamaño de lo que se acepta.
+        simulador: z
+          .object({
+            plan: z.number().int().positive(),
+            palancas: z.record(z.string().max(40), z.unknown()).refine((value) => JSON.stringify(value).length <= 20_000, "Demasiadas palancas.").optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .default({}),
@@ -104,6 +113,7 @@ export async function POST(request: Request): Promise<Response> {
         const run = runAssistant({
           // El tenant sale de la sesión: el asistente ve lo mismo que el usuario en el dashboard.
           tenantId: user.tenantId,
+          userId: user.id,
           question: pregunta,
           history: historial,
           context: contexto,

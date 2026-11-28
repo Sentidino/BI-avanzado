@@ -6,10 +6,12 @@ import { Suspense } from "react";
 
 import { DashboardError, DashboardSkeleton } from "@/components/dashboard/states";
 import { Asistente } from "@/components/simulador/asistente";
+import { AskHelp, WIZARD_QUESTIONS } from "@/components/simulador/ask-help";
+import { assistantConfigured } from "@/lib/assistant/run";
 import { can } from "@/lib/capabilities";
 import { attempt } from "@/lib/engine";
 import { getCurrentUser } from "@/lib/session";
-import { getSimContent, getSimPlan, getSimReference } from "@/lib/simulador";
+import { getSimContent, getSimPlan, getSimReference, simHelpEnabled } from "@/lib/simulador";
 import { periodLabel } from "@/lib/simulador-schema";
 
 export const metadata: Metadata = { title: "Asistente del simulador" };
@@ -30,6 +32,7 @@ async function Wizard({ params, searchParams }: { params: Promise<{ id: string }
   const fromOdoo = plan.data.origen === "odoo" && plan.data.empresa !== null;
   const reference = fromOdoo ? await attempt(getSimReference(user.tenantId, user.id, id)) : null;
   const editable = plan.data.es_mio && can(user.role, "simulador.editar") && plan.data.estado !== "presupuesto";
+  const help = assistantConfigured() && (await attempt(simHelpEnabled(user.tenantId)).then((result) => result.ok && result.data));
   const period = { anio: plan.data.anio, mes_inicio: plan.data.mes_inicio, horizonte: plan.data.horizonte };
   return (
     <div className="grid gap-6">
@@ -52,6 +55,7 @@ async function Wizard({ params, searchParams }: { params: Promise<{ id: string }
         canEdit={editable}
         initialStep={Number.isInteger(step) && step >= 1 && step <= 8 ? step : content.data.contenido ? 2 : 1}
       />
+      {help ? <AskHelp questions={WIZARD_QUESTIONS} /> : null}
     </div>
   );
 }

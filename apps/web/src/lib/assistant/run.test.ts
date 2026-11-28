@@ -18,6 +18,7 @@ vi.mock("@/lib/engine", () => ({
 }));
 
 vi.mock("@/lib/forecasts", () => ({ getForecasts: vi.fn() }));
+vi.mock("@/lib/simulador", () => ({ getSimLabForPlan: vi.fn(), listSimScenarios: vi.fn(), compareSimScenarios: vi.fn(), simHelpEnabled: vi.fn() }));
 
 import { getForecasts } from "@/lib/forecasts";
 import { queryMetrics } from "@/lib/metrics";

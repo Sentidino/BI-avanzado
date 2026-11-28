@@ -11,6 +11,7 @@ vi.mock("@/lib/scope", () => ({
 
 vi.mock("@/lib/metrics", () => ({ queryMetrics: vi.fn() }));
 vi.mock("@/lib/db", () => ({ query: vi.fn() }));
+vi.mock("@/lib/simulador", () => ({ getSimLabForPlan: vi.fn(), listSimScenarios: vi.fn(), compareSimScenarios: vi.fn(), simHelpEnabled: vi.fn() }));
 
 import { evalPeriod, samePeriod } from "./eval";
 import { EVAL_QUESTIONS } from "./eval-questions";
