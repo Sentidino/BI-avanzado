@@ -1717,6 +1717,36 @@ class SimPlanContent(Base):
     )
 
 
+class SimScenario(Base):
+    """Escenario guardado de un plan del simulador.
+
+    Unas palancas con nombre, la huella de las entradas con que se guardó y el resumen de lo que
+    dio. Las palancas se validan enteras con el modelo del simulador y sus importes viajan como
+    texto decimal.
+    """
+
+    __tablename__ = "sim_scenarios"
+    __table_args__ = (
+        CheckConstraint("char_length(btrim(nombre)) >= 1", name="ck_sim_scenarios_nombre"),
+        Index("ix_sim_scenarios_plan", "tenant_id", "plan_id", "id"),
+        Index("uq_sim_scenarios_nombre", "plan_id", text("lower(nombre)"), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    plan_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("sim_plans.id", ondelete="CASCADE"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    nombre: Mapped[str] = mapped_column(String(80))
+    palancas: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    huella: Mapped[str] = mapped_column(String(64))
+    resultado: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class SimPlanEvent(Base):
     """Registro de cambios de un plan del simulador."""
 

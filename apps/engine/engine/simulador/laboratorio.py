@@ -75,7 +75,7 @@ def _sensitivity(plan: Plan, base: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def _differences(base: dict[str, Any], scenario: dict[str, Any]) -> dict[str, Any]:
+def differences(base: dict[str, Any], scenario: dict[str, Any]) -> dict[str, Any]:
     """Escenario menos plan, en euros y (el resultado) en %. Todo con `Decimal`."""
     a, b = base["indicadores"], scenario["indicadores"]
 
@@ -162,7 +162,7 @@ def laboratorio(
         "proveedores_principales": start["proveedores_principales"],
         "base": base,
         "escenario": scenario,
-        "diferencias": _differences(base, scenario),
+        "diferencias": differences(base, scenario),
         "descomposicion": explanation,
         "sensibilidad": {
             "aviso": (

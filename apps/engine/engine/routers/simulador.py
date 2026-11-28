@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 
 from engine.bi_plus.errors import AuditError
 from engine.routers.odoo import Db, TenantId
-from engine.simulador import contenido, planes
+from engine.simulador import contenido, escenarios, planes
 from engine.simulador.coherencia import coherencia
 from engine.simulador.laboratorio import laboratorio
-from engine.simulador.modelo import Money, Palancas, Plan, Qty, descomponer, simular
+from engine.simulador.modelo import Money, Palancas, Pct, Plan, Qty, descomponer, simular
 from engine.simulador.punto_partida import punto_de_partida
 from engine.simulador.tabla import importar, repartir, tabla_de
 
@@ -345,3 +345,75 @@ def table_spread(tenant: TenantId, body: SpreadBody) -> dict[str, Any]:
         return {"valores": repartir(body.total, body.meses, body.pesos)}
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+# --------------------------------------------------------------- escenarios guardados (SIM-6b-a)
+
+
+@router.get("/planes/{plan_id}/escenarios")
+def list_scenarios(tenant: TenantId, db: Db, plan_id: int, usuario: User) -> dict[str, Any]:
+    """Los escenarios guardados de un plan, cada uno con si sigue vigente frente al plan actual."""
+    try:
+        return escenarios.list_scenarios(db, tenant, plan_id, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+class ScenarioBody(BaseModel):
+    user_id: uuid.UUID
+    nombre: str = Field(max_length=200)
+    # El motor valida las palancas enteras con su modelo y responde con el mensaje de lo que falla.
+    palancas: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/planes/{plan_id}/escenarios")
+def create_scenario(tenant: TenantId, db: Db, plan_id: int, body: ScenarioBody) -> dict[str, Any]:
+    return _commit(
+        db,
+        lambda: escenarios.create_scenario(
+            db, tenant, plan_id, body.user_id, body.nombre, body.palancas
+        ),
+    )
+
+
+class QuickBody(BaseModel):
+    user_id: uuid.UUID
+    margen_pct: Pct
+
+
+@router.post("/planes/{plan_id}/escenarios/rapidos")
+def quick_scenarios(tenant: TenantId, db: Db, plan_id: int, body: QuickBody) -> dict[str, Any]:
+    """Prudente, base y optimista a partir de un margen de volumen."""
+    return _commit(
+        db,
+        lambda: escenarios.quick_scenarios(db, tenant, plan_id, body.user_id, body.margen_pct),
+    )
+
+
+@router.get("/escenarios/{escenario_id}")
+def get_scenario(tenant: TenantId, db: Db, escenario_id: int, usuario: User) -> dict[str, Any]:
+    try:
+        return escenarios.get_scenario(db, tenant, escenario_id, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
+
+
+@router.post("/escenarios/{escenario_id}/borrar")
+def delete_scenario(
+    tenant: TenantId, db: Db, escenario_id: int, body: PlanDelete
+) -> dict[str, Any]:
+    return _commit(db, lambda: escenarios.delete_scenario(db, tenant, escenario_id, body.user_id))
+
+
+@router.get("/comparar")
+def compare_scenarios(
+    tenant: TenantId,
+    db: Db,
+    usuario: User,
+    ref: Annotated[list[int], Query(min_length=2, max_length=3)],
+) -> dict[str, Any]:
+    """De 2 a 3 escenarios del mismo plan, recalculados con el plan actual, frente al primero."""
+    try:
+        return escenarios.compare(db, tenant, ref, usuario)
+    except planes.SimError as error:
+        raise _raise(error) from error
