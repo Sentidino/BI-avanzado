@@ -202,6 +202,59 @@ def test_un_usuario_que_no_es_del_cliente_no_tiene_planes(
 # -------------------------------------------------------------------------- aislamiento (08a)
 
 
+def test_otro_cliente_no_ve_ni_toca_los_escenarios(
+    setup: Any, auth_headers: dict[str, str]
+) -> None:
+    engine, _, client, h, ana, _ = setup
+    plan = client.post(f"{ROOT}/planes", headers=h, json=body(ana, compartido=True)).json()
+    content = {
+        "anio": 2027, "mes_inicio": 1, "horizonte": 12,
+        "ventas": [{"id": "v", "nombre": "Ventas", "metodo": "importe",
+                    "importe_mensual": "100.00", "coste_pct": "10"}],
+    }  # fmt: skip
+    saved = client.put(
+        f"{ROOT}/planes/{plan['id']}/contenido",
+        headers=h,
+        json={"user_id": ana, "revision": 0, "plan": content},
+    )
+    assert saved.status_code == 200, saved.text
+    ids = []
+    for name, levers in (("Mío", {"precio_pct": "5"}), ("Otro", {"volumen_pct": "-5"})):
+        created = client.post(
+            f"{ROOT}/planes/{plan['id']}/escenarios",
+            headers=h,
+            json={"user_id": ana, "nombre": name, "palancas": levers},
+        )
+        assert created.status_code == 200, created.text
+        ids.append(created.json()["id"])
+    with engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro5', 'Otro 5') RETURNING id")
+            ).scalar_one()
+        )
+    stranger = make_user(engine, other, "cliente_admin", "admin@otro5.es")
+    intruder = headers(auth_headers, other)
+    base = f"{ROOT}/planes/{plan['id']}/escenarios"
+    who = {"usuario": stranger}
+    assert client.get(base, headers=intruder, params=who).status_code == 404
+    attack = {"user_id": stranger, "nombre": "Colado", "palancas": {}}
+    assert client.post(base, headers=intruder, json=attack).status_code == 404
+    quick = {"user_id": stranger, "margen_pct": "10"}
+    assert client.post(f"{base}/rapidos", headers=intruder, json=quick).status_code == 404
+    assert (
+        client.get(f"{ROOT}/escenarios/{ids[0]}", headers=intruder, params=who).status_code == 404
+    )
+    delete = client.post(
+        f"{ROOT}/escenarios/{ids[0]}/borrar", headers=intruder, json={"user_id": stranger}
+    )
+    assert delete.status_code == 404
+    compare = client.get(f"{ROOT}/comparar", headers=intruder, params={**who, "ref": ids})
+    assert compare.status_code == 404
+    mine = client.get(base, headers=h, params={"usuario": ana}).json()["escenarios"]
+    assert [e["nombre"] for e in mine] == ["Mío", "Otro"]
+
+
 def test_otro_cliente_no_ve_ni_toca_el_contenido(setup: Any, auth_headers: dict[str, str]) -> None:
     engine, _, client, h, ana, _ = setup
     plan = client.post(f"{ROOT}/planes", headers=h, json=body(ana, compartido=True)).json()
@@ -258,6 +311,16 @@ ISOLATION: dict[tuple[str, str], str] = {
     ("POST", "/simulador/planes/{plan_id}/contenido/desde-odoo"): (
         "test_otro_cliente_no_ve_ni_toca_el_contenido"
     ),
+    **{
+        route: "test_otro_cliente_no_ve_ni_toca_los_escenarios"
+        for route in (
+            ("GET", "/simulador/planes/{plan_id}/escenarios"),
+            ("POST", "/simulador/planes/{plan_id}/escenarios"),
+            ("POST", "/simulador/planes/{plan_id}/escenarios/rapidos"),
+            ("GET", "/simulador/escenarios/{escenario_id}"),
+            ("POST", "/simulador/escenarios/{escenario_id}/borrar"),
+        )
+    },
 }
 
 
