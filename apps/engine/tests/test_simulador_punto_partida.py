@@ -257,3 +257,87 @@ def test_las_familias_con_ventas_netas_negativas_se_avisan(api: Any) -> None:
     assert {line["nombre"] for line in out["plan"]["ventas"]} == {"Equipos", "Servicios"}
     assert any("«Otras familias»" in w and "-500.00" in w for w in out["avisos"])
     assert out["cuadre"]["bloques"]["ventas"]["diferencia"] == "500.00"
+
+
+# ------------------------------------------------------------------------------ laboratorio (SIM-6)
+
+LAB = "/simulador/laboratorio"
+
+
+def lab(api: Any, **body: Any) -> Any:
+    _, client, headers = api
+    return client.post(LAB, headers=headers, json={"empresa": 1, **body})
+
+
+def test_sin_palancas_el_escenario_es_el_plan_y_no_hay_efectos(api: Any) -> None:
+    out = lab(api).json()
+    assert out["etiqueta"] == "SIMULACIÓN — NO REAL"
+    assert out["escenario"] == out["base"]
+    assert out["descomposicion"]["efectos"] == []
+    assert out["base"]["indicadores"]["resultado_total"] == "40500.00"
+    assert out["plan"]["ventas"][0]["nombre"] == "Equipos"
+
+
+def test_el_escenario_y_la_cascada_salen_del_motor_y_suman_el_cambio(api: Any) -> None:
+    out = lab(api, palancas={"volumen_pct": "10", "precio_pct": "5"}).json()
+    # Volumen +10 %: ventas +12.000 y coste +4.800 = +7.200. Luego precio +5 % sobre 132.000: +6.600.
+    effects = {e["palanca"]: e["efecto_resultado"] for e in out["descomposicion"]["efectos"]}
+    assert effects == {"volumen": "7200.00", "precio": "6600.00"}
+    assert out["descomposicion"]["total"]["resultado"] == "13800.00"
+    assert out["escenario"]["indicadores"]["resultado_total"] == "54300.00"
+    assert out["base"]["indicadores"]["resultado_total"] == "40500.00"  # el plan no se toca
+
+
+def test_la_sensibilidad_mueve_cada_palanca_sola_un_paso_arriba_y_abajo(api: Any) -> None:
+    out = lab(api).json()["sensibilidad"]
+    assert "no se suman" in out["aviso"]
+    rows = {r["palanca"]: r for r in out["filas"]}
+    assert rows["volumen_pct"]["bajo"]["resultado"] == "-7200.00"
+    assert rows["volumen_pct"]["alto"]["resultado"] == "7200.00"
+    assert rows["precio_pct"]["alto"]["resultado"] == "6000.00"
+    assert rows["personal_pct"]["alto"]["resultado"] == "-2400.00"
+    assert rows["personal_pct"]["bajo"]["resultado"] == "2400.00"
+    assert rows["gastos_fijos_pct"]["alto"]["resultado"] == "-750.00"
+    assert rows["proveedores"]["alto"]["resultado"] == "-4800.00"
+    # Los días de cobro no tocan el resultado, solo la caja: más días, menos caja mínima.
+    assert rows["dias_cobro"]["alto"]["resultado"] == "0.00"
+    assert (
+        D(rows["dias_cobro"]["alto"]["caja_minima"])
+        < 0
+        < D(rows["dias_cobro"]["bajo"]["caja_minima"])
+    )
+
+
+def test_el_laboratorio_rechaza_una_palanca_imposible_y_una_empresa_sin_datos(api: Any) -> None:
+    assert lab(api, palancas={"volumen_pct": "900"}).status_code == 422
+    assert lab(api, palancas={"precio_pct": 5.5}).status_code == 422  # un decimal flotante no vale
+    assert lab(api, empresa=7).status_code == 404
+    assert lab(api, corte=(CUT - timedelta(days=1)).isoformat()).status_code == 422
+
+
+def test_un_suceso_con_linea_inexistente_nombra_el_suceso_en_el_mensaje(api: Any) -> None:
+    res = lab(
+        api,
+        palancas={
+            "sucesos": [
+                {"tipo": "perdida_ventas", "nombre": "Pierdo un cliente", "linea": "no_existe",
+                 "pct": "50", "desde_mes": 4}
+            ]
+        },
+    )  # fmt: skip
+    detail = str(res.json()["detail"])
+    assert res.status_code == 422 and "Pierdo un cliente" in detail and "no existe" in detail
+
+
+def test_otro_cliente_no_calcula_el_laboratorio_de_la_empresa_del_primero(
+    api: Any, auth_headers: dict[str, str]
+) -> None:
+    book, client, _ = api
+    with book.engine.begin() as conn:
+        other = str(
+            conn.execute(
+                text("INSERT INTO tenants (slug, name) VALUES ('otro2', 'Otro 2') RETURNING id")
+            ).scalar_one()
+        )
+    res = client.post(LAB, headers={**auth_headers, "X-Tenant-Id": other}, json={"empresa": 1})
+    assert res.status_code == 404
