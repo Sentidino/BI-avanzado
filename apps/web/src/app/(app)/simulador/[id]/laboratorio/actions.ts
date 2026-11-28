@@ -14,6 +14,7 @@ const input = z.object({
   id: z.number().int().positive(),
   // El motor valida cada palanca y su rango; aquí solo se acota el tamaño de lo que se acepta.
   palancas: z.record(z.string(), z.unknown()),
+  guardado: z.boolean().default(false),
 });
 
 /**
@@ -29,7 +30,7 @@ export async function runLabAction(raw: unknown): Promise<LabResult> {
     // Sin el módulo (o con ámbito de cartera comercial) no hay laboratorio, y se dice sin romper la página.
     await requireModuleData("simulador");
     const user = await getCurrentUser();
-    return { ok: true, data: await getSimLab(user.tenantId, user.id, parsed.data.id, parsed.data.palancas) };
+    return { ok: true, data: await getSimLab(user.tenantId, user.id, parsed.data.id, parsed.data.palancas, parsed.data.guardado) };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, error: error.message };
     return { ok: false, error: `No se ha podido calcular el escenario (${failureCause(error)}).` };

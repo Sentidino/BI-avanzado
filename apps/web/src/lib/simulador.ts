@@ -4,6 +4,7 @@ import { engineFetch, EngineError } from "@/lib/engine";
 import { requireModuleData } from "@/lib/scope";
 import { requireRole } from "@/lib/session";
 import { labSchema, type Lab } from "@/lib/simulador-lab";
+import { contentSchema, previewSchema, referenceSchema, type Preview, type PlanContentResponse, type Reference } from "@/lib/simulador-wizard";
 import {
   planDetailSchema,
   planListSchema,
@@ -81,11 +82,62 @@ export async function deleteSimPlan(tenantId: string, userId: string, id: number
  * el escenario con las palancas y lo que explica la diferencia. Se comprueba antes que el plan es
  * visible para quien lo pide (para los demás no existe) y que parte de una empresa de Odoo.
  */
-export async function getSimLab(tenantId: string, userId: string, id: number, palancas: Record<string, unknown>): Promise<Lab> {
+export async function getSimLab(
+  tenantId: string,
+  userId: string,
+  id: number,
+  palancas: Record<string, unknown>,
+  saved = false,
+): Promise<Lab> {
   const plan = await getSimPlan(tenantId, userId, id);
+  if (saved) {
+    // El plan que el usuario ha rellenado en el asistente (puede no tener empresa de Odoo).
+    const body = { plan_id: id, user_id: userId, palancas };
+    return parse(labSchema, await engineFetch("/simulador/laboratorio", { tenantId, method: "POST", body }), "el laboratorio");
+  }
   if (plan.origen !== "odoo" || !plan.empresa) {
-    throw new EngineError("invalid", "El laboratorio parte de los datos de Odoo. Este plan se creó desde cero: crea uno a partir de Odoo para probarlo.");
+    throw new EngineError("invalid", "Este plan se creó desde cero y todavía no tiene contenido: rellénalo con el asistente para probar escenarios.");
   }
   const body = { empresa: plan.empresa.id, horizonte: plan.horizonte, palancas };
   return parse(labSchema, await engineFetch("/simulador/laboratorio", { tenantId, method: "POST", body }), "el laboratorio");
+}
+
+// ------------------------------------------------------------------------------------ asistente
+
+/** Lo que el asistente ha rellenado en el plan, con el origen de cada valor y los avisos. */
+export async function getSimContent(tenantId: string, userId: string, id: number): Promise<PlanContentResponse> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId });
+  return parse(contentSchema, await engineFetch(`/simulador/planes/${id}/contenido?${params}`, { tenantId }), "el contenido del plan");
+}
+
+export async function saveSimContent(
+  tenantId: string,
+  userId: string,
+  id: number,
+  content: { revision: number; plan: Record<string, unknown>; origenes: Record<string, string>; pasos: number[] },
+): Promise<PlanContentResponse> {
+  await requireModuleData("simulador");
+  return parse(contentSchema, await engineFetch(`/simulador/planes/${id}/contenido`, { tenantId, method: "PUT", body: { ...content, user_id: userId } }), "el contenido del plan");
+}
+
+export async function fillSimContentFromOdoo(tenantId: string, userId: string, id: number, revision: number, replace: boolean): Promise<PlanContentResponse> {
+  await requireModuleData("simulador");
+  const body = { user_id: userId, revision, reemplazar: replace };
+  return parse(contentSchema, await engineFetch(`/simulador/planes/${id}/contenido/desde-odoo`, { tenantId, method: "POST", body }), "el contenido del plan");
+}
+
+/** Lo real de los últimos 12 meses con el periodo del plan (solo planes a partir de Odoo). */
+export async function getSimReference(tenantId: string, userId: string, id: number): Promise<Reference> {
+  await requireModuleData("simulador");
+  const params = new URLSearchParams({ usuario: userId });
+  return parse(referenceSchema, await engineFetch(`/simulador/planes/${id}/referencia?${params}`, { tenantId }), "los datos reales");
+}
+
+/** Simula el plan que se está rellenando, sin guardarlo, y pide sus avisos de coherencia. */
+export async function previewSimPlan(tenantId: string, plan: Record<string, unknown>, referencia: Record<string, unknown> | null): Promise<Preview> {
+  await requireModuleData("simulador");
+  const simulacion = await engineFetch("/simulador/simular", { tenantId, method: "POST", body: { plan, palancas: {} } });
+  const coherencia = await engineFetch("/simulador/coherencia", { tenantId, method: "POST", body: { plan, ...(referencia ? { referencia } : {}) } });
+  return parse(previewSchema, { simulacion, coherencia }, "la simulación del plan");
 }
