@@ -1052,6 +1052,75 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("link", { name: "Probar escenarios en el laboratorio" }).click();
   await elena.waitForURL(/\/laboratorio$/);
   await expect(elena.getByText("Parte del plan que has rellenado en el asistente").first()).toBeVisible();
+
+  // Escenarios guardados: guardar con nombre, crear los tres rápidos, comparar, abrir y borrar.
+  const panel = elena.getByRole("region", { name: "Escenarios guardados" }).filter({ visible: true });
+  const price = elena.getByLabel("Precio de venta: valor exacto en %").filter({ visible: true });
+  await expect(panel.getByText("Todavía no hay escenarios guardados en este plan.")).toBeVisible();
+  // Sin palancas movidas no hay nada que guardar, y se dice por qué.
+  await expect(panel.getByRole("button", { name: "Guardar este escenario" })).toBeDisabled();
+  await expect(panel.getByText(/Mueve alguna palanca para guardar/)).toBeVisible();
+  await price.fill("10");
+  await expect(elena.getByText(/El resultado del periodo (pasa de|se queda)/).filter({ visible: true })).toBeVisible();
+  await panel.getByLabel("Nombre del escenario").fill("Subida de precios");
+  await panel.getByRole("button", { name: "Guardar este escenario" }).click();
+  await expect(panel.getByText("Escenario «Subida de precios» guardado.")).toBeVisible();
+  const saved = panel.getByRole("list", { name: "Escenarios guardados" });
+  await expect(saved.getByRole("heading", { name: "Subida de precios" })).toBeVisible();
+  await expect(saved).toContainText("Precio +10,0 %");
+  await expect(saved).toContainText("Resultado al guardarlo:");
+  // Un nombre repetido lo rechaza el motor con su mensaje y no guarda nada.
+  await panel.getByLabel("Nombre del escenario").fill("subida de PRECIOS");
+  await panel.getByRole("button", { name: "Guardar este escenario" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Ya hay un escenario con ese nombre en este plan.");
+  await expect(saved.getByRole("heading", { name: /precios/i })).toHaveCount(1);
+  // Los tres rápidos, con un margen que se valida.
+  await panel.getByText("Crear prudente, base y optimista").click();
+  await panel.getByLabel("Margen de volumen (%)").fill("80");
+  await panel.getByRole("button", { name: "Crear los tres" }).click();
+  await expect(panel.getByRole("alert")).toContainText("El margen tiene que estar entre el 1 % y el 50 %.");
+  await panel.getByLabel("Margen de volumen (%)").fill("10");
+  await panel.getByRole("button", { name: "Crear los tres" }).click();
+  await expect(panel.getByText("Creados Prudente, Base y Optimista.")).toBeVisible();
+  for (const name of ["Prudente", "Base", "Optimista"]) await expect(saved.getByRole("heading", { name })).toBeVisible();
+  await expect(saved).toContainText("Volumen \u221210,0 %");
+  await expect(saved).toContainText("Volumen +10,0 %");
+  await expect(saved).toContainText("Sin tocar nada: es el plan tal cual");
+  // Comparar: la primera marcada es la referencia y las diferencias salen del motor.
+  await expect(panel.getByRole("button", { name: /^Comparar escenarios \(0\)/ })).toBeDisabled();
+  await panel.getByLabel("Comparar «Prudente»").check();
+  await expect(panel.getByRole("button", { name: /^Comparar escenarios \(1\)/ })).toBeDisabled();
+  await panel.getByLabel("Comparar «Optimista»").check();
+  await panel.getByRole("button", { name: /^Comparar escenarios \(2\)/ }).click();
+  const comparison = panel.getByRole("table");
+  await expect(comparison).toBeVisible();
+  await expect(comparison.getByRole("columnheader", { name: /^Prudente/ })).toContainText("Referencia");
+  await expect(comparison.getByRole("columnheader", { name: /^Optimista/ })).toBeVisible();
+  for (const row of ["Ventas del periodo", "Resultado del periodo", "Caja mínima", "Caja al final", "Meses sin caja"]) await expect(comparison.getByRole("rowheader", { name: row })).toBeVisible();
+  await expect(comparison.getByRole("row", { name: /^Ventas del periodo/ })).toContainText("más que la referencia");
+  // Con tres marcados no se puede añadir un cuarto.
+  await panel.getByLabel("Comparar «Base»").check();
+  await expect(panel.getByLabel("Comparar «Subida de precios»")).toBeDisabled();
+  await panel.getByLabel("Comparar «Base»").uncheck();
+  // Abrir un escenario carga sus palancas en el laboratorio.
+  await elena.getByRole("button", { name: "Todo al plan" }).filter({ visible: true }).click();
+  await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Abrir «Subida de precios» en el laboratorio" }).click();
+  await expect(panel.getByText(/Abierto «Subida de precios» en el laboratorio/)).toBeVisible();
+  await expect(price).toHaveValue(/^10/);
+  // Borrar pide confirmación; cancelar no borra y confirmar sí.
+  await panel.getByRole("button", { name: "Borrar «Base»" }).click();
+  await panel.getByRole("button", { name: "Cancelar" }).click();
+  await expect(saved.getByRole("heading", { name: "Base" })).toBeVisible();
+  await panel.getByRole("button", { name: "Borrar «Base»" }).click();
+  await panel.getByRole("button", { name: "Sí, borrar" }).click();
+  await expect(panel.getByText("Escenario «Base» borrado.")).toBeVisible();
+  await expect(saved.getByRole("heading", { name: "Base" })).toHaveCount(0);
+  // Persisten al recargar (sin palancas movidas, para que no salte el aviso de salida).
+  await elena.getByRole("button", { name: "Todo al plan" }).filter({ visible: true }).click();
+  await elena.reload();
+  await expect(elena.getByRole("region", { name: "Escenarios guardados" }).getByRole("heading", { name: "Subida de precios" })).toBeVisible();
+  await expect(elena.getByRole("region", { name: "Escenarios guardados" }).getByText("3 de 20")).toBeVisible();
   await elena.goto(planUrl);
 
   // Es privado: la administradora no lo ve en su lista ni entrando por la dirección.
