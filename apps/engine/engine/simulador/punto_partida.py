@@ -233,6 +233,15 @@ def _monthly_by_line(db: Session, params: dict[str, Any]) -> dict[str, dict[str,
     return result
 
 
+def real_by_month(
+    db: Session, tenant: uuid.UUID, company: int, start: date, cut: date
+) -> dict[str, dict[str, Decimal]]:
+    """Lo real de cada línea del informe, mes a mes, entre `start` y `cut` (ambos incluidos), con
+    el signo de la línea. Es la misma lectura del libro publicado con la que se construye el punto
+    de partida, así que las desviaciones de un presupuesto cuadran con él y con el informe."""
+    return _monthly_by_line(db, {"t": tenant, "c": company, "start": start, "cut": cut})
+
+
 def _balances(db: Session, params: dict[str, Any]) -> dict[str | None, Decimal]:
     rows = db.execute(
         text(

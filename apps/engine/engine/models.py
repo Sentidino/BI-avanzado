@@ -1747,6 +1747,42 @@ class SimScenario(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SimBudget(Base):
+    """Presupuesto aprobado: copia congelada de un plan del simulador.
+
+    El plan tal como estaba y lo que simulaba mes a mes, con los importes como texto decimal. Las
+    desviaciones se miden contra esta copia, nunca contra el plan ni contra una simulación nueva.
+    """
+
+    __tablename__ = "sim_budgets"
+    __table_args__ = (
+        CheckConstraint("mes_inicio BETWEEN 1 AND 12", name="ck_sim_budgets_mes"),
+        CheckConstraint("horizonte BETWEEN 1 AND 36", name="ck_sim_budgets_horizonte"),
+        Index("ix_sim_budgets_empresa", "tenant_id", "empresa", "anio"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    plan_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("sim_plans.id", ondelete="CASCADE"), unique=True
+    )
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    empresa: Mapped[int] = mapped_column(Integer)
+    anio: Mapped[int] = mapped_column(Integer)
+    mes_inicio: Mapped[int] = mapped_column(Integer)
+    horizonte: Mapped[int] = mapped_column(Integer)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    resultado: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    huella: Mapped[str] = mapped_column(String(64))
+
+
 class SimPlanEvent(Base):
     """Registro de cambios de un plan del simulador."""
 
