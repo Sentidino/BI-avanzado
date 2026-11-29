@@ -213,7 +213,10 @@ MODELS: tuple[ModelSpec, ...] = (
         _f(
             "name:text date:date amount:money unit_amount:number account_id:m2o partner_id:m2o "
             "general_account_id:m2o move_line_id:m2o product_id:m2o currency_id:m2o "
-            "category:text"
+            "category:text "
+            # Proyectos (hr_timesheet y sale_timesheet): a qué proyecto y tarea va cada parte de
+            # horas, de quién es y qué línea de pedido lo factura.
+            "project_id:m2o task_id:m2o employee_id:m2o_named so_line:m2o"
         ),
         page_size=2000,
     ),
@@ -231,7 +234,9 @@ MODELS: tuple[ModelSpec, ...] = (
             # Suscripciones (Odoo 19 y 20): una suscripción es un pedido de venta marcado como
             # tal. Estado: 1_draft, 2_renewal, 3_progress, 4_paused, 5_renewed, 6_churn, 7_upsell.
             "is_subscription:bool subscription_state:text plan_id:m2o_named "
-            "recurring_monthly:money next_invoice_date:date start_date:date end_date:date"
+            "recurring_monthly:money next_invoice_date:date start_date:date end_date:date "
+            # Proyectos (sale_project): el proyecto al que se vincula el pedido.
+            "project_id:m2o"
         ),
     ),
     ModelSpec(
@@ -243,9 +248,51 @@ MODELS: tuple[ModelSpec, ...] = (
             "qty_delivered:number qty_invoiced:number price_unit:money discount:number "
             "price_subtotal:money price_total:money purchase_price:money margin:money "
             "state:text currency_id:m2o salesman_id:m2o_named order_partner_id:m2o "
-            "display_type:text"
+            "display_type:text "
+            # Proyectos (sale_project): proyecto y tarea de la línea, y su reparto analítico.
+            "project_id:m2o task_id:m2o analytic_distribution:json"
         ),
         page_size=2000,
+    ),
+    # Proyectos (Odoo 19 y 20, módulos project, hr_timesheet y sale_project): solo lectura.
+    # Nombres contrastados con el código de la rama 19.0 de Odoo; lo que no exista queda a NULL.
+    # Las horas realizadas no se copian del proyecto (Odoo no las guarda): se suman de los partes.
+    ModelSpec(
+        "project.project",
+        "project",
+        "Proyectos",
+        _f(
+            "name:text active:bool partner_id:m2o_named account_id:m2o user_id:m2o_named "
+            "date_start:date date:date stage_id:m2o_named last_update_status:text "
+            "last_update_id:m2o allocated_hours:number sale_line_id:m2o "
+            "reinvoiced_sale_order_id:m2o is_template:bool allow_timesheets:bool "
+            "allow_billable:bool"
+        ),
+    ),
+    ModelSpec(
+        "project.milestone",
+        "project",
+        "Hitos de proyecto",
+        _f("name:text project_id:m2o deadline:date is_reached:bool reached_date:date"),
+    ),
+    ModelSpec(
+        "project.task",
+        "project",
+        "Tareas de proyecto",
+        _f(
+            "name:text active:bool project_id:m2o stage_id:m2o_named state:text "
+            "allocated_hours:number effective_hours:number remaining_hours:number "
+            "total_hours_spent:number progress:number overtime:number date_deadline:datetime "
+            "date_end:datetime partner_id:m2o parent_id:m2o milestone_id:m2o sale_line_id:m2o "
+            "user_ids:m2m"
+        ),
+        page_size=2000,
+    ),
+    ModelSpec(
+        "project.update",
+        "project",
+        "Actualizaciones de proyecto",
+        _f("name:text project_id:m2o status:text progress:int date:date user_id:m2o_named"),
     ),
     ModelSpec(
         "purchase.order",
@@ -265,7 +312,9 @@ MODELS: tuple[ModelSpec, ...] = (
         _f(
             "order_id:m2o product_id:m2o name:text product_qty:number qty_received:number "
             "qty_invoiced:number price_unit:money price_subtotal:money price_total:money "
-            "date_planned:datetime state:text currency_id:m2o partner_id:m2o display_type:text"
+            "date_planned:datetime state:text currency_id:m2o partner_id:m2o display_type:text "
+            # Proyectos: reparto analítico de la compra, para lo comprometido por proyecto.
+            "analytic_distribution:json"
         ),
         page_size=2000,
     ),

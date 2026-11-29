@@ -581,3 +581,86 @@ def test_la_especificacion_cubre_los_modelos_del_plan() -> None:
         for field in spec.fields:
             if field.name in {"debit", "credit", "balance", "amount_total", "price_subtotal"}:
                 assert field.kind == "money", f"{spec.model}.{field.name}"
+
+
+def test_proyectos_tareas_hitos_y_partes_de_horas(api: TestClient, migrated_db: Engine) -> None:
+    """PRO-1: el proyecto con su cliente y su cuenta analítica, sus tareas, hitos y actualización,
+    los partes de horas con su proyecto y tarea, y el pedido de venta vinculado."""
+    result = sync(api)
+    assert result["status"]["runs"][0]["status"] == "correcta"
+    assert models(result)["project.task"]["rows"] == 3
+    with migrated_db.connect() as conn:
+        project = conn.execute(
+            text(
+                "SELECT name, partner_id, partner_id_name, account_id, user_id_name, date_start, "
+                "date, stage_id_name, last_update_status, allocated_hours "
+                "FROM raw.project_project WHERE odoo_id = 1"
+            )
+        ).one()
+        tasks = conn.execute(
+            text(
+                "SELECT name, state, allocated_hours, effective_hours, progress, milestone_id, "
+                "user_ids FROM raw.project_task ORDER BY odoo_id"
+            )
+        ).all()
+        milestones = conn.execute(
+            text(
+                "SELECT name, deadline, is_reached, reached_date FROM raw.project_milestone "
+                "ORDER BY odoo_id"
+            )
+        ).all()
+        update = conn.execute(
+            text("SELECT status, progress, date FROM raw.project_update WHERE odoo_id = 1")
+        ).one()
+        hours = conn.execute(
+            text(
+                "SELECT project_id, task_id, sum(unit_amount), sum(amount), max(employee_id_name) "
+                "FROM raw.account_analytic_line GROUP BY 1, 2 ORDER BY 2"
+            )
+        ).all()
+        order_project = conn.execute(
+            text("SELECT project_id FROM raw.sale_order WHERE odoo_id = 1")
+        ).scalar_one()
+    assert project[:5] == ("Proyecto A", 10, "Cliente Uno", 7, "Usuario BI")
+    assert (project[5].isoformat(), project[6].isoformat()) == ("2026-01-10", "2026-03-31")
+    assert project[7:9] == ("En curso", "at_risk")
+    assert project[9] == Decimal("40")
+    assert [(t[0], t[1], t[2], t[3], t[4]) for t in tasks] == [
+        ("Análisis", "1_done", Decimal("16"), Decimal("20"), Decimal("125")),
+        ("Desarrollo", "01_in_progress", Decimal("20"), Decimal("6"), Decimal("30")),
+        ("Pruebas", "01_in_progress", Decimal("4"), Decimal("0"), Decimal("0")),
+    ]
+    assert [t[5] for t in tasks] == [1, 2, 2]
+    assert tasks[0][6] == [7] and tasks[2][6] == []
+    assert [(m[0], m[1].isoformat(), m[2]) for m in milestones] == [
+        ("Diseño", "2026-01-31", True),
+        ("Entrega", "2026-03-15", False),
+    ]
+    assert milestones[0][3].isoformat() == "2026-01-29" and milestones[1][3] is None
+    assert (update[0], update[1], update[2].isoformat()) == ("at_risk", 45, "2026-02-20")
+    # Partes de horas: 20 h en la tarea 1 y 6 h en la 2, con su coste valorado en negativo.
+    assert [(h[0], h[1], h[2], h[3], h[4]) for h in hours] == [
+        (1, 1, Decimal("20"), Decimal("-600"), "Empleada Uno"),
+        (1, 2, Decimal("6"), Decimal("-180"), "Empleada Uno"),
+    ]
+    assert order_project == 1
+
+
+def test_un_odoo_sin_el_modulo_de_proyectos_sincroniza_igual(
+    client: TestClient, tenant: str, auth_headers: dict[str, str], migrated_db: Engine
+) -> None:
+    """Sin el módulo instalado los modelos no existen: la sincronización termina y no copia nada."""
+    data = accounting_models()
+    for model in ("project.project", "project.task", "project.milestone", "project.update"):
+        del data[model]
+    fake = FakeOdoo(models=data)
+    client.app.dependency_overrides[get_client_factory] = lambda: fake.factory  # type: ignore[attr-defined]
+    client.headers.update({**auth_headers, "X-Tenant-Id": tenant})
+    try:
+        assert client.put("/odoo/connection", json=FORM).json()["ok"] is True
+        result = sync(client)
+        assert result["status"]["runs"][0]["status"] in ("correcta", "con_avisos")
+        assert scalar(migrated_db, "SELECT count(*) FROM raw.project_project") == 0
+        assert scalar(migrated_db, "SELECT count(*) FROM raw.account_move_line") > 0
+    finally:
+        client.app.dependency_overrides.clear()  # type: ignore[attr-defined]

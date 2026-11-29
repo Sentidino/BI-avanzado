@@ -148,6 +148,8 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
             currency_rate=1.0,
             amount_untaxed=100.1,
             amount_total=121.12,
+            # El pedido es la venta del proyecto (sale_project).
+            project_id=[1, "Proyecto A"],
             # Suscripción en curso (Odoo 19): el pedido es el contrato.
             is_subscription=True,
             subscription_state="3_progress",
@@ -318,7 +320,123 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
         ],
         "account.journal": journals,
         "account.analytic.account": [rec(id=7, name="Proyecto A", plan_id=[1, "Proyectos"])],
-        "account.analytic.line": [],
+        # Partes de horas del proyecto (hr_timesheet): coste ya valorado y con signo negativo.
+        "account.analytic.line": [
+            rec(
+                id=n,
+                name=f"Parte {n}",
+                date=day,
+                amount=-hours * 30.0,
+                unit_amount=hours,
+                account_id=[7, "Proyecto A"],
+                project_id=[1, "Proyecto A"],
+                task_id=[task, f"Tarea {task}"],
+                employee_id=[3, "Empleada Uno"],
+                category="other",
+                company_id=[1, "Empresa Demo"],
+            )
+            for n, (day, hours, task) in enumerate(
+                [("2026-01-20", 8.0, 1), ("2026-02-05", 12.0, 1), ("2026-02-18", 6.0, 2)], start=1
+            )
+        ],
+        # Proyecto de Cliente Uno, con su cuenta analítica, tareas, hitos y una actualización.
+        "project.project": [
+            rec(
+                id=1,
+                name="Proyecto A",
+                active=True,
+                partner_id=[10, "Cliente Uno"],
+                account_id=[7, "Proyecto A"],
+                user_id=[7, "Usuario BI"],
+                date_start="2026-01-10",
+                date="2026-03-31",
+                stage_id=[2, "En curso"],
+                last_update_status="at_risk",
+                last_update_id=[1, "Semana 6"],
+                allocated_hours=40.0,
+                is_template=False,
+                allow_timesheets=True,
+                company_id=[1, "Empresa Demo"],
+            )
+        ],
+        "project.milestone": [
+            rec(
+                id=1,
+                name="Diseño",
+                project_id=[1, "Proyecto A"],
+                deadline="2026-01-31",
+                is_reached=True,
+                reached_date="2026-01-29",
+            ),
+            rec(
+                id=2,
+                name="Entrega",
+                project_id=[1, "Proyecto A"],
+                deadline="2026-03-15",
+                is_reached=False,
+            ),
+        ],
+        "project.task": [
+            rec(
+                id=1,
+                name="Análisis",
+                active=True,
+                project_id=[1, "Proyecto A"],
+                stage_id=[3, "Hecho"],
+                state="1_done",
+                allocated_hours=16.0,
+                effective_hours=20.0,
+                remaining_hours=-4.0,
+                progress=125.0,
+                overtime=4.0,
+                date_deadline="2026-02-10 17:00:00",
+                milestone_id=[1, "Diseño"],
+                user_ids=[7],
+            ),
+            rec(
+                id=2,
+                name="Desarrollo",
+                active=True,
+                project_id=[1, "Proyecto A"],
+                stage_id=[2, "En curso"],
+                state="01_in_progress",
+                allocated_hours=20.0,
+                effective_hours=6.0,
+                remaining_hours=14.0,
+                progress=30.0,
+                overtime=0.0,
+                date_deadline="2026-03-10 17:00:00",
+                milestone_id=[2, "Entrega"],
+                user_ids=[7],
+            ),
+            rec(
+                id=3,
+                name="Pruebas",
+                active=True,
+                project_id=[1, "Proyecto A"],
+                stage_id=[1, "Por hacer"],
+                state="01_in_progress",
+                allocated_hours=4.0,
+                effective_hours=0.0,
+                remaining_hours=4.0,
+                progress=0.0,
+                overtime=0.0,
+                date_deadline="2026-03-14 17:00:00",
+                milestone_id=[2, "Entrega"],
+                user_ids=[],
+            ),
+        ],
+        "project.update": [
+            rec(
+                id=1,
+                name="Semana 6",
+                project_id=[1, "Proyecto A"],
+                status="at_risk",
+                progress=45,
+                date="2026-02-20",
+                user_id=[7, "Usuario BI"],
+            ),
+        ],
         "account.bank.statement.line": [
             rec(
                 id=900,
