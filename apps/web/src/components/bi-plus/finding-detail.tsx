@@ -51,16 +51,18 @@ function List({ items, empty }: { items: string[]; empty: string }) {
 const money = (value: string | null) => (value === null ? "No evaluable" : formatEurosExact(value));
 
 /** Ficha de un hallazgo: qué es, de dónde sale, cuánto importa y cómo se cierra. */
-export function FindingDetail({ finding }: { finding: Finding }) {
+export function FindingDetail({ finding, asPageTitle = false }: { finding: Finding; asPageTitle?: boolean }) {
+  // En su propia página el título del hallazgo es el título de la página (h1); incrustado en otra, h2.
+  const Title = asPageTitle ? "h1" : "h2";
   return (
     <article aria-labelledby={`hallazgo-${finding.id}`} className="grid gap-6 rounded-xl border bg-card p-5 sm:p-6">
       <header className="grid gap-3">
         <p className="text-[13px] text-muted-foreground">
           {finding.regla} · {finding.reglaNombre} · {finding.empresa}
         </p>
-        <h2 id={`hallazgo-${finding.id}`} className="text-xl font-semibold tracking-tight">
+        <Title id={`hallazgo-${finding.id}`} className="text-xl font-semibold tracking-tight">
           {finding.titulo}
-        </h2>
+        </Title>
         <div className="flex flex-wrap gap-2">
           <NatureBadge nature={finding.naturaleza} />
           <SeverityBadge severity={finding.severidad} />

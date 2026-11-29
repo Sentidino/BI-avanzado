@@ -273,7 +273,7 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   const finding = page.getByRole("table", { name: "Hallazgos de la auditoría contable" }).getByRole("link").first();
   // El dato de prueba deja al menos un hallazgo: se abre su ficha, se asigna y se pasa a revisión.
   await finding.click();
-  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await page.getByRole("combobox", { name: "Responsable" }).selectOption({ index: 1 });
   await page.getByLabel("Vence", { exact: true }).fill("2026-12-31");
   await page.getByRole("button", { name: "Guardar asignación" }).click();
@@ -337,12 +337,12 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   };
   await createAction("Renegociar proveedor", "60.000");
   // Ejemplo de la especificación: 60.000 al año, 15.000 de coste inicial y efecto desde julio.
-  await expect(page.getByRole("heading", { level: 2, name: "Renegociar proveedor" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Renegociar proveedor" })).toBeVisible();
   await expect(page.getByText("Neto del primer año", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("15.000,00 €");
   await expect(page.getByText("Bruto del primer año (6 meses)", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("30.000,00 €");
   await page.goto("/bi-plus/plan");
   await createAction("Cambiar de proveedor", "40.000");
-  await expect(page.getByRole("heading", { level: 2, name: "Cambiar de proveedor" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Cambiar de proveedor" })).toBeVisible();
   await page.goto("/bi-plus/plan");
   await expect(page.getByText("Acciones que no se suman por compartir base de ahorro")).toBeVisible();
   await page.getByRole("link", { name: "Renegociar proveedor" }).first().click();
@@ -544,7 +544,7 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(owner.getByRole("link", { name: "Ya está en el plan de mejora" })).toBeVisible();
   await owner.getByRole("link", { name: "Ya está en el plan de mejora" }).click();
   await expect(page).toHaveURL(/\/bi-plus\/plan\/\d+$/);
-  await expect(page.getByRole("heading", { level: 2 }).first()).toContainText("Asignar responsable a los hallazgos que no lo tienen");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toContainText("Asignar responsable a los hallazgos que no lo tienen");
   await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   // Plantillas de informe de BI+ (07b): se crean desde Ajustes y se abren con su contexto y sus límites.
   await page.goto("/ajustes/informes");
@@ -943,6 +943,62 @@ test("personalizar: cada usuario ordena y oculta bloques y fija elementos en Mi 
   await expect(page.getByRole("heading", { name: "Contexto y corte" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Fijar/ })).toHaveCount(0);
   await page.context().storageState({ path: ADMIN_SESSION });
+});
+
+test("BI+: calidad de todas las pantallas (accesibilidad, claro y oscuro y 390 px)", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: ADMIN_SESSION });
+  const page = await context.newPage();
+  const errors = collectErrors(page);
+  const quality: string[] = [];
+  const routes = [
+    "/bi-plus",
+    "/bi-plus/situacion",
+    "/bi-plus/recomendaciones",
+    "/bi-plus/hallazgos",
+    "/bi-plus/diagnostico",
+    "/bi-plus/plan",
+    "/bi-plus/plan/nueva",
+    "/bi-plus/escenarios",
+    "/bi-plus/escenarios/comparar",
+    "/bi-plus/fiscalidad",
+    "/bi-plus/fiscalidad/parametros",
+    "/bi-plus/fiscalidad/declaraciones",
+    "/bi-plus/fiscalidad/deuda",
+    `/bi-plus/fiscalidad/sociedades?ejercicio=${new Date().getFullYear()}`,
+    "/ajustes/auditoria-contable",
+  ];
+  // Pantallas de detalle: se entra por el primer enlace de su listado, si hay datos.
+  const details = [
+    { list: "/bi-plus/hallazgos", link: /\/bi-plus\/hallazgos\/\d+$/ },
+    { list: "/bi-plus/plan", link: /\/bi-plus\/plan\/\d+$/ },
+    { list: "/bi-plus/escenarios", link: /\/bi-plus\/escenarios\/\d+$/ },
+  ];
+  // Cada pantalla debe tener su título de página (h1): si falta, se anota como fallo de calidad.
+  const settle = async (where: string) => {
+    await page.waitForLoadState("networkidle");
+    const title = page.getByRole("heading", { level: 1 }).filter({ visible: true }).first();
+    if (!(await title.waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false))) quality.push(`${where}: sin título de página (h1)`);
+  };
+  for (const route of routes) {
+    await page.goto(route);
+    await settle(route);
+    quality.push(...(await audit(page, route, { dark: true })));
+  }
+  for (const detail of details) {
+    await page.goto(detail.list);
+    await settle(detail.list);
+    const href = await page.locator("a[href]").evaluateAll(
+      (links, source) => (links as HTMLAnchorElement[]).map((a) => a.getAttribute("href") ?? "").find((h) => new RegExp(source).test(h)) ?? null,
+      detail.link.source,
+    );
+    if (!href) continue;
+    await page.goto(href);
+    await settle(href);
+    quality.push(...(await audit(page, href, { dark: true })));
+  }
+  expect(quality, "calidad de BI+: accesibilidad, claro y oscuro y 390 px").toEqual([]);
+  expect(errors).toEqual([]);
+  await context.close();
 });
 
 test("simulador: se activa persona a persona y cada plan es de quien lo crea", async ({ browser }) => {
