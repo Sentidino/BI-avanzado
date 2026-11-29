@@ -31,7 +31,8 @@ export const runSchema = z.object({
   id: z.number(),
   estado: z.string(),
   corte: z.string(),
-  sincronizacion_id: z.number(),
+  // Null si la sincronización ya no existe (por ejemplo, tras borrar la copia de Odoo).
+  sincronizacion_id: z.number().nullable(),
   version_catalogo: z.number(),
   version_reglas: z.string(),
   iniciado: z.string(),

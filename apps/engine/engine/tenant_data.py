@@ -36,6 +36,10 @@ ODOO_DERIVED_TABLES = (
     "account_lines",
     "forecasts",
     "pipeline_snapshots",
+    # La revisión de BI+ y sus hallazgos se calcularon con la copia borrada (sus evidencias y
+    # su historial caen en cascada); la siguiente revisión los vuelve a calcular.
+    "audit_findings",
+    "audit_runs",
 )
 RESET_CONFIRMATION = "BORRAR"
 

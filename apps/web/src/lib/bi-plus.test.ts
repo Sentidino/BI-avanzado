@@ -117,6 +117,8 @@ describe("ejecución de los controles", () => {
       cobertura: { total: 116, ejecutados: 1, conformes: 1, incidencias: 0, revision: 0, sin_resultado: 115 },
     };
     expect(runSchema.safeParse(run).success).toBe(true);
+    // Tras borrar la copia de Odoo, la revisión puede quedarse sin su sincronización.
+    expect(runSchema.safeParse({ ...run, sincronizacion_id: null }).success).toBe(true);
     expect(runSchema.safeParse({ ...run, resultados: [{ ...run.resultados[0], estado: "no_disponible" }] }).success).toBe(false);
   });
 });

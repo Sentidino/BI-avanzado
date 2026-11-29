@@ -410,3 +410,29 @@ def test_un_control_por_periodos_abre_un_hallazgo_por_periodo(db: tuple[Engine, 
             text("SELECT huella FROM audit_findings WHERE regla = 'F04' ORDER BY huella")
         ).all()
     assert [r[0] for r in rows] == ["F04|1|303|2026-T2", "F04|1|303|2026-T3"]
+
+
+def test_borrar_la_copia_de_odoo_deja_bi_plus_sin_revision_vieja(
+    db: tuple[Engine, str], client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Tras empezar de cero, la revisión y los hallazgos del Odoo anterior no deben quedar."""
+    from engine.tenant_data import reset_odoo_copy
+
+    engine, tenant = db
+    load_ledger(engine, tenant)
+    unbalanced(engine, tenant)
+    sync(engine, tenant)
+    run(engine, tenant)
+    with Session(engine) as session:
+        reset_odoo_copy(session, uuid.UUID(tenant))
+        session.commit()
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT count(*) FROM audit_runs")).scalar_one() == 0
+        assert conn.execute(text("SELECT count(*) FROM audit_findings")).scalar_one() == 0
+        assert conn.execute(text("SELECT count(*) FROM audit_finding_events")).scalar_one() == 0
+    body = client.get(
+        "/bi-plus/ejecuciones/ultima", headers={**auth_headers, "X-Tenant-Id": tenant}
+    ).json()
+    assert body["ejecucion"] is None
+    assert body["corte"]["sincronizacion_id"] is None
+    assert body["hallazgos"]["pendientes"] == 0
