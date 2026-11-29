@@ -1835,3 +1835,25 @@ class ProjectBudget(Base):
     otros: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     horas: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     motivo: Mapped[str | None] = mapped_column(String(500))
+
+
+class ProjectSettings(Base):
+    """Umbrales de alerta de los proyectos de un cliente (PRO-4). Sin fila valen los iniciales."""
+
+    __tablename__ = "project_settings"
+    __table_args__ = (
+        CheckConstraint("margen_minimo_pct BETWEEN 0 AND 100", name="ck_project_settings_margen"),
+        CheckConstraint("retraso_dias BETWEEN 0 AND 365", name="ck_project_settings_retraso"),
+        CheckConstraint("sobrecoste_pct BETWEEN 0 AND 500", name="ck_project_settings_sobrecoste"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    margen_minimo_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    retraso_dias: Mapped[int] = mapped_column(Integer)
+    sobrecoste_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
