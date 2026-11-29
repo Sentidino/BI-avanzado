@@ -11,6 +11,7 @@ import { formatDate, formatDecimal, formatEurosExact, formatPercent } from "@/li
 import { belowMargin, indexState, odooStatusLabel, progressMeasures, SEVERITY_ORDER } from "@/lib/project-view";
 import { getProjectDetail, getProjectDeviations, getProjectProgress } from "@/lib/projects";
 import { todayInMadrid } from "@/lib/periods";
+import { hasRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +65,11 @@ export async function ProjectContent({ id }: { id: string }) {
         {project.inicio || project.fin ? <span>{project.inicio ? formatDate(project.inicio) : "—"} → {project.fin ? formatDate(project.fin) : "—"}</span> : null}
         <OdooLink href={project.url_odoo}>Abrir el proyecto en Odoo</OdooLink>
         <OdooLink href={project.url_cuenta_analitica}>Ver su cuenta analítica</OdooLink>
+        {hasRole(user.role, "cliente_admin") ? (
+          <Link href={`/proyectos/${id}/presupuesto`} className="text-primary underline-offset-4 hover:underline">
+            Editar el presupuesto
+          </Link>
+        ) : null}
       </p>
 
       {detail.avisos.map((notice) => (

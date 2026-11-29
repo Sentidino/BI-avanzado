@@ -35,6 +35,7 @@ async function Links() {
       <NavLink href="/ajustes/auditoria-contable">Auditoría contable</NavLink>
       <NavLink href="/ajustes/fiscalidad">Fiscalidad</NavLink>
       <NavLink href="/ajustes/simulador">Simulador</NavLink>
+      <NavLink href="/ajustes/proyectos">Proyectos</NavLink>
       <SentidinoLinks />
       <NavLink href="/ajustes/marca">Marca</NavLink>
       <NavLink href="/ajustes/asistente">Asistente</NavLink>
