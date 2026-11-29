@@ -15,6 +15,7 @@ from engine.routers import (
     crm,
     forecasts,
     odoo,
+    proyectos,
     query,
     reports,
     simulador,
@@ -54,6 +55,7 @@ app.include_router(crm.router, dependencies=protected)
 app.include_router(bi_plus.router, dependencies=protected)
 app.include_router(clientes.router, dependencies=protected)
 app.include_router(simulador.router, dependencies=protected)
+app.include_router(proyectos.router, dependencies=protected)
 
 logger = logging.getLogger(__name__)
 
