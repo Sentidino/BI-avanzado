@@ -40,7 +40,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </AlertDescription>
         </Alert>
       ) : null}
-      <FindingDetail finding={toFinding(data)} />
+      <FindingDetail finding={toFinding(data)} asPageTitle />
       {hasRole(user.role, "cliente_admin") && data.estado !== "cerrado" ? <Assign data={data} tenantId={user.tenantId} /> : null}
       {hasRole(user.role, "cliente_admin") ? (
         <FindingStateForm id={data.id} revision={data.revision} transitions={data.transiciones} closeWithoutReason={data.no_reaparece} />
