@@ -19,6 +19,8 @@ FILES = [
     ENGINE / "reports" / "clientes.py",
     *sorted((ENGINE / "simulador").glob("*.py")),
     ENGINE / "routers" / "simulador.py",
+    *sorted((ENGINE / "proyectos").glob("*.py")),
+    ENGINE / "routers" / "proyectos.py",
 ]
 TENANT_TABLES = {table.name for table in Base.metadata.sorted_tables if "tenant_id" in table.c}
 TABLE_REF = re.compile(r"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:public\.)?([a-z_]+)\b", re.IGNORECASE)
