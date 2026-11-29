@@ -250,10 +250,20 @@ def build_weeks(
 
 class TreasuryForecast:
     def __init__(
-        self, db: Session, tenant_id: uuid.UUID, catalog: Catalog, today: date | None = None
+        self,
+        db: Session,
+        tenant_id: uuid.UUID,
+        catalog: Catalog,
+        today: date | None = None,
+        company: int = 0,
     ) -> None:
         self.db = db
         self.tenant_id = tenant_id
+        # 0 son todas las empresas; otro valor limita la tesorería a esa empresa de Odoo.
+        self.company = company
+        self.scope_filters: tuple[tuple[str, tuple[Any, ...]], ...] = (
+            (("empresa", (company,)),) if company else ()
+        )
         self.evaluator = Evaluator(db, tenant_id, catalog)
         self.today = today or date.today()
         self.warnings: list[str] = []
@@ -261,7 +271,7 @@ class TreasuryForecast:
     # --- Lecturas -------------------------------------------------------------------------
 
     def opening_balance(self) -> Decimal:
-        scope = Scope(Period(self.today.replace(day=1), self.today))
+        scope = Scope(Period(self.today.replace(day=1), self.today), filters=self.scope_filters)
         return self.evaluator.evaluate("tesoreria", scope).get((None, ()), ZERO) or ZERO
 
     def open_invoices(self) -> list[OpenItem]:
@@ -273,8 +283,9 @@ class TreasuryForecast:
                 "LEFT JOIN raw.res_partner p "
                 "       ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
                 "WHERE f.tenant_id = :t AND f.pendiente > 0 AND NOT f.rectificativa"
+                "  AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
             ),
-            {"t": self.tenant_id},
+            {"t": self.tenant_id, "company": self.company or None},
         ).all()
         return [
             OpenItem(
@@ -310,8 +321,14 @@ class TreasuryForecast:
                 "  AND a.account_type IN ('asset_receivable', 'liability_payable') "
                 "  AND l.date_maturity IS NOT NULL AND l.balance <> 0 "
                 "  AND r.pagado >= :since AND r.pagado <= :today"
+                "  AND (CAST(:company AS bigint) IS NULL OR m.company_id = :company)"
             ),
-            {"t": self.tenant_id, "since": since, "today": self.today},
+            {
+                "t": self.tenant_id,
+                "since": since,
+                "today": self.today,
+                "company": self.company or None,
+            },
         ).all()
         result: dict[str, list[tuple[int | None, date, date, Decimal]]] = {
             "venta": [],
@@ -326,7 +343,8 @@ class TreasuryForecast:
     def payroll(self) -> tuple[list[OpenItem], dict[str, Any] | None]:
         current = self.today.replace(day=1)
         period = Period(add_months(current, -PAYROLL_MONTHS), current - timedelta(days=1))
-        total = self.evaluator.evaluate("gastos_personal", Scope(period)).get((None, ()), ZERO)
+        scope = Scope(period, filters=self.scope_filters)
+        total = self.evaluator.evaluate("gastos_personal", scope).get((None, ()), ZERO)
         monthly = ((total or ZERO) / PAYROLL_MONTHS).quantize(CENT)
         if monthly <= 0:
             return [], None
@@ -359,8 +377,14 @@ class TreasuryForecast:
                 "       ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
                 "WHERE f.tenant_id = :t AND NOT f.rectificativa AND f.contacto_id IS NOT NULL "
                 "  AND f.fecha >= :since AND f.fecha <= :today"
+                "  AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
             ),
-            {"t": self.tenant_id, "since": since, "today": self.today},
+            {
+                "t": self.tenant_id,
+                "since": since,
+                "today": self.today,
+                "company": self.company or None,
+            },
         ).all()
         groups: dict[tuple[str, int], dict[str, Any]] = {}
         for kind, contact_id, name, issued, due, total in rows:
@@ -440,8 +464,14 @@ class TreasuryForecast:
                     "  ON c.tenant_id = f.tenant_id AND c.cuenta_id = f.cuenta_id "
                     "WHERE f.tenant_id = :t AND f.fecha BETWEEN :a AND :b "
                     "  AND (c.codigo LIKE '477%' OR c.codigo LIKE '472%')"
+                    "  AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
                 ),
-                {"t": self.tenant_id, "a": start, "b": min(end, self.today)},
+                {
+                    "t": self.tenant_id,
+                    "a": start,
+                    "b": min(end, self.today),
+                    "company": self.company or None,
+                },
             ).scalar_one()
             amount = Decimal(balance)
             partial = end > self.today

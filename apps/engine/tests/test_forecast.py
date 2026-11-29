@@ -252,7 +252,7 @@ def test_api_lee_lo_guardado_y_recalcula_a_peticion(api: TestClient, ledger_db):
         db.commit()
     empty = api.get("/forecasts")
     assert empty.status_code == 200
-    assert empty.json() == {"calculado": None, "series": [], "tesoreria": None}
+    assert empty.json() == {"empresa_id": 0, "calculado": None, "series": [], "tesoreria": None}
 
     done = api.post("/forecasts/recompute")
     assert done.status_code == 200, done.text
@@ -321,3 +321,99 @@ def test_el_retraso_real_sale_de_las_facturas_conciliadas(ledger_db):
             assert average_delays(rows["venta"]).by_contact[10] == 12
         finally:
             db.rollback()
+
+
+# --- Multiempresa: una previsión por empresa ----------------------------------------------
+
+
+def _income(db: Session, tenant: str, company: int) -> dict[str, str]:
+    builder = SeriesBuilder(db, tenant, get_catalog(), today=date(2026, 3, 15), company=company)
+    return {row["mes"]: row["valor"] for row in builder.build(SERIES[0])["historia"]}
+
+
+def test_la_serie_de_una_empresa_solo_cuenta_la_suya(ledger_db):
+    engine, tenant = ledger_db
+    with Session(engine) as db:
+        main, branch, both = _income(db, tenant, 1), _income(db, tenant, 2), _income(db, tenant, 0)
+    # Enero: 1.400 de la empresa 1 y 100 de la filial, 1.500 juntas.
+    assert (main["2026-01-01"], branch["2026-01-01"], both["2026-01-01"]) == (
+        "1400.00", "100.00", "1500.00",
+    )  # fmt: skip
+    # Cada serie empieza en el primer mes con datos de su empresa; mes a mes, las dos suman
+    # exactamente el conjunto: no se pierde ni se duplica nada.
+    assert set(branch) <= set(both) and set(main) <= set(both)
+    for month in both:
+        assert D(main.get(month, "0")) + D(branch.get(month, "0")) == D(both[month])
+
+
+def test_la_tesoreria_de_una_empresa_no_incluye_la_de_la_otra(ledger_db):
+    engine, tenant = ledger_db
+    with Session(engine) as db:
+        payloads = {
+            company: TreasuryForecast(db, tenant, get_catalog(), company=company).build()
+            for company in (0, 1, 2)
+        }
+        pending = {
+            company: db.execute(
+                text(
+                    "SELECT COALESCE(sum(pendiente) FILTER (WHERE tipo = 'venta'), 0)"
+                    " FROM mart.fact_facturas WHERE tenant_id = :t AND pendiente > 0"
+                    " AND NOT rectificativa"
+                    " AND (CAST(:c AS bigint) IS NULL OR empresa_id = :c)"
+                ),
+                {"t": tenant, "c": company or None},
+            ).scalar_one()
+            for company in (0, 1, 2)
+        }
+    # El saldo de bancos y los cobros pendientes de las dos empresas suman el conjunto.
+    assert D(payloads[1]["saldo_inicial"]) + D(payloads[2]["saldo_inicial"]) == D(
+        payloads[0]["saldo_inicial"]
+    )
+    assert D(pending[1]) + D(pending[2]) == D(pending[0])
+    for company in (0, 1, 2):
+        optimistic = payloads[company]["escenarios"][2]
+        counted = sum(D(w["cobros"]) for w in optimistic["semanas"])
+        outside = D(payloads[company]["fuera_de_horizonte"]["optimista"]["cobros"])
+        assert counted + outside == D(pending[company]).quantize(D("0.01"))
+    assert D(payloads[1]["saldo_inicial"]) >= D("12875")
+
+
+def test_se_calcula_una_prevision_por_empresa_y_la_api_lee_cada_una(
+    api: TestClient, ledger_db: tuple[Engine, str]
+):
+    engine, tenant = ledger_db
+    with Session(engine) as db:
+        assert store.scopes(db, tenant) == [0, 1, 2]
+        db.execute(text("DELETE FROM forecasts WHERE tenant_id = :t"), {"t": tenant})
+        db.commit()
+    done = api.post("/forecasts/recompute", params={"empresa": 2})
+    assert done.status_code == 200, done.text
+    # Cada empresa guarda sus series y su tesorería; la del conjunto también.
+    with Session(engine) as db:
+        rows = db.execute(
+            text(
+                "SELECT company_id, count(*) FILTER (WHERE kind = 'tesoreria') FROM forecasts"
+                " WHERE tenant_id = :t GROUP BY 1 ORDER BY 1"
+            ),
+            {"t": tenant},
+        ).all()
+    assert [(row[0], row[1]) for row in rows] == [(0, 1), (1, 1), (2, 1)]
+    seen = {}
+    for company in (0, 1, 2):
+        body = api.get("/forecasts", params={"empresa": company}).json()
+        assert body["empresa_id"] == company and body["tesoreria"] is not None
+        seen[company] = D(body["tesoreria"]["saldo_inicial"])
+    assert seen[1] + seen[2] == seen[0]
+    # Sin pedir empresa se lee la de todas, como antes.
+    assert api.get("/forecasts").json()["empresa_id"] == 0
+    # Una empresa que no existe sale vacía, no con las cifras de otra.
+    unknown = api.get("/forecasts", params={"empresa": 99}).json()
+    assert unknown["series"] == [] and unknown["tesoreria"] is None
+
+
+def test_con_una_sola_empresa_no_se_calcula_dos_veces(ledger_db, monkeypatch):
+    engine, tenant = ledger_db
+    monkeypatch.setattr(store, "companies", lambda _db, _tenant: [1])
+    with Session(engine) as db:
+        assert store.scopes(db, tenant) == [0]
+        assert {task[3] for task in store.plan(db, tenant)} == {0}

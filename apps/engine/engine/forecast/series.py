@@ -55,10 +55,20 @@ def _cents(value: Decimal) -> str:
 
 class SeriesBuilder:
     def __init__(
-        self, db: Session, tenant_id: uuid.UUID, catalog: Catalog, today: date | None = None
+        self,
+        db: Session,
+        tenant_id: uuid.UUID,
+        catalog: Catalog,
+        today: date | None = None,
+        company: int = 0,
     ) -> None:
         self.db = db
         self.tenant_id = tenant_id
+        # 0 son todas las empresas; otro valor limita toda la serie a esa empresa de Odoo.
+        self.company = company
+        self.scope_filters: tuple[tuple[str, tuple[Any, ...]], ...] = (
+            (("empresa", (company,)),) if company else ()
+        )
         self.evaluator = Evaluator(db, tenant_id, catalog)
         self.today = today or date.today()
         self.fiscal_start_month = int(
@@ -74,8 +84,11 @@ class SeriesBuilder:
     def _first_month(self, table: str, column: str) -> date | None:
         # `table` y `column` son constantes de este módulo, nunca datos de una petición.
         first = self.db.execute(
-            text(f"SELECT min({column}) FROM {table} WHERE tenant_id = :t"),  # noqa: S608
-            {"t": self.tenant_id},
+            text(
+                f"SELECT min({column}) FROM {table} WHERE tenant_id = :t"  # noqa: S608
+                " AND (CAST(:company AS bigint) IS NULL OR empresa_id = :company)"
+            ),
+            {"t": self.tenant_id, "company": self.company or None},
         ).scalar_one_or_none()
         return first.replace(day=1) if first else None
 
@@ -95,7 +108,7 @@ class SeriesBuilder:
     ) -> list[tuple[date, Decimal]]:
         totals: dict[date, Decimal] = {b.start.replace(day=1): ZERO for b in buckets(period, "mes")}
         for metric in metrics:
-            scope = Scope(period, filters=filters, granularity="mes")
+            scope = Scope(period, filters=(*self.scope_filters, *filters), granularity="mes")
             for (bucket, _dims), value in self.evaluator.evaluate(metric, scope).items():
                 if bucket in totals and value is not None:
                     totals[bucket] += value
@@ -165,7 +178,7 @@ class SeriesBuilder:
         """Familias de producto con más ventas en los últimos doce meses."""
         current = self.today.replace(day=1)
         period = Period(add_months(current, -12), current - timedelta(days=1))
-        scope = Scope(period, dimensions=(FAMILY_DIMENSION,))
+        scope = Scope(period, dimensions=(FAMILY_DIMENSION,), filters=self.scope_filters)
         rows = [
             (dims[0], value)
             for (_bucket, dims), value in self.evaluator.evaluate(FAMILY_METRIC, scope).items()

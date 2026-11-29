@@ -748,6 +748,8 @@ class StoredForecast(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
     )
+    # Empresa de Odoo a la que corresponde; 0 es la previsión de todas las empresas juntas.
+    company_id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="0")
     kind: Mapped[str] = mapped_column(String(20), primary_key=True)  # serie | tesoreria
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     position: Mapped[int] = mapped_column(SmallInteger, server_default="0")
