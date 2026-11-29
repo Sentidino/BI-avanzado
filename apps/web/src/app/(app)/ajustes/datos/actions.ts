@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { EngineError } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
+import { resetOdooCopy } from "@/lib/tenant-data";
 import { requireRole } from "@/lib/session";
 import {
   getSyncStatus,
@@ -78,4 +79,26 @@ export async function setSyncInterval(formData: FormData): Promise<void> {
     ip: await clientIp(),
   });
   revalidatePath("/ajustes/datos");
+}
+
+export type ResetState = { ok: boolean; message: string } | null;
+
+/**
+ * Borra la copia de Odoo para volver a sincronizar desde cero. Solo la administración, y hay
+ * que escribir BORRAR: tras esto, las cifras desaparecen hasta la siguiente sincronización.
+ */
+export async function resetCopy(_previous: ResetState, form: FormData): Promise<ResetState> {
+  const user = await requireRole("cliente_admin");
+  const confirmation = String(form.get("confirmacion") ?? "").trim();
+  if (confirmation.toUpperCase() !== "BORRAR") return { ok: false, message: "Para borrar la copia de Odoo, escribe BORRAR." };
+  let total: number;
+  try {
+    ({ total } = await resetOdooCopy(user.tenantId, confirmation));
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
+  await audit({ tenantId: user.tenantId, userId: user.id, action: "odoo.copia.borrada", entity: "sync", detail: { filas: total }, ip: await clientIp() });
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Copia de Odoo borrada (${total.toLocaleString("es-ES")} filas). Pulsa «Sincronizar ahora» para copiar tu Odoo desde cero.` };
 }

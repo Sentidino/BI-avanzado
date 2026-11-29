@@ -7,7 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from engine.routers.odoo import Db, TenantId
 from engine.sync.spec import MODELS
-from engine.tenant_data import TenantDataError, delete_tenant, export_tenant
+from engine.tenant_data import (
+    RESET_CONFIRMATION,
+    TenantDataError,
+    delete_tenant,
+    export_tenant,
+    reset_odoo_copy,
+)
 
 router = APIRouter(tags=["cliente"])
 
@@ -59,4 +65,20 @@ def delete(payload: DeleteIn, tenant: TenantId, db: Db) -> dict[str, Any]:
         deleted = delete_tenant(db, tenant, payload.confirmacion)
     except TenantDataError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    return {"borrado": True, "filas": deleted, "total": sum(deleted.values())}
+
+
+@router.post("/tenant/odoo-copy/reset")
+def reset_copy(payload: DeleteIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Borra la copia de Odoo y lo calculado con ella para volver a sincronizar desde cero.
+
+    Pide escribir BORRAR. Conserva usuarios, informes y ajustes.
+    """
+    if payload.confirmacion.strip().upper() != RESET_CONFIRMATION:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Para borrar la copia de Odoo, escribe {RESET_CONFIRMATION}.",
+        )
+    deleted = reset_odoo_copy(db, tenant)
+    db.commit()
     return {"borrado": True, "filas": deleted, "total": sum(deleted.values())}

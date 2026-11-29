@@ -1505,6 +1505,21 @@ test("operación: panel de Sentidiño y privacidad pública", async ({ page, bro
 
 test("datos del cliente: se exportan sin secretos y se borran por completo", async ({ page }) => {
   await signIn(page);
+  // Empezar de cero: se borra la copia de Odoo y vuelve, idéntica, con la siguiente sincronización.
+  await page.goto("/ajustes/datos");
+  await page.getByLabel("Escribe BORRAR para confirmar").fill("borra");
+  await page.getByRole("button", { name: "Borrar la copia de Odoo" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "escribe BORRAR" })).toBeVisible();
+  await page.getByLabel("Escribe BORRAR para confirmar").fill("BORRAR");
+  await page.getByRole("button", { name: "Borrar la copia de Odoo" }).click();
+  await expect(page.getByText(/Copia de Odoo borrada/)).toBeVisible({ timeout: 90_000 });
+  await page.goto("/clientes/ranking");
+  await expect(page.getByText("No hay ventas a clientes en este periodo.")).toBeVisible();
+  await page.goto("/ajustes/datos");
+  await page.getByRole("button", { name: "Sincronizar ahora" }).click();
+  await expect(page.getByText("Sincronización terminada.")).toBeVisible({ timeout: 90_000 });
+  await page.goto("/clientes/ranking");
+  await expect(page.locator("dl[aria-label='Totales del periodo']")).toContainText("2.933,63 €");
   await page.goto("/ajustes/privacidad");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Descargar los datos" }).click()]);
   const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
