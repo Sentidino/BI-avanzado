@@ -92,6 +92,25 @@ async function withoutTransitions(page: Page): Promise<void> {
   });
 }
 
+/** Sin cargas en curso y sin la barra de efectos del asistente atenuada (señal de «pendiente»). */
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"], dl.opacity-55'), undefined, { timeout: 15_000 });
+}
+
+/**
+ * Axe con un reintento para el contraste. Una barra atenuada a propósito mientras recalcula (o un fundido que
+ * no ha terminado en un ejecutor lento) da un contraste bajo que no es del diseño; si es un defecto de verdad,
+ * persiste cuando la pantalla ya está quieta y se informa igual.
+ */
+async function axeStable(page: Page, where: string): Promise<string[]> {
+  const first = await axeViolations(page, where);
+  if (!first.some((problem) => problem.includes("color-contrast"))) return first;
+  await settled(page);
+  await page.waitForTimeout(700);
+  await settled(page);
+  return axeViolations(page, where);
+}
+
 /** Axe en claro y en oscuro, y el desbordamiento a 390 px; devuelve el viewport y el tema como estaban. */
 export async function audit(page: Page, where: string, options: { dark?: boolean; mobile?: boolean } = {}): Promise<string[]> {
   const problems: string[] = [];
@@ -105,12 +124,12 @@ export async function audit(page: Page, where: string, options: { dark?: boolean
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "claro";
   });
-  problems.push(...(await axeViolations(page, `${where} [claro]`)));
+  problems.push(...(await axeStable(page, `${where} [claro]`)));
   if (options.dark) {
     await page.evaluate(() => {
       document.documentElement.dataset.theme = "oscuro";
     });
-    problems.push(...(await axeViolations(page, `${where} [oscuro]`)));
+    problems.push(...(await axeStable(page, `${where} [oscuro]`)));
   }
   await page.evaluate((theme) => {
     document.documentElement.dataset.theme = theme;
