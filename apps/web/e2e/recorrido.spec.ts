@@ -191,7 +191,46 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   quality.push(...(await audit(page, "ranking de clientes", { dark: true })));
   if (process.env.E2E_CAPTURA_RANKING) await page.screenshot({ path: process.env.E2E_CAPTURA_RANKING, fullPage: true });
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
-  expect(quality, "calidad del ranking de clientes").toEqual([]);
+  // Proyectos: cartera, ficha con gráficas dinámicas y alertas, con las cifras del motor.
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Proyectos", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos");
+  await expect(page.locator("dl[aria-label='Totales de la cartera']")).toContainText("Margen");
+  await expect(page.getByRole("heading", { name: "Ingresos frente a costes de cada proyecto" })).toBeVisible();
+  const portfolio = page.getByRole("table", { name: /Cartera de proyectos/ });
+  await expect(portfolio.getByRole("link", { name: "Proyecto A" })).toBeVisible();
+  if (process.env.E2E_CAPTURA_CARTERA) await page.screenshot({ path: process.env.E2E_CAPTURA_CARTERA, fullPage: true });
+  quality.push(...(await audit(page, "cartera de proyectos", { dark: true })));
+  // Un proyecto abre su ficha: indicadores, curva S y desviaciones, también en tabla para quien la prefiera.
+  await portfolio.getByRole("link", { name: "Proyecto A" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyecto A");
+  await expect(page.locator("dl[aria-label='Indicadores del proyecto']")).toContainText("Margen real");
+  await expect(page.getByRole("heading", { name: "Curva S: previsto frente a real" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ingresos y costes mes a mes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cómo se calcula" })).toBeVisible();
+  const curve = page.locator("section", { has: page.getByRole("heading", { name: "Curva S: previsto frente a real" }) });
+  await curve.getByRole("button", { name: "Tabla" }).click();
+  await expect(curve.getByRole("table")).toBeVisible();
+  await curve.getByRole("button", { name: "Gráfica" }).click();
+  // La leyenda oculta y muestra series sin salir de la gráfica.
+  const legend = curve.getByRole("button", { name: /Coste previsto/ });
+  await legend.click();
+  await expect(legend).toHaveAttribute("aria-pressed", "false");
+  await legend.click();
+  await expect(legend).toHaveAttribute("aria-pressed", "true");
+  if (process.env.E2E_CAPTURA_PROYECTO) await page.screenshot({ path: process.env.E2E_CAPTURA_PROYECTO, fullPage: true });
+  quality.push(...(await audit(page, "ficha de proyecto", { dark: true })));
+  // Alertas frente a los umbrales del cliente.
+  await page.goto("/proyectos/alertas");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alertas de proyectos");
+  await expect(page.locator("dl[aria-label='Resumen de alertas']")).toContainText("Críticas");
+  quality.push(...(await audit(page, "alertas de proyectos", { dark: true })));
+  // Un proyecto que no existe da 404, no un error ni cifras de otro.
+  // La respuesta llega en flujo, con 200: lo que cuenta es que no pinta ninguna ficha ni cifras.
+  await page.goto("/proyectos/p-999999");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.locator("dl[aria-label='Indicadores del proyecto']")).toHaveCount(0);
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  expect(quality, "calidad del ranking de clientes y de proyectos").toEqual([]);
   expect(errors).toEqual([]);
 });
 

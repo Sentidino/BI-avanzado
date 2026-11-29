@@ -14,6 +14,8 @@ export type NavIcon =
   | "clientes"
   | "buscar_cliente"
   | "ranking_clientes"
+  | "proyectos"
+  | "alertas_proyectos"
   | "ventas"
   | "compras"
   | "informes"
@@ -61,6 +63,8 @@ const FINANCE: NavItem[] = [
   { href: "/clientes", label: "Clientes", icon: "clientes", except: ["/clientes/buscar", "/clientes/ranking"] },
   { href: "/clientes/ranking", label: "Ranking de clientes", icon: "ranking_clientes" },
   { href: "/clientes/buscar", label: "Buscar un cliente", icon: "buscar_cliente" },
+  { href: "/proyectos", label: "Proyectos", icon: "proyectos", except: ["/proyectos/alertas"] },
+  { href: "/proyectos/alertas", label: "Alertas de proyectos", icon: "alertas_proyectos" },
   { href: "/ventas", label: "Ventas", icon: "ventas" },
   { href: "/compras", label: "Compras", icon: "compras" },
   { href: "/previsiones", label: "Previsiones", icon: "previsiones" },
