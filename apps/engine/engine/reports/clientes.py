@@ -106,8 +106,19 @@ def search_clients(
         ),
         params,
     ).all()
+    # Suscripciones de los clientes encontrados: contratos vivos hoy y lo facturado en 12 meses.
+    from engine.reports.clientes_ranking import (
+        active_subscriptions,
+        subscription_billing,
+        subscriptions_available,
+    )
+
+    ids = [int(r[0]) for r in rows]
+    active = active_subscriptions(db, tenant, salesperson) if ids else {}
+    billed = subscription_billing(db, tenant, params["since"], today, ids, salesperson)
     return {
         "consulta": query.strip(),
+        "suscripciones_disponibles": subscriptions_available(db, tenant),
         "limite": limit,
         "total": int(rows[0][7]) if rows else 0,
         "clientes": [
@@ -119,6 +130,11 @@ def search_clients(
                 "ultima_factura": r[4].isoformat() if r[4] else None,
                 "facturacion_12m": money(r[5]),
                 "pendiente": money(r[6]),
+                "suscripciones": {
+                    "activas": active.get(int(r[0]), (0, Decimal(0)))[0],
+                    "mrr": money(active.get(int(r[0]), (0, Decimal(0)))[1]),
+                    "facturacion_12m": money(billed.get(int(r[0]), Decimal(0))),
+                },
             }
             for r in rows
         ],

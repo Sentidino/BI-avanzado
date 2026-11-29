@@ -150,7 +150,7 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(search.getByLabel("Nombre o NIF del cliente")).toBeVisible();
   const first = page.locator("main ul a[href^='/clientes/']").first();
   await expect(first).toContainText("pendiente de cobro");
-  const name = (await first.locator("span.font-medium").first().innerText()).trim();
+  const name = (await first.locator("[data-nombre]").first().innerText()).trim();
   await first.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.locator("section[aria-label=Indicadores]")).toContainText("Facturación");
@@ -166,6 +166,29 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.goto("/clientes/buscar?q=zzzz-no-existe");
   await expect(page.getByRole("status")).toContainText("Ningún cliente con facturas encaja");
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  // El buscador enseña la suscripción del cliente, aparte de su facturación.
+  await page.goto("/clientes/buscar");
+  await expect(page.locator("main ul a[href^='/clientes/']").first()).toContainText("1 suscripción activa");
+  await expect(page.locator("main ul a[href^='/clientes/']").first()).toContainText("por suscripción");
+  // Ranking de clientes: por rentabilidad y por facturación, con las suscripciones aparte.
+  const quality: string[] = [];
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ranking de clientes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ranking de clientes");
+  const totals = page.locator("dl[aria-label='Totales del periodo']");
+  await expect(totals).toContainText("Suscripciones");
+  await expect(totals).toContainText("2.500,00 €"); // la cuota del contrato S0001
+  await expect(page.getByText("1 contrato de suscripción activo")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Ventas frente a compras y gastos/ })).toBeVisible();
+  const ranking = page.getByRole("table", { name: /de más a menos rentabilidad/ });
+  await expect(ranking.getByRole("columnheader", { name: "Suscripciones" })).toBeVisible();
+  await expect(ranking.getByRole("link", { name: "Cliente Uno" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Orden del ranking" }).getByRole("link", { name: "Por facturación" }).click();
+  await expect(page).toHaveURL(/\/clientes\/ranking\/facturacion/);
+  await expect(page.getByRole("table", { name: /de más a menos facturación/ })).toBeVisible();
+  quality.push(...(await audit(page, "ranking de clientes", { dark: true })));
+  if (process.env.E2E_CAPTURA_RANKING) await page.screenshot({ path: process.env.E2E_CAPTURA_RANKING, fullPage: true });
+  await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  expect(quality, "calidad del ranking de clientes").toEqual([]);
   expect(errors).toEqual([]);
 });
 

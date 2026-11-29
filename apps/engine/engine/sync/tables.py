@@ -109,6 +109,13 @@ _taxes = RAW_TABLES["account.tax"]
 Index("ix_raw_tax_uso", _taxes.c.tenant_id, _taxes.c.company_id, _taxes.c.type_tax_use)
 _repartition = RAW_TABLES["account.tax.repartition.line"]
 Index("ix_raw_tax_reparto", _repartition.c.tenant_id, _repartition.c.tax_id)
+# Suscripciones activas de un cliente: pocas filas entre todos los pedidos.
+Index(
+    "ix_raw_so_suscripcion",
+    _so.c.tenant_id,
+    _so.c.partner_id,
+    postgresql_where=_so.c.is_subscription,
+)
 _so_opp = RAW_TABLES["sale.order"]
 Index("ix_raw_so_oportunidad", _so_opp.c.tenant_id, _so_opp.c.opportunity_id)
 _sol = RAW_TABLES["sale.order.line"]

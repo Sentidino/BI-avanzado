@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query
 
 from engine.reports.clientes import MAX_LIMIT, client_detail, client_summary, search_clients
+from engine.reports.clientes_ranking import MAX_ROWS, client_ranking
 from engine.routers.odoo import Db, TenantId
 
 router = APIRouter(prefix="/clientes", tags=["clientes"])
@@ -21,6 +22,22 @@ def search(
 ) -> dict[str, Any]:
     """Clientes con facturas de venta que encajan con el nombre o el NIF buscado."""
     return search_clients(db, tenant, q, limite, date.today(), comercial)
+
+
+@router.get("/ranking")
+def ranking(
+    tenant: TenantId,
+    db: Db,
+    desde: date,
+    hasta: date,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
+    comercial: Annotated[int | None, Query(ge=0)] = None,
+    limite: Annotated[int, Query(ge=1, le=MAX_ROWS)] = MAX_ROWS,
+) -> dict[str, Any]:
+    """Clientes de más a menos por facturación y por rentabilidad, con las suscripciones aparte."""
+    if desde > hasta:
+        raise HTTPException(status_code=422, detail="La fecha de inicio es posterior a la final.")
+    return client_ranking(db, tenant, desde, hasta, empresa, comercial, limite)
 
 
 @router.get("/{client_id}/resumen")

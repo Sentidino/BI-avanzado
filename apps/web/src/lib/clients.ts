@@ -15,10 +15,13 @@ const clientSchema = z.object({
   ultima_factura: z.string().nullable(),
   facturacion_12m: amount,
   pendiente: amount,
+  /** Contratos de suscripción vivos hoy, su ingreso mensual recurrente y lo facturado por suscripción en 12 meses. */
+  suscripciones: z.object({ activas: z.number(), mrr: amount, facturacion_12m: amount }),
 });
 
 const searchSchema = z.object({
   consulta: z.string(),
+  suscripciones_disponibles: z.boolean(),
   limite: z.number(),
   total: z.number(),
   clientes: z.array(clientSchema),
@@ -106,4 +109,59 @@ export async function getClientDetail(tenantId: string, id: number, range: { des
   if (company) params.set("empresa", String(company));
   if (scope.comercial) params.set("comercial", String(scope.comercial));
   return parse(detailSchema, await engineFetch(`/clientes/${id}/detalle?${params}`, { tenantId, timeoutMs: 30_000 }));
+}
+
+const rankingRow = z.object({
+  id: z.number(),
+  nombre: z.string(),
+  nif: z.string().nullable(),
+  facturacion: amount,
+  suscripciones: z.object({ facturacion: amount, peso_pct: pct, margen: amount.nullable(), activas: z.number(), mrr: amount }),
+  resto: z.object({ facturacion: amount, margen: amount.nullable() }),
+  /** Compras y gastos vinculados a sus ventas, o null si ninguna venta tiene coste vinculado. */
+  coste: amount.nullable(),
+  margen: amount.nullable(),
+  margen_pct: pct,
+  cobertura_pct: pct,
+  evaluable: z.boolean(),
+  posicion_facturacion: z.number(),
+  posicion_rentabilidad: z.number().nullable(),
+});
+
+const rankingSchema = z.object({
+  periodo: z.object({ desde: z.string(), hasta: z.string() }),
+  suscripciones_disponibles: z.boolean(),
+  totales: z.object({
+    clientes: z.number(),
+    clientes_con_suscripcion: z.number(),
+    clientes_evaluables: z.number(),
+    facturacion: amount,
+    suscripciones: amount,
+    resto: amount,
+    suscripciones_pct: pct,
+    coste: amount.nullable(),
+    margen: amount.nullable(),
+    margen_suscripciones: amount.nullable(),
+    margen_resto: amount.nullable(),
+    margen_pct: pct,
+    cobertura_pct: pct,
+    mrr: amount,
+    suscripciones_activas: z.number(),
+  }),
+  mostrados: z.number(),
+  clientes: z.array(rankingRow),
+  notas: z.array(z.string()),
+});
+
+export type ClientRanking = z.infer<typeof rankingSchema>;
+export type ClientRankingRow = z.infer<typeof rankingRow>;
+
+/** Clientes de más a menos por facturación y por rentabilidad, con las suscripciones aparte. Mismo ámbito que la búsqueda. */
+export async function getClientRanking(tenantId: string, range: { desde: string; hasta: string }, company: number | null): Promise<ClientRanking> {
+  await requireModuleData("finanzas");
+  const scope = await currentScope();
+  const params = new URLSearchParams({ desde: range.desde, hasta: range.hasta });
+  if (company) params.set("empresa", String(company));
+  if (scope.comercial) params.set("comercial", String(scope.comercial));
+  return parse(rankingSchema, await engineFetch(`/clientes/ranking?${params}`, { tenantId, timeoutMs: 30_000 }));
 }

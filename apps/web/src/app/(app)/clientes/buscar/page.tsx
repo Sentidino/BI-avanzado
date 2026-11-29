@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { SubscriptionBadge } from "@/components/clientes/subscription-badge";
 import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
 import { Button } from "@/components/ui/button";
 import { searchClients } from "@/lib/clients";
@@ -42,7 +43,14 @@ async function Results({ search }: { search: PageProps<"/clientes/buscar">["sear
             <li key={client.id}>
               <Link href={`/clientes/${client.id}`} className="press grid gap-1 rounded-xl border bg-card p-4 outline-none transition-colors hover:border-ring/60 focus-visible:ring-3 focus-visible:ring-ring/50 sm:grid-cols-[1fr_auto] sm:items-center">
                 <span>
-                  <span className="block font-medium">{client.nombre}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    <span data-nombre>{client.nombre}</span>
+                    {client.suscripciones.activas > 0 ? (
+                      <SubscriptionBadge>
+                        {client.suscripciones.activas} {client.suscripciones.activas === 1 ? "suscripción activa" : "suscripciones activas"}
+                      </SubscriptionBadge>
+                    ) : null}
+                  </span>
                   <span className="block text-[13px] text-muted-foreground">
                     {client.nif ? `NIF ${client.nif} · ` : ""}
                     {client.facturas} {client.facturas === 1 ? "factura" : "facturas"}
@@ -51,6 +59,12 @@ async function Results({ search }: { search: PageProps<"/clientes/buscar">["sear
                 </span>
                 <span className="text-[13px] tabular-nums sm:text-right">
                   <span className="block">{formatEurosExact(client.facturacion_12m)} en 12 meses</span>
+                  {client.suscripciones.activas > 0 || Number(client.suscripciones.facturacion_12m) !== 0 ? (
+                    <span className="block text-primary">
+                      de ellos {formatEurosExact(client.suscripciones.facturacion_12m)} por suscripción
+                      {client.suscripciones.activas > 0 ? ` · ${formatEurosExact(client.suscripciones.mrr)} al mes` : ""}
+                    </span>
+                  ) : null}
                   <span className="block text-muted-foreground">{formatEurosExact(client.pendiente)} pendiente de cobro</span>
                 </span>
               </Link>
