@@ -14,6 +14,7 @@ from engine.proyectos.avance import (
     project_progress,
     save_settings,
 )
+from engine.proyectos.desviaciones import project_deviations
 from engine.proyectos.economia import find_project, portfolio, project_detail
 from engine.proyectos.presupuesto import budget, save_budget
 from engine.routers.odoo import Db, TenantId
@@ -147,6 +148,17 @@ def get_progress(
 ) -> dict[str, Any]:
     """Avance, plazo, hitos, tareas vencidas y alertas del proyecto."""
     found = project_progress(db, tenant, project_id, date.today(), responsable)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Ese proyecto no existe.")
+    return found
+
+
+@router.get("/{project_id}/desviaciones")
+def get_deviations(
+    tenant: TenantId, db: Db, project_id: Key, responsable: Manager = None
+) -> dict[str, Any]:
+    """Desviaciones frente al presupuesto, valor ganado, previsión al cierre y curva S."""
+    found = project_deviations(db, tenant, project_id, date.today(), responsable)
     if found is None:
         raise HTTPException(status_code=404, detail="Ese proyecto no existe.")
     return found
