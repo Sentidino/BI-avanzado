@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { selectedCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { currentScope, requireModuleData } from "@/lib/scope";
 
@@ -251,13 +252,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /**
  * Parámetros de ámbito: quien solo ve su cartera comercial ve los proyectos de los que es
- * responsable en Odoo. Se aplica aquí, no en la página, para que ninguna pantalla se lo salte.
+ * responsable en Odoo, y con varias empresas se ve solo la parte de la seleccionada. Se aplica
+ * aquí, no en la página, para que ninguna pantalla se lo salte.
  */
-async function scopeParams(): Promise<URLSearchParams> {
+async function scopeParams(tenantId: string): Promise<URLSearchParams> {
   await requireModuleData("finanzas");
   const scope = await currentScope();
   const params = new URLSearchParams();
   if (scope.comercial) params.set("responsable", String(scope.comercial));
+  // Con varias empresas, solo la parte de la seleccionada: sus apuntes, sus pedidos y sus proyectos.
+  const company = await selectedCompany(tenantId);
+  if (company !== null) params.set("empresa", String(company));
   return params;
 }
 
@@ -265,18 +270,18 @@ const withQuery = (path: string, params: URLSearchParams) => (params.size ? `${p
 
 /** Cartera de proyectos con su economía real acumulada. */
 export async function getProjectPortfolio(tenantId: string): Promise<ProjectPortfolio> {
-  return parse(portfolioSchema, await engineFetch(withQuery("/proyectos", await scopeParams()), { tenantId, timeoutMs: 30_000 }));
+  return parse(portfolioSchema, await engineFetch(withQuery("/proyectos", await scopeParams(tenantId)), { tenantId, timeoutMs: 30_000 }));
 }
 
 /** Alertas de todos los proyectos visibles frente a los umbrales del cliente. */
 export async function getProjectAlerts(tenantId: string): Promise<ProjectAlerts> {
-  return parse(alertsSchema, await engineFetch(withQuery("/proyectos/alertas", await scopeParams()), { tenantId, timeoutMs: 60_000 }));
+  return parse(alertsSchema, await engineFetch(withQuery("/proyectos/alertas", await scopeParams(tenantId)), { tenantId, timeoutMs: 60_000 }));
 }
 
 /** Una consulta de la ficha: el motor responde 404 si el proyecto no existe o no es del usuario. */
 async function projectCall<T>(schema: z.ZodType<T>, tenantId: string, key: string, suffix: string): Promise<T | null> {
   if (!/^[pc]-\d{1,12}$/.test(key)) return null;
-  const params = await scopeParams();
+  const params = await scopeParams(tenantId);
   try {
     return parse(schema, await engineFetch(withQuery(`/proyectos/${key}${suffix}`, params), { tenantId, timeoutMs: 30_000 }));
   } catch (error) {

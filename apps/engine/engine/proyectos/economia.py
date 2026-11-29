@@ -107,10 +107,56 @@ def _summary(cells: dict[str, Decimal], lines: int) -> dict[str, Any]:
     }
 
 
+def _active_in(
+    db: Session, tenant: uuid.UUID, company: int
+) -> tuple[set[int], set[int], set[int], set[int]]:
+    """Cuentas analíticas y proyectos con actividad: en cualquier empresa y en la pedida.
+
+    Actividad son apuntes analíticos (por cuenta) y pedidos de venta confirmados (por proyecto).
+    """
+    accounts_any: set[int] = set()
+    accounts_here: set[int] = set()
+    for account, here in db.execute(
+        text(
+            "SELECT account_id, bool_or(company_id = :company)"
+            "  FROM raw.account_analytic_line"
+            " WHERE tenant_id = :t AND account_id IS NOT NULL GROUP BY 1"
+        ),
+        {"t": tenant, "company": company},
+    ):
+        accounts_any.add(int(account))
+        if here:
+            accounts_here.add(int(account))
+    projects_any: set[int] = set()
+    projects_here: set[int] = set()
+    for project, here in db.execute(
+        text(
+            "SELECT COALESCE(sl.project_id, so.project_id), bool_or(so.company_id = :company)"
+            "  FROM raw.sale_order_line sl"
+            "  JOIN raw.sale_order so ON so.tenant_id = sl.tenant_id AND so.odoo_id = sl.order_id"
+            " WHERE sl.tenant_id = :t AND so.state = 'sale'"
+            "   AND COALESCE(sl.project_id, so.project_id) IS NOT NULL GROUP BY 1"
+        ),
+        {"t": tenant, "company": company},
+    ):
+        projects_any.add(int(project))
+        if here:
+            projects_here.add(int(project))
+    return accounts_any, accounts_here, projects_any, projects_here
+
+
 def _projects(
-    db: Session, tenant: uuid.UUID, manager: int | None, only: tuple[str, int] | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    manager: int | None,
+    only: tuple[str, int] | None = None,
+    company: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Proyectos de Odoo (sin plantillas) y cuentas analíticas con cliente y sin proyecto."""
+    """Proyectos de Odoo (sin plantillas) y cuentas analíticas con cliente y sin proyecto.
+
+    Con `company`, se quitan los que tienen toda su actividad en otras empresas. Uno sin
+    actividad en ninguna (recién creado) se mantiene: no se puede decir de quién es.
+    """
     rows = db.execute(
         text(
             "SELECT 'p' AS origen, p.odoo_id, p.name, p.account_id,"
@@ -141,9 +187,18 @@ def _projects(
         {"t": tenant, "manager": manager},
     ).all()
     found = []
+    activity = _active_in(db, tenant, company) if company is not None else None
     for r in rows:
         if only is not None and (r[0], int(r[1])) != only:
             continue
+        if activity is not None:
+            accounts_any, accounts_here, projects_any, projects_here = activity
+            account = int(r[3]) if r[3] is not None else None
+            project = int(r[1]) if r[0] == "p" else None
+            here = account in accounts_here or project in projects_here
+            elsewhere = account in accounts_any or project in projects_any
+            if elsewhere and not here:
+                continue
         found.append(
             {
                 "id": f"{r[0]}-{int(r[1])}",
@@ -167,19 +222,27 @@ def _projects(
 
 
 def find_project(
-    db: Session, tenant: uuid.UUID, key: str, manager: int | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    key: str,
+    manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any] | None:
     """El proyecto de la cartera con ese identificador («p-12» o «c-7»), o None si no existe o no
     está entre los del usuario."""
     origin, _, raw_id = key.partition("-")
     if origin not in ("p", "c") or not raw_id.isdigit():
         return None
-    found = _projects(db, tenant, manager, only=(origin, int(raw_id)))
+    found = _projects(db, tenant, manager, only=(origin, int(raw_id)), company=company)
     return found[0] if found else None
 
 
 def _sold(
-    db: Session, tenant: uuid.UUID, project_ids: list[int], until: date | None
+    db: Session,
+    tenant: uuid.UUID,
+    project_ids: list[int],
+    until: date | None,
+    company: int | None = None,
 ) -> dict[int, tuple[Decimal, int]]:
     """Por proyecto de Odoo: importe vendido sin impuestos en pedidos confirmados, y nº de pedidos.
 
@@ -197,9 +260,10 @@ def _sold(
             "   AND COALESCE(sl.display_type, '') NOT IN ('line_section', 'line_note')"
             "   AND COALESCE(sl.project_id, so.project_id) = ANY(:projects)"
             "   AND (CAST(:until AS date) IS NULL OR CAST(so.date_order AS date) <= :until)"
+            "   AND (CAST(:company AS bigint) IS NULL OR so.company_id = :company)"
             " GROUP BY 1"
         ),
-        {"t": tenant, "projects": project_ids, "until": until},
+        {"t": tenant, "projects": project_ids, "until": until, "company": company},
     ).all()
     return {int(r[0]): (Decimal(r[1] or 0), int(r[2])) for r in rows}
 
@@ -209,9 +273,13 @@ def portfolio(
     tenant: uuid.UUID,
     until: date | None = None,
     manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any]:
-    """Cartera: cada proyecto con su economía real acumulada hasta `until` (o hasta hoy)."""
-    projects = _projects(db, tenant, manager)
+    """Cartera: cada proyecto con su economía real acumulada hasta `until` (o hasta hoy).
+
+    Con `company`, solo la parte de esa empresa: sus apuntes, sus pedidos y sus proyectos.
+    """
+    projects = _projects(db, tenant, manager, company=company)
     accounts = sorted({p["cuenta_analitica_id"] for p in projects if p["cuenta_analitica_id"]})
     cells: dict[int, dict[str, Decimal]] = {}
     counts: dict[int, int] = {}
@@ -227,14 +295,17 @@ def portfolio(
                 "   AND al.cuenta_id = l.general_account_id"
                 " WHERE l.tenant_id = :t AND l.account_id = ANY(:accounts)"
                 "   AND (CAST(:until AS date) IS NULL OR l.date <= :until)"
+                "   AND (CAST(:company AS bigint) IS NULL OR l.company_id = :company)"
                 " GROUP BY 1, 2"
             ),
-            {"t": tenant, "accounts": accounts, "until": until},
+            {"t": tenant, "accounts": accounts, "until": until, "company": company},
         ):
             cells.setdefault(int(account), {})[kind] = Decimal(amount or 0)
             counts[int(account)] = counts.get(int(account), 0) + int(lines)
             worked[int(account)] = worked.get(int(account), ZERO) + Decimal(time or 0)
-    sold = _sold(db, tenant, [p["odoo_id"] for p in projects if p["origen"] == "proyecto"], until)
+    sold = _sold(
+        db, tenant, [p["odoo_id"] for p in projects if p["origen"] == "proyecto"], until, company
+    )
     shared: dict[int, int] = {}
     for p in projects:
         if p["cuenta_analitica_id"]:
@@ -279,9 +350,15 @@ def portfolio(
         "hasta": until.isoformat() if until else None,
         "totales": {**_summary(totals, total_lines), "proyectos": len(rows)},
         "proyectos": rows,
+        "empresa_id": company,
         "notas": [
-            "Ingresos y costes son los apuntes analíticos de la cuenta del proyecto, de todas las"
-            " empresas, acumulados desde el inicio. El reparto analítico ya viene aplicado.",
+            "Ingresos y costes son los apuntes analíticos de la cuenta del proyecto, "
+            + (
+                "solo los de la empresa seleccionada"
+                if company is not None
+                else "de todas las empresas"
+            )
+            + ", acumulados desde el inicio. El reparto analítico ya viene aplicado.",
             "Personal incluye los partes de horas, valorados por Odoo al coste hora del empleado.",
             "Lo financiero, los impuestos y las amortizaciones no cuentan como coste del proyecto.",
             "Vendido son los pedidos de venta confirmados vinculados al proyecto, sin impuestos.",
@@ -295,17 +372,20 @@ def project_detail(
     key: str,
     until: date | None = None,
     manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any] | None:
     """Ficha económica de un proyecto: por empresa, mes a mes, pedidos y compras comprometidas.
 
+    Con `company`, solo la parte de esa empresa (y None si el proyecto es entero de otras).
+
     `key` es el identificador de la cartera («p-12» o «c-7»). None si no existe o no es suyo.
     """
-    project = find_project(db, tenant, key, manager)
+    project = find_project(db, tenant, key, manager, company)
     if project is None:
         return None
     account = project["cuenta_analitica_id"]
     base = _odoo_base(db, tenant)
-    params: dict[str, Any] = {"t": tenant, "account": account, "until": until}
+    params: dict[str, Any] = {"t": tenant, "account": account, "until": until, "company": company}
     by_company: dict[int | None, dict[str, Decimal]] = {}
     by_month: dict[str, dict[str, Decimal]] = {}
     lines_by_company: dict[int | None, int] = {}
@@ -313,7 +393,7 @@ def project_detail(
     total_lines = 0
     worked = ZERO
     if account is not None:
-        for company, month, kind, amount, lines, time in db.execute(
+        for line_company, month, kind, amount, lines, time in db.execute(
             text(
                 "SELECT l.company_id, to_char(date_trunc('month', l.date), 'YYYY-MM'),"  # noqa: S608
                 f"      {KIND} AS tipo, sum(l.amount), count(*),"
@@ -324,12 +404,13 @@ def project_detail(
                 "   AND al.cuenta_id = l.general_account_id"
                 " WHERE l.tenant_id = :t AND l.account_id = :account"
                 "   AND (CAST(:until AS date) IS NULL OR l.date <= :until)"
+                "   AND (CAST(:company AS bigint) IS NULL OR l.company_id = :company)"
                 " GROUP BY 1, 2, 3"
             ),
             params,
         ):
             value = Decimal(amount or 0)
-            company_id = int(company) if company is not None else None
+            company_id = int(line_company) if line_company is not None else None
             by_company.setdefault(company_id, {})
             by_company[company_id][kind] = by_company[company_id].get(kind, ZERO) + value
             lines_by_company[company_id] = lines_by_company.get(company_id, 0) + int(lines)
@@ -379,9 +460,10 @@ def project_detail(
                 "   AND COALESCE(sl.display_type, '') NOT IN ('line_section', 'line_note')"
                 "   AND COALESCE(sl.project_id, so.project_id) = :project"
                 "   AND (CAST(:until AS date) IS NULL OR CAST(so.date_order AS date) <= :until)"
+                "   AND (CAST(:company AS bigint) IS NULL OR so.company_id = :company)"
                 " GROUP BY 1, 2, 3, 4, 5 ORDER BY 3, 1"
             ),
-            {"t": tenant, "project": project["odoo_id"], "until": until},
+            {"t": tenant, "project": project["odoo_id"], "until": until, "company": company},
         ):
             amount = Decimal(r[5] or 0)
             sold_total += amount
@@ -416,6 +498,7 @@ def project_detail(
                 "   AND jsonb_typeof(pl.analytic_distribution) = 'object'"
                 f"  AND {share} > 0"
                 "   AND (CAST(:until AS date) IS NULL OR CAST(po.date_order AS date) <= :until)"
+                "   AND (CAST(:company AS bigint) IS NULL OR po.company_id = :company)"
                 " GROUP BY 1, 2, 3, 4, 5 ORDER BY 2"
             ),
             params,
@@ -437,6 +520,7 @@ def project_detail(
     summary = _summary(total, total_lines)
     return {
         "hasta": until.isoformat() if until else None,
+        "empresa_id": company,
         "proyecto": {
             **project,
             "url_odoo": odoo_url(

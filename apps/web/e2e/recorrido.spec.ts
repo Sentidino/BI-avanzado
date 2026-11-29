@@ -255,6 +255,13 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   const branchClient = page.locator("main ul a[href^='/clientes/']").first();
   await expect(branchClient).toContainText("1 factura · última el 10 feb 2026");
   await expect(branchClient).not.toContainText("suscripción activa");
+  // Proyectos: el Proyecto A es entero de la matriz (su pedido y sus apuntes); en la filial no existe.
+  await page.goto("/proyectos");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos");
+  await expect(page.getByText(/^No hay proyectos\./)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Proyecto A" })).toHaveCount(0);
+  await page.goto("/proyectos/p-1");
+  await expect(page.locator("dl[aria-label='Indicadores del proyecto']")).toHaveCount(0);
   // Las pantallas que aún no se pueden limitar a una empresa lo dicen, en vez de mezclar en silencio.
   await page.goto("/previsiones");
   await expect(page.getByText("Aquí se suman todas las empresas")).toBeVisible();

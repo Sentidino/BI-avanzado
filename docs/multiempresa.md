@@ -23,6 +23,7 @@ La empresa seleccionada se pone en las funciones que hablan con el motor, no en 
 | Asientos y facturas (detalles, pendientes de cobro y de pago) | `lib/dashboard.ts` | Igual |
 | Flujo de caja libre | `lib/cashflow.ts` | Igual |
 | Clientes: buscador, cabecera, detalle y ranking | `lib/clients.ts` y el motor (`/clientes/*`) | Igual. El buscador y la cabecera no filtraban; ahora sí, **también las suscripciones** (el contrato de la matriz no se atribuye a la filial) |
+| Proyectos (cartera, ficha, presupuesto derivado, alertas y desviaciones) | `lib/projects.ts` y el motor (`/proyectos/*`) | Solo la parte de la empresa: sus apuntes analíticos, sus pedidos de venta y sus compras. Un proyecto con toda su actividad en otra empresa no aparece; uno sin actividad en ninguna, sí. El avance (tareas, horas, hitos) es del proyecto entero, y el presupuesto propio también: la ficha lo avisa |
 | Sentidiño BI+ | `lib/bi-plus.ts` | Ya trabajaba empresa a empresa; ahora arranca en la seleccionada si la pantalla no pide otra |
 
 ### Lo que todavía suma todas las empresas (y lo dice)
@@ -33,7 +34,6 @@ Con una empresa seleccionada, estas pantallas muestran un aviso «Aquí se suman
 | :--- | :--- | :--- |
 | Previsiones (cierre del año y tesorería a 13 semanas) | Se precalculan para todo el cliente | MULTI-2: precalcular por empresa |
 | CRM (previsión de contratación, actividad, informes comerciales, avisos) | Sus consultas propias no filtran por empresa; las cifras que vienen del catálogo sí | MULTI-2 |
-| Proyectos | **Por diseño**: un proyecto une a todas las empresas que usan su cuenta analítica (el pedido en una, las facturas en otra); el reparto por empresa está en cada ficha | Decisión de negocio pendiente: ¿se quiere además ver solo la parte de una empresa? |
 
 El simulador tiene su propia elección de empresa al crear cada plan y no cambia.
 
