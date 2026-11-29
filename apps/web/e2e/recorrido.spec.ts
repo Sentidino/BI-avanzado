@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 
+import { audit, capture } from "./calidad";
+
 /**
  * Recorrido completo de un cliente nuevo, en el orden en que lo haría de verdad: instalación,
  * entrada, conexión con Odoo, sincronización, dashboard, pregunta a la IA e informe nuevo.
@@ -936,6 +938,10 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
 
   const elena = await browser.newPage();
   const errors = collectErrors(elena);
+  // Calidad (SIM-9): accesibilidad, claro y oscuro y 390 px de cada pantalla; se afirma todo al final.
+  const quality: string[] = [];
+  // Rendimiento (SIM-9): milisegundos de pantallas y del recálculo; se vigilan con holgura al final.
+  const perf: Record<string, number> = {};
   await elena.goto("/login");
   await elena.fill("#email", "elena@asesoria-e2e.es");
   await elena.fill("#password", "contraseña-de-elena-1");
@@ -944,6 +950,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mis planes" }).click();
   await expect(elena.getByRole("heading", { name: "Simulador de gestión", level: 1 })).toBeVisible();
   await expect(elena.getByText("SIMULACIÓN — NO REAL").first()).toBeVisible();
+  quality.push(...(await audit(elena, "lista de planes", { dark: true })));
+  await capture(elena, "01-mis-planes");
   // Crea un plan a partir de los datos de Odoo; el periodo se dice en palabras al momento.
   await elena.getByLabel("Nombre del plan").fill("Plan e2e");
   await elena.getByLabel("Durante").selectOption("18");
@@ -957,17 +965,29 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("button", { name: "Guardar cambios" }).filter({ visible: true }).click();
   await expect(elena.getByText("Guardado.").filter({ visible: true })).toBeVisible();
   const planUrl = elena.url();
+  quality.push(...(await audit(elena, "plan sin contenido", { dark: true })));
+  await capture(elena, "02-plan");
 
   // Laboratorio: parte de los datos reales y el motor recalcula al mover una palanca.
+  const labStart = Date.now();
   await elena.getByRole("link", { name: "Abrir el laboratorio" }).filter({ visible: true }).click();
   await elena.waitForURL(/\/laboratorio$/);
   await expect(elena.getByRole("heading", { name: "Laboratorio de escenarios", level: 1 })).toBeVisible();
   const results = elena.getByRole("list", { name: /^Resultados de/ }).filter({ visible: true });
   await expect(results).toBeVisible();
+  perf.laboratorio = Date.now() - labStart;
   await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
-  await elena.getByLabel("Precio de venta: valor exacto en %").filter({ visible: true }).fill("10");
+  // El recálculo es la llamada al servidor que sigue a mover la palanca: se mide su ida y vuelta.
+  const recalcStart = Date.now();
+  await Promise.all([
+    elena.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers()),
+    elena.getByLabel("Precio de venta: valor exacto en %").filter({ visible: true }).fill("10"),
+  ]);
+  perf.recalculo = Date.now() - recalcStart;
   await expect(elena.getByText(/El resultado del periodo (pasa de|se queda)/).filter({ visible: true })).toBeVisible();
   await expect(elena.getByRole("heading", { name: "Del plan al escenario" }).filter({ visible: true })).toBeVisible();
+  quality.push(...(await audit(elena, "laboratorio con una palanca", { dark: true })));
+  await capture(elena, "03-laboratorio", { fullPage: true });
   await elena.getByRole("button", { name: "Todo al plan" }).filter({ visible: true }).click();
   await expect(elena.getByText("Todavía no has movido ninguna palanca").filter({ visible: true })).toBeVisible();
   await elena.goto(planUrl);
@@ -982,6 +1002,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("button", { name: "Siguiente" }).click();
   await expect(elena.getByRole("heading", { name: /Paso 2 de 7/ })).toBeVisible();
   await expect(elena.getByText("De Odoo").first()).toBeVisible();
+  quality.push(...(await audit(elena, "asistente, paso 2", { dark: true })));
+  await capture(elena, "04-asistente-ventas");
   const strip = elena.getByRole("region", { name: "Efecto en tu plan" });
   await expect(strip).toContainText("Resultado del periodo");
   const before = await strip.innerText();
@@ -1046,6 +1068,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("button", { name: "Ver el resumen" }).click();
   await expect(elena.getByRole("heading", { name: "Resumen de tu plan" })).toBeVisible();
   await expect(elena.getByText(/^Con este plan (ganas|pierdes|ni ganas)/)).toBeVisible();
+  quality.push(...(await audit(elena, "resumen del plan")));
+  await capture(elena, "05-resumen");
   // Se guardó: al recargar el contenido sigue ahí y el laboratorio parte de él.
   await expect(elena.getByText("Borrador guardado")).toBeVisible();
   await elena.reload();
@@ -1099,6 +1123,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(comparison.getByRole("columnheader", { name: /^Optimista/ })).toBeVisible();
   for (const row of ["Ventas del periodo", "Resultado del periodo", "Caja mínima", "Caja al final", "Meses sin caja"]) await expect(comparison.getByRole("rowheader", { name: row })).toBeVisible();
   await expect(comparison.getByRole("row", { name: /^Ventas del periodo/ })).toContainText("más que la referencia");
+  quality.push(...(await audit(elena, "laboratorio con escenarios y comparación", { dark: true })));
+  await capture(elena, "07-comparacion", { fullPage: true });
   // Excel de la comparación: una columna por escenario, la referencia marcada y la etiqueta en cada hoja.
   const [comparisonFile] = await Promise.all([elena.waitForEvent("download"), panel.getByRole("button", { name: "Excel" }).click()]);
   expect(comparisonFile.suggestedFilename()).toMatch(/^simulador-.*-comparacion-\d{4}-\d{2}-\d{2}\.xlsx$/);
@@ -1131,6 +1157,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await expect(helper.getByText(/Con tus palancas, el resultado pasa de -?[\d.]+,\d{2} € a -?[\d.]+,\d{2} €/)).toBeVisible({ timeout: 60_000 });
   // Las palancas que tenía movidas en pantalla son las que llegaron al motor.
   await expect(helper.getByText("Palancas aplicadas: precio 10.0000")).toBeVisible();
+  quality.push(...(await audit(elena, "asistente abierto en el laboratorio", { mobile: false })));
+  await capture(elena, "08-pregunta");
   await helper.getByRole("button", { name: "Cerrar el asistente" }).click();
   // Excel del escenario abierto: cinco hojas, con su nombre y la etiqueta de simulación.
   const [scenarioFile] = await Promise.all([elena.waitForEvent("download"), elena.getByRole("button", { name: "Excel" }).filter({ visible: true }).first().click()]);
@@ -1183,6 +1211,8 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   // Ajustes del módulo: quién lo usa y valores por defecto.
   await page.goto("/ajustes/simulador");
   await expect(page.getByText(/Lo tienen activado 1 persona: Elena Asesora\./)).toBeVisible();
+  quality.push(...(await audit(page, "ajustes del simulador", { dark: true })));
+  await capture(page, "09-ajustes");
   await page.getByLabel("Duración de un plan nuevo").selectOption("24");
   await page.getByLabel("Ayuda con Claude dentro del simulador").uncheck();
   await page.getByRole("button", { name: "Guardar ajustes" }).click();
@@ -1203,23 +1233,33 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.goto(planUrl);
   const approval = elena.getByRole("region", { name: /Aprobar como presupuesto/ }).filter({ visible: true });
   await expect(approval).toBeVisible();
+  quality.push(...(await audit(elena, "plan listo para aprobar", { dark: true })));
+  await capture(elena, "10-aprobar");
   await approval.getByRole("button", { name: "Aprobar como presupuesto" }).click();
   await expect(approval.getByText("Marca la casilla para confirmar que quieres aprobarlo y congelarlo.")).toBeVisible();
   await approval.getByLabel(/Quiero aprobar «Plan e2e revisado» como presupuesto/).check();
+  const budgetStart = Date.now();
   await approval.getByRole("button", { name: "Aprobar como presupuesto" }).click();
   await elena.waitForURL(/\/simulador\/\d+\/presupuesto$/);
   await expect(elena.getByRole("heading", { name: "Presupuesto y desviaciones", level: 1 })).toBeVisible();
+  perf.aprobarYVerPresupuesto = Date.now() - budgetStart;
   await expect(elena.getByText("SIMULACIÓN — NO REAL").first()).toBeVisible();
   await expect(elena.getByText(/Congelado el /)).toBeVisible();
   await expect(elena.getByText(/Todavía no ha terminado ningún mes del presupuesto/)).toBeVisible();
+  quality.push(...(await audit(elena, "presupuesto sin meses cerrados", { dark: true })));
+  await capture(elena, "11-presupuesto");
   // En el plan queda el aviso de congelado: ni se vuelve a aprobar ni se edita.
+  const planStart = Date.now();
   await elena.goto(planUrl);
   await expect(elena.getByRole("heading", { name: "Presupuesto aprobado" }).filter({ visible: true })).toBeVisible();
+  perf.plan = Date.now() - planStart;
   await expect(elena.getByText(/Este plan está congelado/).filter({ visible: true })).toBeVisible();
   await expect(elena.getByRole("link", { name: "Ver las desviaciones frente al real" }).filter({ visible: true })).toBeVisible();
   await expect(elena.getByRole("region", { name: /Aprobar como presupuesto/ })).toHaveCount(0);
   await expect(elena.getByLabel("Nombre del plan").filter({ visible: true })).toHaveCount(0);
   await expect(elena.getByText("Aprobado como presupuesto").filter({ visible: true }).first()).toBeVisible();
+  quality.push(...(await audit(elena, "plan congelado")));
+  await capture(elena, "12-plan-congelado");
 
   // Borrarlo pide confirmación y vuelve a la lista; uno aprobado avisa de que también se va su presupuesto.
   await elena.goto(planUrl);
@@ -1230,6 +1270,12 @@ test("simulador: se activa persona a persona y cada plan es de quien lo crea", a
   await elena.getByRole("button", { name: "Borrar el plan" }).click();
   await elena.waitForURL(/\/simulador$/);
   await expect(elena.getByText("Todavía no has creado ningún plan.")).toBeVisible();
+  expect(quality, "calidad del simulador: accesibilidad, claro y oscuro y 390 px").toEqual([]);
+  console.log(`RENDIMIENTO ${JSON.stringify(perf)}`);
+  // El criterio del diseño (1,5 s por pantalla, 500 ms por recálculo) se mide en un equipo local y se documenta;
+  // aquí solo se vigila con holgura, porque los ejecutores compartidos de la integración continua son más lentos.
+  expect(perf.recalculo, "el recálculo se ha medido").toBeGreaterThan(0);
+  for (const [name, ms] of Object.entries(perf)) expect(ms, `${name}: ${ms} ms`).toBeLessThan(name === "recalculo" ? 2_000 : 5_000);
   expect(errors).toEqual([]);
   await elena.close();
   await adminContext.close();

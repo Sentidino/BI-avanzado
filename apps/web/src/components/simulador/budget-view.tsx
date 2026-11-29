@@ -84,7 +84,7 @@ export function BudgetView({ planName, period, variances }: Props) {
   const prevision = variances.prevision_actualizada;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 gap-6">
       <div className="hidden print:grid print:gap-1">
         <p className="text-lg font-bold">{SIM_LABEL}</p>
         <p className="text-sm">
@@ -140,12 +140,12 @@ export function BudgetView({ planName, period, variances }: Props) {
 
           {result ? <ResultChart block={result} /> : null}
 
-          <section aria-labelledby="por-bloque" className="grid gap-3">
+          <section aria-labelledby="por-bloque" className="grid min-w-0 gap-3">
             <h2 id="por-bloque" className="text-base font-semibold tracking-tight">
               Cada bloque, mes a mes
             </h2>
             {variances.bloques.map((b) => (
-              <div key={b.clave} className="overflow-x-auto rounded-xl border bg-card">
+              <div key={b.clave} className="relative overflow-x-auto rounded-xl border bg-card">
                 <table className="w-full min-w-[34rem] border-collapse text-sm">
                   <caption className="px-3 py-2 text-left text-sm font-semibold">{b.etiqueta}</caption>
                   <thead>
@@ -194,7 +194,7 @@ export function BudgetView({ planName, period, variances }: Props) {
           </section>
 
           {prevision ? (
-            <section aria-labelledby="prevision" className="grid gap-3">
+            <section aria-labelledby="prevision" className="grid min-w-0 gap-3">
               <div>
                 <h2 id="prevision" className="text-base font-semibold tracking-tight">
                   Previsión actualizada
@@ -209,7 +209,7 @@ export function BudgetView({ planName, period, variances }: Props) {
                   </li>
                 ))}
               </ul>
-              <div className="overflow-x-auto rounded-xl border bg-card">
+              <div className="relative overflow-x-auto rounded-xl border bg-card">
                 <table className="w-full min-w-[44rem] border-collapse text-sm">
                   <caption className="sr-only">Previsión actualizada mes a mes: real hasta el último cierre y presupuesto después</caption>
                   <thead>

@@ -126,7 +126,7 @@ export function SidebarNav({
           <div key={group.id} role="group" aria-labelledby={`menu-${label}-${group.id}`} className="grid gap-0.5">
             <p
               id={`menu-${label}-${group.id}`}
-              className={cn("mb-1 px-2.5 text-[11px] font-semibold tracking-wide text-sidebar-muted/80 uppercase", collapsed && "sr-only")}
+              className={cn("mb-1 px-2.5 text-[11px] font-semibold tracking-wide text-sidebar-muted uppercase", collapsed && "sr-only")}
             >
               {group.label}
             </p>
