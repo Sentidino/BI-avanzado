@@ -217,3 +217,80 @@ def test_el_buscador_ensena_las_suscripciones(
     assert rows[B]["suscripciones"] == {"activas": 1, "mrr": "0.00", "facturacion_12m": "500.00"}
     assert rows[C]["suscripciones"] == {"activas": 0, "mrr": "0.00", "facturacion_12m": "0.00"}
     assert body["suscripciones_disponibles"] is True
+
+
+def _projects(engine: Engine, tenant: str) -> None:
+    """Proyectos (cuentas analíticas) del cliente B, que puede tener varios, y apuntes que NO cuentan."""
+    old = RECENT - timedelta(days=400)
+    insert(
+        engine, "account_lines", tenant_id=tenant, cuenta_id=620, linea="otros_gastos_explotacion",
+        origen="manual",
+    )  # fmt: skip
+    for odoo_id, name, partner in (
+        (71, "Proyecto Uno", B),
+        (72, "Proyecto Dos", B),
+        (73, "Suelto", None),
+    ):
+        insert(
+            engine, "raw.account_analytic_account", tenant_id=tenant, odoo_id=odoo_id, name=name,
+            partner_id=partner,
+        )  # fmt: skip
+    # (cuenta, cuenta contable, importe con signo, fecha, apunte de factura)
+    for odoo_id, (account, general, amount, day, move_line) in enumerate(
+        [
+            (71, 620, "-250", RECENT, None),  # gasto del proyecto uno
+            (71, 600, "-50", RECENT, None),  # compra de coste de ventas
+            (72, 620, "-100", RECENT, None),  # gasto del proyecto dos
+            (72, 620, "20", RECENT, None),  # abono de proveedor: resta coste
+            (71, 620, "-999", RECENT, 5),  # sale de una factura de venta de B: ya cuenta
+            (73, 620, "-777", RECENT, None),  # proyecto sin cliente: no es de nadie
+            (71, 620, "-555", old, None),  # fuera del periodo
+            (71, INGRESOS, "1000", RECENT, None),  # un ingreso no es un coste
+        ],
+        start=1,
+    ):
+        insert(
+            engine, "raw.account_analytic_line", tenant_id=tenant, odoo_id=odoo_id, company_id=1,
+            account_id=account, general_account_id=general, amount=D(amount), date=day,
+            move_line_id=move_line,
+        )  # fmt: skip
+
+
+def test_costes_de_proyecto_por_cliente(
+    client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
+) -> None:
+    _projects(*data)
+    rows = _by_id(_get(client, auth_headers, data[1]))
+    b = rows[B]
+    # 250 + 50 + 100 - 20 = 380 de dos proyectos; más 2.900 de coste de ventas de sus productos.
+    assert b["coste_proyectos"] == "380.00"
+    assert b["coste_producto"] == "2900.00"
+    assert b["coste"] == "3280.00"
+    assert [(p["nombre"], p["coste"]) for p in b["proyectos"]] == [
+        ("Proyecto Uno", "300.00"),
+        ("Proyecto Dos", "80.00"),
+    ]
+    # Con costes de proyecto el margen cubre todas sus ventas (3.500), no solo las con coste.
+    assert b["margen"] == "220.00"
+    assert b["margen_pct"] == "6.29"
+    assert b["cobertura_pct"] == "100.00"
+    # El coste de proyecto se reparte entre suscripción y puntual según sus ventas.
+    assert b["suscripciones"]["margen"] == "445.71"
+    assert b["resto"]["margen"] == "-225.71"
+    # Quien no tiene proyectos no cambia.
+    assert rows[A]["proyectos"] == [] and rows[A]["coste_proyectos"] is None
+    assert rows[A]["coste"] == "800.00"
+    assert rows[C]["margen"] is None
+
+
+def test_totales_con_costes_de_proyecto(
+    client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
+) -> None:
+    _projects(*data)
+    totals = _get(client, auth_headers, data[1])["totales"]
+    assert totals["coste_proyectos"] == "380.00"
+    assert totals["coste_producto"] == "3700.00"
+    assert totals["coste"] == "4080.00"
+    assert totals["clientes_con_proyectos"] == 1
+    # A: 2.000 - 800 = 1.200; B: 220.
+    assert totals["margen"] == "1420.00"

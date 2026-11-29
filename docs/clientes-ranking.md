@@ -34,10 +34,20 @@ La migración 0055 añade las columnas y obliga a releer una vez pedidos, apunte
 - **Sin coste vinculado, la rentabilidad es «no evaluable»**: no se dibuja barra de coste ni se inventa un margen del 100 %, y el cliente va al final de la vista por rentabilidad, sin número.
 - Los importes los calcula el motor (`engine/reports/clientes_ranking.py`); la web solo ordena y da formato. Quien solo ve su cartera comercial ve solo sus clientes.
 
-## Límite conocido
+## Compras y gastos por proyecto
 
-Las facturas de proveedor y los gastos generales **no** se atribuyen a un cliente: Odoo no los vincula a él salvo por analítica (cuenta analítica por cliente o proyecto). Hoy solo cuenta el coste de ventas ligado a sus facturas. Atribuir compras y gastos por analítica es una decisión pendiente.
+El cliente de cada **cuenta analítica** (el proyecto) es el cliente al que se imputan sus costes; un cliente puede tener varios proyectos. Se parte de que cada cuenta analítica lleva en Odoo el cliente rellenado (`partner_id`).
 
+- **Cuenta**: apuntes analíticos de esas cuentas, en el periodo y la empresa elegidos, cuya cuenta contable es de coste de ventas, personal u otros gastos de explotación. Un abono de proveedor resta.
+- **No cuenta**: los proyectos sin cliente; los ingresos; los gastos financieros y los impuestos; las amortizaciones; los apuntes de partes de horas sin cuenta contable; y los apuntes que vienen de una factura de venta del propio cliente, porque ese coste ya entra como coste de ventas ligado a sus productos (así no se cuenta dos veces).
+- **Compras y gastos del cliente** = coste de ventas ligado a sus productos + costes de sus proyectos. La gráfica los apila en dos colores y la tabla enseña cuánto es de proyectos y de cuántos.
+- **Cobertura**: sin costes de proyecto, el margen sigue cubriendo solo las ventas de productos con coste. Con costes de proyecto, cubre todas las ventas del cliente (los proyectos son el coste de servirle).
+- El coste de proyecto se reparte entre suscripción y venta puntual según las ventas de cada una.
+
+## Límites conocidos
+
+- Las facturas de proveedor y los gastos que **no** pasan por una cuenta analítica de cliente no se atribuyen a ningún cliente.
+- Los costes de personal solo entran si el apunte analítico tiene cuenta contable; un parte de horas valorado sin cuenta contable no cuenta.
 ## Pruebas
 
-`tests/test_clientes_ranking.py` (6): facturación y rentabilidad con suscripciones aparte, las dos formas de reconocer una suscripción, estados, ámbito del comercial, Odoo sin el módulo y el buscador. El recorrido e2e abre el buscador y las dos vistas con una suscripción en los datos y les pasa la auditoría de accesibilidad.
+`tests/test_clientes_ranking.py` (8): facturación y rentabilidad con suscripciones aparte, las dos formas de reconocer una suscripción, estados, ámbito del comercial, Odoo sin el módulo y el buscador. El recorrido e2e abre el buscador y las dos vistas con una suscripción en los datos y les pasa la auditoría de accesibilidad.

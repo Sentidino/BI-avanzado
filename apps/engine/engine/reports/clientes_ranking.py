@@ -112,6 +112,62 @@ def subscription_billing(
     return {int(r[0]): Decimal(r[1]) for r in rows}
 
 
+# Líneas de resultados que son compras y gastos de un proyecto (no financieros ni impuestos).
+PROJECT_COST_LINES = ("coste_ventas", "personal", "otros_gastos_explotacion")
+
+
+def project_costs(
+    db: Session, tenant: uuid.UUID, start: date, end: date, company: int | None
+) -> dict[int, list[dict[str, Any]]]:
+    """Costes de los proyectos de cada cliente: apuntes analíticos de sus cuentas analíticas.
+
+    La cuenta analítica es el proyecto y lleva el cliente (`partner_id`); un cliente puede tener
+    varias. Cuenta lo contabilizado en compras y gastos (el importe analítico va con signo: los
+    costes son negativos, así que se invierte). No cuenta los apuntes que vienen de una factura de
+    venta del propio cliente: ese coste ya entra como coste de ventas vinculado a sus productos.
+    """
+    rows = db.execute(
+        text(
+            "SELECT COALESCE(p.commercial_partner_id, a.partner_id), a.odoo_id, a.name,"
+            "       -sum(l.amount), count(*)"
+            "  FROM raw.account_analytic_line l"
+            "  JOIN raw.account_analytic_account a ON a.tenant_id = l.tenant_id"
+            "   AND a.odoo_id = l.account_id AND a.partner_id IS NOT NULL"
+            "  LEFT JOIN raw.res_partner p ON p.tenant_id = a.tenant_id"
+            "   AND p.odoo_id = a.partner_id"
+            "  JOIN account_lines al ON al.tenant_id = l.tenant_id"
+            "   AND al.cuenta_id = l.general_account_id AND al.linea = ANY(:lines)"
+            "  LEFT JOIN raw.account_move_line ml ON ml.tenant_id = l.tenant_id"
+            "   AND ml.odoo_id = l.move_line_id"
+            "  LEFT JOIN raw.account_move m ON m.tenant_id = l.tenant_id AND m.odoo_id = ml.move_id"
+            " WHERE l.tenant_id = :t AND l.date BETWEEN :start AND :end"
+            "   AND (m.move_type IS NULL OR m.move_type NOT IN ('out_invoice', 'out_refund'))"
+            "   AND (CAST(:company AS bigint) IS NULL OR l.company_id = :company)"
+            " GROUP BY 1, 2, 3"
+        ),
+        {
+            "t": tenant,
+            "start": start,
+            "end": end,
+            "company": company,
+            "lines": list(PROJECT_COST_LINES),
+        },
+    ).all()
+    found: dict[int, list[dict[str, Any]]] = {}
+    for client, account, name, cost, count in rows:
+        found.setdefault(int(client), []).append(
+            {
+                "id": int(account),
+                "nombre": name or f"Proyecto {int(account)}",
+                "coste": Decimal(cost),
+                "apuntes": int(count),
+            }
+        )
+    for projects in found.values():
+        projects.sort(key=lambda r: (-r["coste"], r["nombre"], r["id"]))
+    return found
+
+
 def _split(cost: Decimal, sub_sales: Decimal, other_sales: Decimal) -> tuple[Decimal, Decimal]:
     """Coste de un producto repartido entre suscripción y resto según sus ventas (suma exacta)."""
     whole = sub_sales + other_sales
@@ -179,31 +235,47 @@ def client_ranking(
             {"t": tenant},
         ).all()
     }
+    projects = project_costs(db, tenant, start, end, company)
     rows: list[dict[str, Any]] = []
     raw: list[tuple[Decimal, Decimal | None]] = []
-    totals = {k: ZERO for k in ("sub", "other", "covered", "margin", "m_sub", "m_other")}
+    totals = {
+        k: ZERO for k in ("sub", "other", "covered", "margin", "m_sub", "m_other", "prod", "proj")
+    }
     for client, products in book.items():
         sub = sum((c[0] for c in products.values()), ZERO)
         other = sum((c[1] for c in products.values()), ZERO)
         sales = sub + other
         if sales == 0 and all(c[3] == 0 for c in products.values()):
             continue
+        # Coste de ventas vinculado a productos: solo donde hay coste (si no, no se inventa).
         covered = ZERO
-        m_sub = m_other = ZERO
-        sub_covered = other_covered = False
+        prod_sub = prod_other = ZERO
+        gross_sub = gross_other = ZERO  # ventas de los productos con coste, por tipo
         for cell in products.values():
             if cell[3] == 0 or cell[0] + cell[1] == 0:
-                continue  # sin coste vinculado (o sin ventas): no entra en el margen
+                continue
             covered += cell[0] + cell[1]
             cost_sub, cost_other = _split(cell[2], cell[0], cell[1])
-            if cell[0] != 0:
-                m_sub += cell[0] - cost_sub
-                sub_covered = True
-            if cell[1] != 0:
-                m_other += cell[1] - cost_other
-                other_covered = True
+            prod_sub += cost_sub
+            prod_other += cost_other
+            gross_sub += cell[0]
+            gross_other += cell[1]
+        # Costes de sus proyectos (cuentas analíticas del cliente), repartidos según sus ventas.
+        client_projects = projects.get(client, [])
+        proj_cost = sum((p["coste"] for p in client_projects), ZERO)
+        has_projects = bool(client_projects)
+        proj_sub, proj_other = _split(proj_cost, sub, other) if has_projects else (ZERO, ZERO)
+        if has_projects:
+            # Con costes de proyecto, el margen cubre todas las ventas del cliente.
+            covered = sales
+            gross_sub, gross_other = sub, other
         evaluable = covered > 0
+        m_sub = gross_sub - prod_sub - proj_sub
+        m_other = gross_other - prod_other - proj_other
+        sub_covered = evaluable and gross_sub != 0
+        other_covered = evaluable and gross_other != 0
         margin = m_sub + m_other if evaluable else None
+        cost_total = prod_sub + prod_other + proj_cost if evaluable else None
         count, mrr = active.get(client, (0, ZERO))
         name, vat = names.get(client, (None, None))
         rows.append(
@@ -223,8 +295,14 @@ def client_ranking(
                     "facturacion": money(other),
                     "margen": money(m_other) if other_covered else None,
                 },
-                # Compras y gastos vinculados a sus ventas: el coste de los productos con coste.
-                "coste": None if margin is None else money(covered - margin),
+                # Compras y gastos: coste de ventas vinculado a sus productos y costes de proyecto.
+                "coste": None if cost_total is None else money(cost_total),
+                "coste_producto": None if not evaluable else money(prod_sub + prod_other),
+                "coste_proyectos": money(proj_cost) if has_projects else None,
+                "proyectos": [
+                    {"id": p["id"], "nombre": p["nombre"], "coste": money(p["coste"])}
+                    for p in client_projects
+                ],
                 "margen": None if margin is None else money(margin),
                 "margen_pct": None if margin is None else _pct(margin, covered),
                 "cobertura_pct": _pct(covered, sales),
@@ -239,6 +317,8 @@ def client_ranking(
             totals["margin"] += margin
             totals["m_sub"] += m_sub
             totals["m_other"] += m_other
+            totals["prod"] += prod_sub + prod_other
+            totals["proj"] += proj_cost
 
     # Posiciones: de más a menos. Los empates se deshacen por nombre, para que el orden sea estable.
     order = sorted(range(len(rows)), key=lambda i: (-raw[i][0], rows[i]["nombre"], rows[i]["id"]))
@@ -258,8 +338,11 @@ def client_ranking(
     notes = [
         "Facturación sin impuestos y con abonos, de las líneas de ingresos publicadas en el"
         " periodo.",
-        "El margen solo cuenta los productos con coste de ventas vinculado al cliente. Sin"
-        " ninguno, la rentabilidad es «no evaluable» y el cliente no entra en ese orden.",
+        "Compras y gastos = coste de ventas vinculado a los productos del cliente más los costes de"
+        " sus proyectos: lo contabilizado en compras, personal y gastos en las cuentas analíticas"
+        " que llevan al cliente (sin contar lo que ya viene de sus propias facturas de venta).",
+        "Sin coste vinculado ni costes de proyecto, la rentabilidad es «no evaluable» y el cliente"
+        " no entra en ese orden. Con costes de proyecto, el margen cubre todas sus ventas.",
         "Suscripción: líneas de factura vinculadas por Odoo a un contrato de suscripción. Los"
         " contratos activos y su ingreso mensual recurrente son los de hoy, no los del periodo.",
     ]
@@ -284,7 +367,10 @@ def client_ranking(
             "suscripciones": money(totals["sub"]),
             "resto": money(totals["other"]),
             "suscripciones_pct": _pct(totals["sub"], all_sales),
-            "coste": money(totals["covered"] - totals["margin"]) if profitable else None,
+            "coste": money(totals["prod"] + totals["proj"]) if profitable else None,
+            "coste_producto": money(totals["prod"]) if profitable else None,
+            "coste_proyectos": money(totals["proj"]) if profitable else None,
+            "clientes_con_proyectos": sum(1 for r in rows if r["proyectos"]),
             "margen": money(totals["margin"]) if profitable else None,
             "margen_suscripciones": money(totals["m_sub"]) if profitable else None,
             "margen_resto": money(totals["m_other"]) if profitable else None,

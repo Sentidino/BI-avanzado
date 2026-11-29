@@ -120,6 +120,10 @@ const rankingRow = z.object({
   resto: z.object({ facturacion: amount, margen: amount.nullable() }),
   /** Compras y gastos vinculados a sus ventas, o null si ninguna venta tiene coste vinculado. */
   coste: amount.nullable(),
+  /** De ese coste: el coste de ventas ligado a sus productos y los costes de sus proyectos (cuentas analíticas). */
+  coste_producto: amount.nullable(),
+  coste_proyectos: amount.nullable(),
+  proyectos: z.array(z.object({ id: z.number(), nombre: z.string(), coste: amount })),
   margen: amount.nullable(),
   margen_pct: pct,
   cobertura_pct: pct,
@@ -140,6 +144,9 @@ const rankingSchema = z.object({
     resto: amount,
     suscripciones_pct: pct,
     coste: amount.nullable(),
+    coste_producto: amount.nullable(),
+    coste_proyectos: amount.nullable(),
+    clientes_con_proyectos: z.number(),
     margen: amount.nullable(),
     margen_suscripciones: amount.nullable(),
     margen_resto: amount.nullable(),

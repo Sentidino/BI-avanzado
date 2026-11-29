@@ -179,6 +179,9 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(totals).toContainText("2.500,00 €"); // la cuota del contrato S0001
   await expect(page.getByText("1 contrato de suscripción activo")).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Ventas frente a compras y gastos/ })).toBeVisible();
+  // Costes del proyecto de Cliente Uno (cuenta analítica con su cliente): 400 € de una subcontrata.
+  await expect(page.getByText("400,00 € de 1 proyecto")).toBeVisible();
+  await expect(page.getByText(/de proyectos \(1 cliente tiene proyectos con costes\)/)).toBeVisible();
   const ranking = page.getByRole("table", { name: /de más a menos rentabilidad/ });
   await expect(ranking.getByRole("columnheader", { name: "Suscripciones" })).toBeVisible();
   await expect(ranking.getByRole("link", { name: "Cliente Uno" })).toBeVisible();

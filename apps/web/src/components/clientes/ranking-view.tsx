@@ -99,20 +99,21 @@ export async function RankingContent({ view, search }: { view: RankingView; sear
         <Tile
           label="Margen"
           value={money(totals.margen)}
-          detail={totals.margen === null ? "Ningún producto con coste vinculado" : `${totals.margen_pct === null ? "" : `${formatPercent(totals.margen_pct)} · `}suscripciones ${money(totals.margen_suscripciones)} · puntual ${money(totals.margen_resto)}`}
+          detail={totals.margen === null ? "Sin coste vinculado ni costes de proyecto" : `${totals.margen_pct === null ? "" : `${formatPercent(totals.margen_pct)} · `}suscripciones ${money(totals.margen_suscripciones)} · puntual ${money(totals.margen_resto)}`}
         />
       </dl>
       <p className="text-[13px] text-muted-foreground">
         <SubscriptionBadge className="mr-2">Hoy</SubscriptionBadge>
         {totals.suscripciones_activas} {totals.suscripciones_activas === 1 ? "contrato de suscripción activo" : "contratos de suscripción activos"}, con {formatEurosExact(totals.mrr)} de ingreso mensual recurrente.
+        {totals.coste !== null && totals.coste_proyectos !== null ? ` Compras y gastos: ${formatEurosExact(totals.coste)}, de ellos ${formatEurosExact(totals.coste_proyectos)} de proyectos (${totals.clientes_con_proyectos} ${totals.clientes_con_proyectos === 1 ? "cliente tiene" : "clientes tienen"} proyectos con costes).` : ""}
         {totals.cobertura_pct === null || totals.margen === null ? "" : ` El margen cubre el ${formatPercent(totals.cobertura_pct)} de las ventas (las que tienen coste vinculado).`}
       </p>
 
       {rows.length > 0 ? (
         <ClientProfitChart
           title={view === "rentabilidad" ? `Ventas frente a compras y gastos: los ${Math.min(rows.length, CHART_ROWS)} clientes más rentables` : `Ventas frente a compras y gastos: los ${Math.min(rows.length, CHART_ROWS)} clientes que más facturan`}
-          description="Lo que factura cada cliente y lo que cuesta servirle, en el mismo eje: la distancia entre las dos barras es el margen. Sin barra de coste, la rentabilidad no es evaluable."
-          rows={rows.slice(0, CHART_ROWS).map((row) => ({ id: row.id, nombre: row.nombre, suscripciones: row.suscripciones.facturacion, resto: row.resto.facturacion, coste: row.coste, margen: row.margen, margenPct: row.margen_pct }))}
+          description="Lo que factura cada cliente y lo que cuesta servirle (coste de ventas de sus productos y costes de sus proyectos), en el mismo eje: la distancia entre las barras es el margen. Sin barra de coste, la rentabilidad no es evaluable."
+          rows={rows.slice(0, CHART_ROWS).map((row) => ({ id: row.id, nombre: row.nombre, suscripciones: row.suscripciones.facturacion, resto: row.resto.facturacion, costeProducto: row.coste_producto, costeProyectos: row.coste_proyectos, coste: row.coste, proyectos: row.proyectos.map((project) => project.nombre), margen: row.margen, margenPct: row.margen_pct }))}
         />
       ) : null}
 
@@ -195,7 +196,14 @@ export async function RankingContent({ view, search }: { view: RankingView; sear
                       )}
                     </td>
                     <td className={cn(td, "text-right")}>{formatEurosExact(row.resto.facturacion)}</td>
-                    <td className={cn(td, "text-right", row.coste === null && "text-muted-foreground")}>{money(row.coste)}</td>
+                    <td className={cn(td, "text-right", row.coste === null && "text-muted-foreground")}>
+                      {money(row.coste)}
+                      {row.coste_proyectos !== null ? (
+                        <span className="block text-[12px] text-muted-foreground">
+                          {formatEurosExact(row.coste_proyectos)} de {row.proyectos.length} {row.proyectos.length === 1 ? "proyecto" : "proyectos"}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className={cn(td, "text-right", row.margen === null && "text-muted-foreground")}>{money(row.margen)}</td>
                     <td className={cn(td, "text-right", row.margen_pct === null && "text-muted-foreground")}>
                       {row.margen_pct === null ? NOT_EVALUABLE : formatPercent(row.margen_pct)}
