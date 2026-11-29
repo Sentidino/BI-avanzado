@@ -36,7 +36,28 @@ def main() -> None:
     if not url.rsplit("/", 1)[-1].split("?")[0].endswith("_e2e"):
         raise SystemExit("DATABASE_URL debe apuntar a una base de datos que termine en «_e2e».")
     reset_database()
-    fake = FakeOdoo(models=accounting_models())
+    models = accounting_models()
+    # Un proyecto de Cliente Uno con un gasto, para ver los costes de proyecto en el ranking.
+    stamp = "2026-02-20 10:00:00"
+    models["account.account"].append(
+        {"id": 620, "code": "620000", "name": "Servicios", "account_type": "expense"}
+    )
+    for account in models["account.analytic.account"]:
+        account["partner_id"] = [10, "Cliente Uno"]
+    models["account.analytic.line"] = [
+        {
+            "id": 1,
+            "name": "Subcontrata",
+            "date": "2026-02-20",
+            "amount": -400.0,
+            "account_id": [7, "Proyecto A"],
+            "general_account_id": [620, "620000 Servicios"],
+            "partner_id": False,
+            "create_date": stamp,
+            "write_date": stamp,
+        }
+    ]
+    fake = FakeOdoo(models=models)
     app.dependency_overrides[get_client_factory] = lambda: fake.factory
     uvicorn.run(
         app, host="127.0.0.1", port=int(os.environ.get("PORT", "8012")), log_level="warning"
