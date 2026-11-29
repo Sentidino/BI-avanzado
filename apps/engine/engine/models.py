@@ -1800,3 +1800,38 @@ class SimPlanEvent(Base):
     accion: Mapped[str] = mapped_column(String(40))
     detalle: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProjectBudget(Base):
+    """Presupuesto propio de un proyecto (PRO-3): cada cambio es una versión nueva, nunca se pisa.
+
+    Importes sin impuestos en euros (`NUMERIC`). Lo que vale es la última versión; las anteriores
+    quedan para ver cómo ha cambiado el presupuesto. Sustituye al presupuesto derivado de Odoo.
+    """
+
+    __tablename__ = "project_budgets"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "project_key", "version", name="uq_project_budgets_version"),
+        CheckConstraint(
+            "ingresos >= 0 AND personal >= 0 AND compras >= 0 AND otros >= 0",
+            name="ck_project_budgets_importes",
+        ),
+        Index("ix_project_budgets_proyecto", "tenant_id", "project_key"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    project_key: Mapped[str] = mapped_column(String(20))
+    version: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ingresos: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    personal: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    compras: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    otros: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    horas: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    motivo: Mapped[str | None] = mapped_column(String(500))
