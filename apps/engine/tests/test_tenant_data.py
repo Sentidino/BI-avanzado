@@ -223,3 +223,29 @@ def tenant_tables_of(engine: Engine) -> list[tuple[str, str]]:
 
     with Session(engine) as db:
         return tenant_tables(db, DELETE_SCHEMAS)
+
+
+def test_borrar_la_copia_de_odoo_exige_confirmacion_y_conserva_lo_propio(
+    two_tenants: tuple[Engine, str, str], client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    engine, uno, dos = two_tenants
+    before_uno, before_dos = counts(engine, uno), counts(engine, dos)
+    assert before_uno["raw.account_move_line"] > 0 and before_uno["mart.fact_asientos"] > 0
+    cl = api(client, auth_headers, uno)
+    assert cl.post("/tenant/odoo-copy/reset", json={"confirmacion": "si"}).status_code == 422
+    assert counts(engine, uno) == before_uno
+
+    body = cl.post("/tenant/odoo-copy/reset", json={"confirmacion": "borrar"}).json()
+    assert body["borrado"] is True and body["total"] > 0
+    after = counts(engine, uno)
+    # Toda la copia de Odoo y el modelo analítico, a cero.
+    # El calendario (dim_fecha) es del cliente, no una copia de Odoo: se queda.
+    copied = [k for k in after if k.startswith(("raw.", "mart.")) and k != "mart.dim_fecha"]
+    left = {k: after[k] for k in copied if after[k]}
+    assert left == {}, left
+    assert after["public.account_lines"] == 0
+    # Usuarios, conexión y registro de actividad, intactos; el cliente sigue existiendo.
+    for key in ("public.users", "public.odoo_connections", "public.audit_log"):
+        assert after[key] == before_uno[key], key
+    # El otro cliente, ni tocado.
+    assert counts(engine, dos) == before_dos

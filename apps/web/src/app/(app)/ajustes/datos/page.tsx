@@ -23,6 +23,7 @@ import { requireRole } from "@/lib/session";
 import { getSyncStatus, type SyncRun, type SyncStatus } from "@/lib/sync";
 
 import { setSyncInterval } from "./actions";
+import { ResetForm } from "./reset-form";
 import { SyncPanel } from "./sync-panel";
 
 export const metadata: Metadata = { title: "Datos" };
@@ -395,6 +396,20 @@ async function Content() {
       <Reconciliation status={status} />
       <Models status={status} />
       <History runs={status.runs} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Empezar de cero</CardTitle>
+          <CardDescription>
+            Borra la copia de Odoo que guarda la app y lo calculado con ella (plan de cuentas asignado, previsiones e historial de
+            sincronizaciones), para volver a copiar tu Odoo desde cero. Úsalo si las cifras no cuadran con Odoo o si antes estabas
+            conectado a otro Odoo. Se conservan los usuarios, los informes y los ajustes. Hasta que termine la siguiente
+            sincronización no habrá cifras. Las asignaciones del plan de cuentas hechas a mano se pierden y hay que repetirlas.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ResetForm />
+        </CardContent>
+      </Card>
     </>
   );
 }

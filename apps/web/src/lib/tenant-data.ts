@@ -54,3 +54,17 @@ export async function deleteTenantData(tenantId: string, confirmation: string): 
   })) as { total?: number };
   return { total: Number(result.total ?? 0) };
 }
+
+/**
+ * Borra la copia de Odoo (y lo calculado con ella) para volver a sincronizar desde cero.
+ * Conserva usuarios, informes y ajustes. La confirmación es escribir BORRAR.
+ */
+export async function resetOdooCopy(tenantId: string, confirmation: string): Promise<{ total: number }> {
+  const result = (await engineFetch("/tenant/odoo-copy/reset", {
+    method: "POST",
+    tenantId,
+    body: { confirmacion: confirmation },
+    timeoutMs: 280_000,
+  })) as { total?: number };
+  return { total: Number(result.total ?? 0) };
+}

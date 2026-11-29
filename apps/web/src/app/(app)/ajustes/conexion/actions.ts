@@ -20,6 +20,8 @@ export type ConnectionFormState = {
   values: { url: string; database: string; login: string };
   summary: OdooSummary | null;
   error: OdooError | null;
+  /** Se cambió a otro Odoo: la copia del anterior se ha borrado y hay que sincronizar. */
+  copyReset?: boolean;
 };
 
 function field(formData: FormData, name: string): string {
@@ -75,6 +77,7 @@ export async function submitConnection(
       login: values.login,
       clave_nueva: input.apiKey !== "",
       resultado: result.ok ? "correcto" : (result.error?.code ?? "error"),
+      copia_anterior_borrada: result.copia_borrada,
     },
     ip: await clientIp(),
   });
@@ -84,8 +87,11 @@ export async function submitConnection(
       result.error ?? { code: "error", message: "La prueba de conexión ha fallado.", hint: "" },
     );
   }
-  if (save) revalidatePath("/ajustes/conexion");
-  return { status: save ? "saved" : "tested", values, summary: result.summary, error: null };
+  if (save) {
+    revalidatePath("/ajustes/conexion");
+    if (result.copia_borrada) revalidatePath("/", "layout");
+  }
+  return { status: save ? "saved" : "tested", values, summary: result.summary, error: null, copyReset: result.copia_borrada };
 }
 
 export async function removeApiKey(): Promise<void> {

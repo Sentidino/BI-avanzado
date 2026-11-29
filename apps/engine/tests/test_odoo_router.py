@@ -213,3 +213,72 @@ def test_la_clave_guardada_no_viaja_a_otro_destino(
     with migrated_db.connect() as conn:
         saved = conn.execute(text("SELECT url, database, login FROM odoo_connections")).one()
     assert saved == ("https://empresa.odoo.example", FORM["database"], FORM["login"])
+
+
+def _copy_rows(engine: Engine, tenant: str) -> tuple[int, int]:
+    """Apuntes copiados de Odoo y asignaciones del plan de cuentas del cliente."""
+    with engine.connect() as conn:
+        lines = conn.execute(
+            text("SELECT count(*) FROM raw.account_move_line WHERE tenant_id = :t"), {"t": tenant}
+        ).scalar_one()
+        mapped = conn.execute(
+            text("SELECT count(*) FROM account_lines WHERE tenant_id = :t"), {"t": tenant}
+        ).scalar_one()
+    return int(lines), int(mapped)
+
+
+def _old_copy(engine: Engine, tenant: str) -> None:
+    """Una copia del Odoo anterior: un apunte y la cuenta asignada a una línea a mano."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO raw.account_move_line (tenant_id, odoo_id, move_id, account_id,"
+                " company_id, date, balance) VALUES (:t, 1, 1, 524, 1, '2026-01-10', -100)"
+            ),
+            {"t": tenant},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO account_lines (tenant_id, cuenta_id, linea, origen)"
+                " VALUES (:t, 524, 'otros_ingresos', 'manual')"
+            ),
+            {"t": tenant},
+        )
+
+
+def test_el_mismo_odoo_escrito_de_otra_forma_conserva_la_copia(
+    api: TestClient, migrated_db: Engine, tenant: str
+) -> None:
+    api.put("/odoo/connection", json=FORM)
+    _old_copy(migrated_db, tenant)
+    body = api.put(
+        "/odoo/connection", json={**FORM, "api_key": "", "url": "EMPRESA.odoo.example"}
+    ).json()
+    assert body["ok"] is True and body["copia_borrada"] is False
+    assert _copy_rows(migrated_db, tenant) == (1, 1)
+
+
+def test_cambiar_a_otro_odoo_borra_la_copia_del_anterior(
+    api: TestClient, migrated_db: Engine, tenant: str
+) -> None:
+    """Los identificadores de dos Odoo coinciden por casualidad: mezclarlos da cifras falsas."""
+    api.put("/odoo/connection", json=FORM)
+    _old_copy(migrated_db, tenant)
+    body = api.put("/odoo/connection", json={**FORM, "url": "https://otra.odoo.example"}).json()
+    assert body["ok"] is True and body["copia_borrada"] is True
+    assert _copy_rows(migrated_db, tenant) == (0, 0)
+    # Lo propio del cliente se queda: la conexión nueva y el propio cliente.
+    assert body["connection"]["url"].startswith("https://otra.odoo.example")
+
+
+def test_cambiar_de_base_de_datos_tambien_es_otro_odoo(
+    api: TestClient, migrated_db: Engine, tenant: str
+) -> None:
+    api.put("/odoo/connection", json=FORM)
+    _old_copy(migrated_db, tenant)
+    body = api.put("/odoo/connection", json={**FORM, "database": "otra"}).json()
+    # El Odoo simulado solo conoce su base: la prueba falla y no se toca nada.
+    if body["ok"]:
+        assert body["copia_borrada"] is True and _copy_rows(migrated_db, tenant) == (0, 0)
+    else:
+        assert _copy_rows(migrated_db, tenant) == (1, 1)

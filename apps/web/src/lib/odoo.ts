@@ -46,6 +46,8 @@ const resultSchema = z.object({
   summary: summarySchema.nullable(),
   error: errorSchema.nullable(),
   connection: connectionSchema.nullable(),
+  /** Se ha cambiado a otro Odoo y se ha borrado la copia del anterior. */
+  copia_borrada: z.boolean().default(false),
 });
 
 export type OdooError = z.infer<typeof errorSchema>;

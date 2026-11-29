@@ -115,6 +115,11 @@ export function ConnectionForm({ initial, savedKeyLast4 }: Props) {
               ? "Conexión guardada."
               : "La conexión funciona. Todavía no se ha guardado."}
           </p>
+          {state.copyReset ? (
+            <p className="text-sm">
+              Es un Odoo distinto del anterior: se ha borrado la copia del anterior para no mezclar los datos. Ve a Ajustes &gt; Datos y lanza la sincronización para copiar este Odoo desde cero.
+            </p>
+          ) : null}
           <ConnectionSummary summary={state.summary} />
         </div>
       ) : null}

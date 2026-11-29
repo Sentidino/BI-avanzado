@@ -98,6 +98,16 @@ class ResultOut(BaseModel):
     summary: dict[str, Any] | None = None
     error: ErrorOut | None = None
     connection: ConnectionOut | None = None
+    # Al cambiar a otro Odoo se borra la copia del anterior para no mezclar los dos.
+    copia_borrada: bool = False
+
+
+def _server(address: str) -> str:
+    """Servidor de una dirección de Odoo (nombre y puerto), en minúsculas."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(address if "://" in address else f"https://{address}")
+    return (parts.hostname or "").lower() + (f":{parts.port}" if parts.port else "")
 
 
 def _load(db: Session, tenant: uuid.UUID) -> OdooConnection | None:
@@ -239,6 +249,23 @@ def save_connection(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
 
+    # Otro Odoo (otra dirección u otra base de datos): la copia del anterior no vale y se borra.
+    # Si no, sus registros se mezclarían con los nuevos porque los identificadores coinciden.
+    # Se compara el servidor y la base de datos, no la dirección escrita: añadir «/web» o quitar
+    # «https://» no es cambiar de Odoo y no debe borrar nada.
+    changed = row is not None and (
+        _server(row.url or "") != _server(url.base)
+        or (row.database or "") != payload.database.strip()
+    )
+    if changed:
+        from engine.tenant_data import reset_odoo_copy
+
+        deleted = reset_odoo_copy(db, tenant)
+        logger.warning(
+            "Cambio de Odoo en el cliente %s: copia anterior borrada (%d filas)",
+            tenant,
+            sum(deleted.values()),
+        )
     if row is None:
         row = OdooConnection(tenant_id=tenant)
         db.add(row)
@@ -249,7 +276,9 @@ def save_connection(
     row.api_key_last4 = api_key[-4:]
     _record_test(row, True, {"summary": summary})
     db.commit()
-    return ResultOut(ok=True, saved=True, summary=summary, connection=_view(row))
+    return ResultOut(
+        ok=True, saved=True, summary=summary, connection=_view(row), copia_borrada=changed
+    )
 
 
 @router.post("/connection/check")

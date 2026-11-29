@@ -27,8 +27,50 @@ EXPORT_SCHEMAS = ("public",)
 DELETE_SCHEMAS = ("raw", "public")
 
 
+# Tablas propias que solo tienen sentido con la copia de Odoo de la que salen: guardan
+# identificadores de ese Odoo (cuentas, contactos, comerciales) o cifras calculadas con él.
+ODOO_DERIVED_TABLES = (
+    "sync_state",
+    "sync_runs",
+    "reconciliations",
+    "account_lines",
+    "forecasts",
+    "pipeline_snapshots",
+)
+RESET_CONFIRMATION = "BORRAR"
+
+
 class TenantDataError(ValueError):
     pass
+
+
+def reset_odoo_copy(db: Session, tenant: uuid.UUID) -> dict[str, int]:
+    """Borra la copia de Odoo del cliente y lo que se calculó con ella; conserva lo demás.
+
+    Hace falta al cambiar a otro Odoo: los identificadores internos de dos Odoo distintos
+    coinciden por casualidad (la cuenta 524 de uno no es la 524 del otro) y, si se mezclan,
+    las cifras no son de nadie. Usuarios, informes, ajustes y el trabajo propio se quedan; la
+    siguiente sincronización vuelve a copiar todo desde cero. No hace commit.
+    """
+    deleted: dict[str, int] = {}
+    for schema, table in tenant_tables(db, ("raw",)):
+        result = db.execute(
+            text(f"DELETE FROM {_quoted(schema)}.{_quoted(table)} WHERE tenant_id = :t"),
+            {"t": tenant},
+        )
+        deleted[f"{schema}.{table}"] = int(getattr(result, "rowcount", 0) or 0)
+    existing = {table for schema, table in tenant_tables(db, ("public",))}
+    for table in ODOO_DERIVED_TABLES:
+        if table not in existing:
+            continue
+        result = db.execute(
+            text(f"DELETE FROM public.{_quoted(table)} WHERE tenant_id = :t"), {"t": tenant}
+        )
+        deleted[f"public.{table}"] = int(getattr(result, "rowcount", 0) or 0)
+    # El modelo analítico guarda sus cifras: sin recalcularlo seguiría enseñando lo borrado.
+    for view in MART_VIEWS:
+        refresh_view(db, view)
+    return deleted
 
 
 def tenant_tables(db: Session, schemas: tuple[str, ...]) -> list[tuple[str, str]]:
