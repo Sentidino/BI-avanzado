@@ -57,6 +57,10 @@ def default_models() -> dict[str, list[dict[str, Any]]]:
         "crm.lead": [],
         "crm.stage": [],
         "mail.activity": [],
+        "project.project": [],
+        "project.milestone": [],
+        "project.task": [],
+        "project.update": [],
     }
 
 

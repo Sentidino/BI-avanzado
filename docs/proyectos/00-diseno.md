@@ -1,6 +1,6 @@
 # Tablero de rentabilidad de proyecto
 
-Diseño del módulo nuevo. Estado: **propuesto, pendiente de las respuestas de la sección 10**. Nada de esto está construido.
+Diseño del módulo nuevo. Estado: **aprobado para construir** (29/11/2026): Sentidiño respondió las seis preguntas de la sección 10. PRO-1 (sincronización) está construida; el resto, no.
 
 ## 1. Para qué sirve
 
@@ -155,11 +155,20 @@ Endpoints tras `X-Engine-Secret`: `GET /proyectos` (cartera), `GET /proyectos/{i
 | P5 | El margen se mide sobre lo facturado; la facturación por delante o por detrás del avance se enseña aparte. |
 | P6 | Los costes de proyecto siguen las mismas reglas que el ranking de clientes. |
 
-**Necesito que me respondas (cambian lo que construyo):**
+**Respondidas por Sentidiño el 29/11/2026:**
 
-1. **¿Usáis el módulo Proyecto de Odoo, con tareas y partes de horas?** Si solo usáis cuentas analíticas, no habrá avance medido y habría que registrarlo a mano en la app.
-2. **¿De dónde sale el presupuesto de cada proyecto?** Del pedido de venta y las horas asignadas, de un presupuesto en Odoo (¿cuál?), o preferís teclearlo en la app.
-3. **¿Los ingresos de un proyecto son siempre un pedido de venta vinculado?** ¿O hay proyectos de cuota o de iguala sin pedido?
-4. **¿Hay proyectos con varios clientes o varias empresas del grupo?**
-5. **¿Qué umbrales os alertan?** Margen mínimo aceptable, retraso en días y sobrecoste en porcentaje.
-6. **¿Quién lo ve?** Solo la gerencia, o también los responsables de proyecto sobre sus proyectos.
+| Id | Pregunta | Respuesta | Qué implica |
+| :--- | :--- | :--- | :--- |
+| P7 | ¿Módulo Proyecto de Odoo con tareas y partes de horas? | **Sí, y con hitos.** Importa ver el avance y las alertas cuando se pasan los objetivos de tiempo y de presupuesto. | Caso completo: avance medido por tareas, horas e hitos, y alertas de horas y de presupuesto. |
+| P8 | ¿De dónde sale el presupuesto? | **Del presupuesto y la factura hechos en Odoo**: un pedido de venta o factura normal, que luego se relaciona con el proyecto. | El ingreso teórico es lo vendido en los pedidos vinculados. El **coste teórico** no existe como tal en Odoo: se deriva de las horas asignadas y de las compras previstas, o se teclea en la app (sección 6). |
+| P9 | ¿Los ingresos son siempre un pedido vinculado? | **Sí, y puede haber varios pedidos** por proyecto. | Se suman todos los pedidos del proyecto (`sale.order.project_id`, las líneas con su proyecto y el reparto analítico). |
+| P10 | ¿Varios clientes o empresas? | **Sí:** el presupuesto puede estar en una empresa y las facturas en otras, relacionadas con el proyecto por la facturación o por el plan o la cuenta analítica. | **La cuenta analítica es lo que une todo**: se suman ingresos y costes de todas las empresas con esa cuenta, y se enseña el desglose por empresa. El cliente del proyecto es el de la cuenta o el del proyecto, aunque facture otra empresa. |
+| P11 | ¿Qué umbrales alertan? | **Los tres:** margen mínimo, retraso en días y sobrecoste en porcentaje. | Configurables por cliente. Valores iniciales propuestos hasta que los fijéis: margen mínimo 15 %, retraso 7 días, sobrecoste 10 %. |
+| P12 | ¿Quién lo ve? | **La gerencia y los responsables de proyecto.** | La gerencia ve la cartera entera; un responsable ve sus proyectos (`project.project.user_id`). |
+
+**Requisito añadido el 29/11/2026: las mejores gráficas posibles.** Muy explicativas y dinámicas, y con referencia a Odoo:
+
+- Cada gráfica responde una pregunta y lo dice en su título; lleva leyenda, tabla alternativa y descarga.
+- **Interactivas:** al pasar el cursor se ve el detalle; un clic filtra el resto de la pantalla (filtro cruzado) o profundiza (de proyecto a tarea, de tipo de coste a sus apuntes, de mes a semana), con «volver».
+- **Con referencia a Odoo:** desde cada proyecto, tarea, hito, pedido, factura o apunte se abre su registro en Odoo, y cada cifra dice de qué dato de Odoo sale.
+- Gráficas previstas: curva de avance frente a gasto y presupuesto (curva S); cascada del margen teórico al real; ventas frente a costes por tipo; horas asignadas frente a realizadas por tarea y por persona; línea de tiempo de hitos con sus retrasos; mapa de la cartera (margen frente a avance, tamaño por importe) para ver de un vistazo qué proyecto mirar.

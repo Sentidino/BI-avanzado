@@ -123,4 +123,24 @@ Index("ix_raw_sol_pedido", _sol.c.tenant_id, _sol.c.order_id)
 _pol = RAW_TABLES["purchase.order.line"]
 Index("ix_raw_pol_pedido", _pol.c.tenant_id, _pol.c.order_id)
 
+_projects = RAW_TABLES["project.project"]
+Index("ix_raw_project_cuenta", _projects.c.tenant_id, _projects.c.account_id)
+Index("ix_raw_project_cliente", _projects.c.tenant_id, _projects.c.partner_id)
+_tasks = RAW_TABLES["project.task"]
+Index("ix_raw_task_proyecto", _tasks.c.tenant_id, _tasks.c.project_id)
+_milestones = RAW_TABLES["project.milestone"]
+Index("ix_raw_milestone_proyecto", _milestones.c.tenant_id, _milestones.c.project_id)
+_updates = RAW_TABLES["project.update"]
+Index("ix_raw_update_proyecto", _updates.c.tenant_id, _updates.c.project_id, _updates.c.date)
+_analytic = RAW_TABLES["account.analytic.line"]
+# Partes de horas y costes de un proyecto: por proyecto y por cuenta analítica.
+Index(
+    "ix_raw_aal_proyecto",
+    _analytic.c.tenant_id,
+    _analytic.c.project_id,
+    _analytic.c.date,
+    postgresql_where=_analytic.c.project_id.isnot(None),
+)
+Index("ix_raw_aal_cuenta", _analytic.c.tenant_id, _analytic.c.account_id, _analytic.c.date)
+
 __all__ = ["MONEY", "NUMBER", "RAW_SCHEMA", "RAW_TABLES", "column_names"]
