@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -30,6 +31,7 @@ export default function Page() {
     <div className="grid gap-6">
       <PageHeader title="Dirección comercial" lead="¿Quién tiene cobertura suficiente y qué decisión necesita dirección esta semana?" />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Report />
       </Suspense>
     </div>

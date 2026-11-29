@@ -36,6 +36,7 @@ import {
   type SeriesPoint,
 } from "@/lib/dashboard";
 import { attempt, EngineError } from "@/lib/engine";
+import { selectedCompany } from "@/lib/company";
 import { CROSS_KEYS, engineFilters, filterHref, parseFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import { formatDateTime, formatEurosExact, formatPeriodLong, formatValue, type Unit } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
@@ -125,9 +126,9 @@ function usedCrossKeys(report: ReportConfig): Set<CrossKey> {
   return keys;
 }
 
-function viewState(report: ReportConfig, raw: Raw, today: string): FilterState {
+function viewState(report: ReportConfig, raw: Raw, today: string, company: number | null): FilterState {
   const withDefaults: Raw = raw.periodo || raw.desde ? raw : { ...raw, periodo: report.filtros.periodo };
-  const state = parseFilters(withDefaults, today);
+  const state = parseFilters(withDefaults, today, company);
   const used = usedCrossKeys(report);
   const cross: FilterState["cross"] = {};
   for (const key of CROSS_KEYS) if (used.has(key) && state.cross[key]) cross[key] = state.cross[key];
@@ -646,7 +647,7 @@ export async function ReportView({
   searchParams: Raw;
 }) {
   const today = todayInMadrid();
-  const state = viewState(report, searchParams, today);
+  const state = viewState(report, searchParams, today, await selectedCompany(tenantId));
   // Los bloques ocultos ni se piden al motor.
   const { elements, personalized } = applyLayout(report.elementos, layout);
   const needsTotals = elements.some((el) => el.tipo === "grafica" && (el.forma === "cascada" || el.forma === "partidas"));

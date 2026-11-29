@@ -8,6 +8,7 @@ import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/c
 import { ReportView } from "@/components/reports/view";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { noteReportView } from "@/lib/audit";
+import { selectedCompany } from "@/lib/company";
 import { attempt } from "@/lib/engine";
 import { engineFilters, filterHref, parseFilters } from "@/lib/filters";
 import { formatDate, formatEurosExact, formatPercent, formatValue } from "@/lib/format";
@@ -145,7 +146,7 @@ async function Report({ search }: { search: PageProps<"/informes/perdidas-y-gana
   const user = await getCurrentUser();
   const raw = await search;
   await noteReportView(user, REPORT.slug, raw);
-  const state = parseFilters(raw, todayInMadrid());
+  const state = parseFilters(raw, todayInMadrid(), await selectedCompany(user.tenantId));
   const base = { metricas: METRICS, periodo: state.range, filtros: engineFilters(state) };
   const loaded = await attempt(Promise.all([queryMetrics(user.tenantId, { ...base, comparacion: state.comparison }), queryMetrics(user.tenantId, { ...base, granularidad: state.grain })]));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={PATH} />;

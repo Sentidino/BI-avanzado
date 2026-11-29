@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { assumptionsSchema, type Assumptions } from "@/lib/cashflow-assumptions";
+import { selectedCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { currentScope, requireModuleData, restricted } from "@/lib/scope";
 
@@ -149,9 +150,11 @@ export async function getCashflowReport(
   await requireModuleData("finanzas");
   // El flujo de caja es de toda la empresa: no se puede limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
+  const company = await selectedCompany(tenantId);
   const body = {
     periodo: request.periodo,
-    empresas: request.empresas ?? [],
+    // Con varias empresas se enseña una cada vez: la seleccionada manda sobre la pedida.
+    empresas: company === null ? (request.empresas ?? []) : [company],
     supuestos: assumptionsSchema.parse(request.supuestos ?? {}),
   };
   const raw = await engineFetch("/reports/cash-flow", {

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from engine.sync.mart import refresh_view
@@ -294,3 +294,33 @@ def test_totales_con_costes_de_proyecto(
     assert totals["clientes_con_proyectos"] == 1
     # A: 2.000 - 800 = 1.200; B: 220.
     assert totals["margen"] == "1420.00"
+
+
+def test_los_contratos_son_de_la_empresa_que_los_firma(
+    client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
+) -> None:
+    """Con varias empresas, el contrato de la filial no cuenta al mirar la matriz (ni al revés)."""
+    engine, tenant = data
+    with engine.begin() as conn:
+        # El contrato de A es de la empresa 1; los de B, de la empresa 2.
+        conn.execute(
+            text(
+                "UPDATE raw.sale_order SET company_id = CASE WHEN odoo_id = 50 THEN 1 ELSE 2 END"
+                " WHERE tenant_id = :t"
+            ),
+            {"t": tenant},
+        )
+    headers = {**auth_headers, "X-Tenant-Id": tenant}
+    main = _get(client, auth_headers, tenant, empresa=1)
+    rows = _by_id(main)
+    assert rows[A]["suscripciones"]["activas"] == 1 and rows[A]["suscripciones"]["mrr"] == "100.00"
+    # B factura en la empresa 1, pero su contrato vivo es de la 2: aquí no tiene ninguno.
+    assert rows[B]["suscripciones"]["activas"] == 0
+    assert main["totales"]["suscripciones_activas"] == 1
+    # El buscador, lo mismo, empresa a empresa.
+    found = client.get("/clientes/buscar", params={"q": "", "empresa": 1}, headers=headers).json()
+    by_id = {row["id"]: row for row in found["clientes"]}
+    assert by_id[A]["suscripciones"]["activas"] == 1
+    assert by_id[B]["suscripciones"]["activas"] == 0
+    # Sin empresa (todas) se ven todos los contratos, como antes.
+    assert _get(client, auth_headers, tenant)["totales"]["suscripciones_activas"] == 2

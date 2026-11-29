@@ -57,7 +57,9 @@ import {
   type FindingDetailData,
   type FindingList,
 } from "@/lib/bi-plus-schema";
+import { selectedCompany } from "@/lib/company";
 import { engineFetch, EngineError } from "@/lib/engine";
+
 import { requireModuleData } from "@/lib/scope";
 
 export type { ControlCatalog } from "@/lib/bi-plus-schema";
@@ -156,16 +158,26 @@ export async function assignFinding(tenantId: string, userId: string, id: number
   return parse(findingDetailSchema, await engineFetch(`/bi-plus/hallazgos/${id}/asignacion`, { tenantId, method: "POST", body: { ...body, user_id: userId } }), "el hallazgo");
 }
 
+/**
+ * Empresa de una consulta de BI+: la que pide la pantalla o, si no pide ninguna, la seleccionada
+ * en la cabecera. BI+ siempre trabaja empresa a empresa; así arranca en la misma que el resto.
+ */
+async function defaultCompany(tenantId: string, empresa: number | undefined): Promise<number | undefined> {
+  return empresa ?? (await selectedCompany(tenantId)) ?? undefined;
+}
+
 export type DiagnosticQuery = { empresa?: number; dias_cobro: number; dias_inventario: number; dias_pago: number };
 
 export async function getDiagnostic(tenantId: string, query: DiagnosticQuery): Promise<Diagnostic> {
   await requireModuleData("bi_plus");
   const params = new URLSearchParams({ dias_cobro: String(query.dias_cobro), dias_inventario: String(query.dias_inventario), dias_pago: String(query.dias_pago) });
-  if (query.empresa !== undefined) params.set("empresa", String(query.empresa));
+  const empresa = await defaultCompany(tenantId, query.empresa);
+  if (empresa !== undefined) params.set("empresa", String(empresa));
   return parse(diagnosticSchema, await engineFetch(`/bi-plus/diagnostico?${params}`, { tenantId, timeoutMs: 30_000 }), "el diagnóstico");
 }
 
 export async function getMarginBridge(tenantId: string, empresa?: number): Promise<MarginBridge> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const query = empresa !== undefined ? `?empresa=${empresa}` : "";
   return parse(marginBridgeSchema, await engineFetch(`/bi-plus/diagnostico/margen${query}`, { tenantId, timeoutMs: 30_000 }), "el puente de margen");
@@ -199,6 +211,7 @@ export async function changeActionState(tenantId: string, id: number, body: Acti
 }
 
 export async function getFiscal(tenantId: string, empresa?: number): Promise<FiscalOverview> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   return parse(fiscalSchema, await engineFetch(`/bi-plus/fiscal${empresa === undefined ? "" : `?empresa=${empresa}`}`, { tenantId }), "la situación fiscal");
 }
@@ -231,12 +244,14 @@ export async function retireTaxRule(tenantId: string, id: number): Promise<TaxRu
 }
 
 export async function getSituation(tenantId: string, empresa?: number): Promise<Situation> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const query = empresa === undefined ? "" : `?empresa=${empresa}`;
   return parse(situationSchema, await engineFetch(`/bi-plus/situacion${query}`, { tenantId, timeoutMs: 30_000 }), "la situación de la empresa");
 }
 
 export async function getRecommendations(tenantId: string, empresa?: number): Promise<Recommendations> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const query = empresa === undefined ? "" : `?empresa=${empresa}`;
   return parse(recommendationsSchema, await engineFetch(`/bi-plus/recomendaciones${query}`, { tenantId, timeoutMs: 30_000 }), "las recomendaciones");
@@ -248,6 +263,7 @@ export async function recommendationToAction(tenantId: string, id: string, empre
 }
 
 export async function getTaxParameters(tenantId: string, empresa?: number): Promise<TaxParameters> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   return parse(taxParametersSchema, await engineFetch(`/bi-plus/fiscal/parametros${empresa === undefined ? "" : `?empresa=${empresa}`}`, { tenantId }), "los parámetros fiscales");
 }
@@ -263,6 +279,7 @@ export async function cancelParameterOverride(tenantId: string, userId: string, 
 }
 
 export async function getDeclarations(tenantId: string, empresa?: number, ejercicio?: number): Promise<TaxDeclarations> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const params = new URLSearchParams();
   if (empresa !== undefined) params.set("empresa", String(empresa));
@@ -292,6 +309,7 @@ export async function saveBoxMap(tenantId: string, userId: string, body: { model
 }
 
 export async function getCorporateBridge(tenantId: string, empresa?: number, ejercicio?: number): Promise<CorporateBridge> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const params = new URLSearchParams();
   if (empresa !== undefined) params.set("empresa", String(empresa));
@@ -311,6 +329,7 @@ export async function cancelAdjustment(tenantId: string, userId: string, id: num
 }
 
 export async function getTaxDebt(tenantId: string, empresa?: number, ejercicio?: number): Promise<TaxDebt> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const params = new URLSearchParams();
   if (empresa !== undefined) params.set("empresa", String(empresa));
@@ -330,6 +349,7 @@ export async function cancelDebtEvent(tenantId: string, userId: string, id: numb
 }
 
 export async function getFiscalSummary(tenantId: string, empresa?: number, ejercicio?: number): Promise<FiscalSummary> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const params = new URLSearchParams();
   if (empresa !== undefined) params.set("empresa", String(empresa));
@@ -339,6 +359,7 @@ export async function getFiscalSummary(tenantId: string, empresa?: number, ejerc
 }
 
 export async function getApplicability(tenantId: string, empresa?: number): Promise<Applicability> {
+  empresa = await defaultCompany(tenantId, empresa);
   await requireModuleData("bi_plus");
   const query = empresa !== undefined ? `?empresa=${empresa}` : "";
   return parse(applicabilitySchema, await engineFetch(`/bi-plus/fiscal/aplicabilidad${query}`, { tenantId, timeoutMs: 30_000 }), "la aplicabilidad fiscal");

@@ -1,4 +1,4 @@
-import { ArrowUp, CalendarRange, ChevronDown, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Building2, CalendarRange, ChevronDown, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 
 import { PrintButton } from "@/components/dashboard/print-button";
@@ -19,7 +19,7 @@ export type CrossLabel = {
   also?: CrossKey[];
 };
 
-function FilterForm({ path, state, companies, stacked = false }: { path: string; state: FilterState; companies: { id: number; nombre: string }[]; stacked?: boolean }) {
+function FilterForm({ path, state, stacked = false }: { path: string; state: FilterState; stacked?: boolean }) {
   return (
     <form action={path} method="get" className={cn("flex flex-wrap items-end gap-2", stacked && "grid grid-cols-2")}>
       <label className="grid gap-1 text-xs text-muted-foreground">
@@ -40,19 +40,6 @@ function FilterForm({ path, state, companies, stacked = false }: { path: string;
           ))}
         </select>
       </label>
-      {companies.length > 1 ? (
-        <label className={cn("grid gap-1 text-xs text-muted-foreground", stacked && "col-span-2")}>
-          Empresa
-          <select name="empresa" defaultValue={state.company ?? ""} className={cn(field, !stacked && "max-w-44")}>
-            <option value="">Todas</option>
-            {companies.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
       {state.grain !== "mes" ? <input type="hidden" name="detalle" value={state.grain} /> : null}
       {CROSS_KEYS.map((key) => (state.cross[key] ? <input key={key} type="hidden" name={key} value={state.cross[key]} /> : null))}
       <Button type="submit" variant="outline" size="sm" className={cn("h-9", stacked && "col-span-2")}>
@@ -101,7 +88,7 @@ export function FilterBar({
           ))}
         </nav>
         <div className="hidden sm:block">
-          <FilterForm path={path} state={state} companies={companies} />
+          <FilterForm path={path} state={state} />
         </div>
       </div>
       <details className="group mt-2 sm:hidden">
@@ -111,7 +98,7 @@ export function FilterBar({
           <ChevronDown aria-hidden className="size-3.5 transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-3">
-          <FilterForm path={path} state={state} companies={companies} stacked />
+          <FilterForm path={path} state={state} stacked />
         </div>
       </details>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground">
@@ -119,6 +106,13 @@ export function FilterBar({
           <CalendarRange aria-hidden className="size-3.5" />
           Del {formatDate(state.range.desde)} al {formatDate(state.range.hasta)}
         </span>
+        {/* La empresa se elige en la cabecera; aquí se recuerda cuál es, también al imprimir. */}
+        {companies.length > 1 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Building2 aria-hidden className="size-3.5" />
+            {companies.find((company) => company.id === state.company)?.nombre ?? "Todas las empresas (suma sin consolidar)"}
+          </span>
+        ) : null}
         {crossLabels.map((item) => (
           <Link
             key={item.key}

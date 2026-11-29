@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { selectedCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { currentScope, requireModuleData } from "@/lib/scope";
 
@@ -46,6 +47,9 @@ export async function searchClients(tenantId: string, query: string, limit = 10)
   const scope = await currentScope();
   const params = new URLSearchParams({ q: query.slice(0, 80), limite: String(limit) });
   if (scope.comercial) params.set("comercial", String(scope.comercial));
+  // Con varias empresas, cada una tiene sus clientes y sus cifras: manda la seleccionada.
+  const selected = await selectedCompany(tenantId);
+  if (selected !== null) params.set("empresa", String(selected));
   return parse(searchSchema, await engineFetch(`/clientes/buscar?${params}`, { tenantId }));
 }
 
@@ -55,6 +59,8 @@ export async function getClientSummary(tenantId: string, id: number): Promise<Cl
   const scope = await currentScope();
   const params = new URLSearchParams();
   if (scope.comercial) params.set("comercial", String(scope.comercial));
+  const selected = await selectedCompany(tenantId);
+  if (selected !== null) params.set("empresa", String(selected));
   try {
     return parse(clientSchema, await engineFetch(`/clientes/${id}/resumen${params.size ? `?${params}` : ""}`, { tenantId }));
   } catch (error) {
@@ -106,7 +112,8 @@ export async function getClientDetail(tenantId: string, id: number, range: { des
   await requireModuleData("finanzas");
   const scope = await currentScope();
   const params = new URLSearchParams({ desde: range.desde, hasta: range.hasta });
-  if (company) params.set("empresa", String(company));
+  const selected = (await selectedCompany(tenantId)) ?? company;
+  if (selected) params.set("empresa", String(selected));
   if (scope.comercial) params.set("comercial", String(scope.comercial));
   return parse(detailSchema, await engineFetch(`/clientes/${id}/detalle?${params}`, { tenantId, timeoutMs: 30_000 }));
 }
@@ -168,7 +175,8 @@ export async function getClientRanking(tenantId: string, range: { desde: string;
   await requireModuleData("finanzas");
   const scope = await currentScope();
   const params = new URLSearchParams({ desde: range.desde, hasta: range.hasta });
-  if (company) params.set("empresa", String(company));
+  const selected = (await selectedCompany(tenantId)) ?? company;
+  if (selected) params.set("empresa", String(selected));
   if (scope.comercial) params.set("comercial", String(scope.comercial));
   return parse(rankingSchema, await engineFetch(`/clientes/ranking?${params}`, { tenantId, timeoutMs: 30_000 }));
 }

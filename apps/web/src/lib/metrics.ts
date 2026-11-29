@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { z } from "zod";
 
+import { selectedCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { DATA_MODULES, moduleDenied, moduleOfCategory, type Module } from "@/lib/modules";
 import { currentModules, currentScope, scopedFilters } from "@/lib/scope";
@@ -104,6 +105,8 @@ export const catalogInfo = cache(async (tenantId: string): Promise<{ filters: Ma
   };
 });
 
+export const COMPANY_MESSAGE = "Esta cifra no se puede limitar a una empresa. Elige «Todas las empresas» arriba para verla.";
+
 /**
  * Única puerta a las cifras. Aquí se aplica el ámbito de datos del usuario: quien solo ve su
  * cartera comercial recibe todo filtrado por ella, o un rechazo si la métrica no lo admite.
@@ -124,6 +127,14 @@ export async function queryMetrics(tenantId: string, query: MetricQuery): Promis
   if (scope.comercial) {
     const { filters } = await catalogInfo(tenantId);
     body = { ...query, filtros: scopedFilters(scope, query.metricas, query.filtros, (metric) => filters.get(metric)) };
+  }
+  // Con varias empresas se enseña una cada vez: la seleccionada manda sobre la que pida la consulta.
+  const company = await selectedCompany(tenantId);
+  if (company !== null) {
+    const { filters } = await catalogInfo(tenantId);
+    // Una cifra que no se puede limitar a una empresa no se enseña como si fuera de ella.
+    if (!query.metricas.every((metric) => filters.get(metric)?.includes("empresa"))) throw new EngineError("restricted", COMPANY_MESSAGE);
+    body = { ...body, filtros: { ...body.filtros, empresa: [company] } };
   }
   return parse(querySchema, await engineFetch("/query", { method: "POST", tenantId, body, timeoutMs: 30_000 }));
 }

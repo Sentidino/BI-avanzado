@@ -9,11 +9,16 @@ vi.mock("@/lib/scope", () => ({
   RESTRICTED_MESSAGE: "restringido",
 }));
 
+// Empresa seleccionada en la cabecera; cada prueba decide cuál.
+const company = vi.hoisted(() => ({ selected: null as number | null }));
+vi.mock("@/lib/company", () => ({ selectedCompany: async () => company.selected }));
+
 import { queryMetrics } from "./metrics";
 
 const TENANT = "11111111-1111-1111-1111-111111111111";
 
 afterEach(() => {
+  company.selected = null;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -87,5 +92,49 @@ describe("módulos", () => {
     // Solo se ha leído el catálogo; la consulta no ha llegado al motor.
     expect(fetchMock.mock.calls.map((call) => String((call as unknown[])[0]))).toEqual(["https://motor.example.com/catalog"]);
     vi.doUnmock("@/lib/scope");
+  });
+});
+
+describe("multiempresa", () => {
+  const periodo = { desde: "2026-01-01", hasta: "2026-01-31" };
+  const answer = { filas: [{ periodo: null, dimensiones: {}, valores: { ebitda: "1.00" } }], metadatos };
+
+  /** El motor contesta al catálogo y a la consulta; se devuelve el cuerpo de la consulta enviada. */
+  function engine(filtros: string[]) {
+    vi.stubEnv("ENGINE_URL", "https://motor.example.com");
+    vi.stubEnv("ENGINE_SHARED_SECRET", "secreto");
+    const fetchMock = vi.fn(async (url: string) => Response.json(url.endsWith("/catalog") ? { metricas: [{ id: "ebitda", filtros, foto_actual: false, categoria: "resultados" }] } : answer));
+    vi.stubGlobal("fetch", fetchMock);
+    return () => {
+      const call = fetchMock.mock.calls.find((item) => String(item[0]).endsWith("/query")) as unknown as [string, RequestInit] | undefined;
+      return call ? JSON.parse(String(call[1].body)) : null;
+    };
+  }
+
+  it("con una empresa seleccionada, toda consulta va filtrada por ella", async () => {
+    company.selected = 2;
+    const sent = engine(["empresa", "cuenta"]);
+    await queryMetrics(TENANT, { metricas: ["ebitda"], periodo, filtros: { cuenta: [640] } });
+    expect(sent().filtros).toEqual({ cuenta: [640], empresa: [2] });
+  });
+
+  it("la empresa seleccionada manda sobre la que pida la consulta (tampoco el asistente mezcla)", async () => {
+    company.selected = 2;
+    const sent = engine(["empresa"]);
+    await queryMetrics(TENANT, { metricas: ["ebitda"], periodo, filtros: { empresa: [1, 3] } });
+    expect(sent().filtros).toEqual({ empresa: [2] });
+  });
+
+  it("una cifra que no se puede limitar a una empresa no se enseña como si fuera suya", async () => {
+    company.selected = 2;
+    const sent = engine(["cuenta"]);
+    await expect(queryMetrics(TENANT, { metricas: ["ebitda"], periodo })).rejects.toMatchObject({ kind: "restricted" });
+    expect(sent()).toBeNull();
+  });
+
+  it("sin empresa seleccionada (una sola, o «todas» a propósito) no se añade nada", async () => {
+    const sent = engine(["empresa"]);
+    await queryMetrics(TENANT, { metricas: ["ebitda"], periodo });
+    expect(sent().filtros).toBeUndefined();
   });
 });

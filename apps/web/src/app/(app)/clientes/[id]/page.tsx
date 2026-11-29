@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getClientDetail, getClientSummary } from "@/lib/clients";
+import { selectedCompany } from "@/lib/company";
 import { getCompanies, getInvoices, getKpis, getPendingSummary, getSeries, trendRange } from "@/lib/dashboard";
 import { attempt } from "@/lib/engine";
 import { parseFilters } from "@/lib/filters";
@@ -32,7 +33,7 @@ async function Client({ params, search }: { params: Promise<{ id: string }>; sea
 
   const path = `/clientes/${id}`;
   const today = todayInMadrid();
-  const state = parseFilters(await search, today);
+  const state = parseFilters(await search, today, await selectedCompany(user.tenantId));
   // En las métricas el cliente es el filtro «cliente»; en las facturas, el contacto.
   const metricFilter = { cliente: [id] };
   const invoiceFilters: Record<string, number[]> = { contacto: [id], ...(state.company ? { empresa: [state.company] } : {}) };

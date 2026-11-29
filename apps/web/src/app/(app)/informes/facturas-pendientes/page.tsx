@@ -12,12 +12,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   AGING_BUCKETS,
-  getCompanies,
   getInvoices,
   getPendingSummary,
   type AgingBucket,
   type PendingSummary,
 } from "@/lib/dashboard";
+import { selectedCompany } from "@/lib/company";
 import { attempt } from "@/lib/engine";
 import { formatEuros, formatInteger } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
@@ -71,7 +71,6 @@ function href(state: State, change: Partial<State> = {}, hash?: string): string 
   const next = { ...state, ...change };
   const params = new URLSearchParams();
   if (next.view === "pagar") params.set("tipo", "pagar");
-  if (next.company) params.set("empresa", String(next.company));
   if (next.bucket) params.set("tramo", next.bucket);
   if (next.contact) params.set("contacto", String(next.contact));
   const query = params.toString();
@@ -137,7 +136,8 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
   const tramo = first(raw.tramo);
   const state: State = {
     view: first(raw.tipo) === "pagar" ? "pagar" : "cobrar",
-    company: id(first(raw.empresa)),
+    // La empresa es la seleccionada en la cabecera, la misma en toda la aplicación.
+    company: await selectedCompany(user.tenantId),
     bucket: AGING_BUCKETS.find((bucket) => bucket === tramo) ?? null,
     contact: id(first(raw.contacto)),
   };
@@ -154,13 +154,12 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
 
   const loaded = await attempt(
     Promise.all([
-      getCompanies(user.tenantId),
       getPendingSummary(user.tenantId, { tipo, filtros, tramos, contactos: 12 }),
       getInvoices(user.tenantId, { ...request, tramos: [...tramos], orden: "vencimiento", sentido: "asc", limite: 50 }),
     ]),
   );
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={href(state)} />;
-  const [companies, summary, invoices] = loaded.data;
+  const [summary, invoices] = loaded.data;
   const total = summary.total;
   const contactName = state.contact ? (summary.contactos.find((c) => c.id === state.contact)?.nombre ?? `n.º ${state.contact}`) : null;
   const bucketName = state.bucket ? (summary.tramos.find((b) => b.id === state.bucket)?.nombre ?? state.bucket) : null;
@@ -200,23 +199,6 @@ async function Report({ searchParams }: { searchParams: Promise<Record<string, s
           ))}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
-          {companies.length > 1 ? (
-            <nav aria-label="Empresa" className="flex flex-wrap items-center gap-1 text-sm">
-              {[{ id: null as number | null, nombre: "Todas las empresas" }, ...companies].map((company) => (
-                <Link
-                  key={company.id ?? "todas"}
-                  href={href(state, { company: company.id, contact: null })}
-                  aria-current={state.company === company.id ? "true" : undefined}
-                  className={cn(
-                    "inline-flex h-9 items-center rounded-lg border px-3 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                    state.company === company.id && "border-transparent bg-secondary text-foreground",
-                  )}
-                >
-                  {company.nombre}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
           <PrintButton />
         </div>
       </div>

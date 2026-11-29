@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/app-shell/breadcrumb";
+import { CompanySwitcher } from "@/components/app-shell/company-switcher";
 import { MobileNav } from "@/components/app-shell/mobile-nav";
 import { SidebarFrame } from "@/components/app-shell/sidebar-frame";
 import { UserMenu } from "@/components/app-shell/user-menu";
@@ -10,11 +11,12 @@ import { AssistantPanel } from "@/components/assistant/panel";
 import { AssistantProvider } from "@/components/assistant/provider";
 import { Brand } from "@/components/brand";
 import { accentCss, getBrand } from "@/lib/brand";
+import { companyChoice } from "@/lib/company";
 import { navFor, SIDEBAR_COOKIE } from "@/lib/nav";
 import { ROLE_LABELS } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
-import { logout } from "./actions";
+import { chooseCompany, logout } from "./actions";
 
 /** Marca del cliente: nombre, logotipo y color de acento. Plegado el menú, solo el logotipo. */
 async function TenantBrand({ compact = false }: { compact?: boolean }) {
@@ -49,6 +51,14 @@ async function TopbarStart() {
   );
 }
 
+/** Selector de empresa. Si el motor no responde, la cabecera sigue en pie sin él. */
+async function TopbarCompany() {
+  const user = await getCurrentUser();
+  const choice = await companyChoice(user.tenantId).catch(() => null);
+  if (!choice) return null;
+  return <CompanySwitcher companies={choice.companies.map(({ id, nombre }) => ({ id, nombre }))} value={choice.value} choose={chooseCompany} />;
+}
+
 async function TopbarUser() {
   const user = await getCurrentUser();
   return <UserMenu name={user.name} email={user.email} role={ROLE_LABELS[user.role]} logout={logout} />;
@@ -75,6 +85,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
                 <TopbarStart />
               </Suspense>
               <div className="ml-auto flex items-center gap-2">
+                <Suspense fallback={null}>
+                  <TopbarCompany />
+                </Suspense>
                 <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-md bg-muted" />}>
                   <TopbarUser />
                 </Suspense>

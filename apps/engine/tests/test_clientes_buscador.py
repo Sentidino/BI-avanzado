@@ -35,6 +35,7 @@ class Book:
     def invoice(
         self, partner: int, day: date, base: str, residual: str = "0", kind: str = "out_invoice",
         state: str = "posted", seller: int | None = None, contact: int | None = None,
+        company: int = 1,
     ) -> None:  # fmt: skip
         sign = Decimal(-1) if kind in ("out_refund",) else Decimal(1)
         signed = Decimal(base) * sign
@@ -42,7 +43,7 @@ class Book:
             self.engine, "raw.account_move", tenant_id=self.tenant, odoo_id=self.next_id,
             name=f"F/{self.next_id}", move_type=kind, state=state, date=day, invoice_date=day,
             invoice_date_due=day, partner_id=contact or partner, commercial_partner_id=partner,
-            company_id=1, amount_untaxed_signed=signed, amount_total_signed=signed,
+            company_id=company, amount_untaxed_signed=signed, amount_total_signed=signed,
             amount_residual_signed=Decimal(residual) * sign, invoice_user_id=seller,
             invoice_user_id_name=f"Comercial {seller}" if seller else None,
         )  # fmt: skip
@@ -195,4 +196,34 @@ def test_el_resumen_de_un_cliente_es_su_cabecera_y_respeta_el_ambito(
             f"/clientes/{PANADERIA}/resumen", headers=headers, params={"comercial": 7}
         ).status_code
         == 404
+    )
+
+
+def test_con_varias_empresas_cada_una_tiene_sus_clientes_y_sus_cifras(
+    book: Book, client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    # La filial (empresa 2) factura 800 a la Panadería y 300 a un cliente que solo es suyo.
+    book.partner(6, "Cliente de la Filial", None)
+    book.invoice(PANADERIA, RECENT, "800", "800", company=2)
+    book.invoice(6, RECENT, "300", "0", company=2)
+    book.publish()
+    headers = {**auth_headers, "X-Tenant-Id": book.tenant}
+    # Empresa 1: los de siempre, sin las ventas de la filial.
+    main = search(client, headers, empresa="1")
+    assert names(main) == ["Rodriguez Hermanos", "Panadería Rodríguez S.L.", "Zapatos Lola"]
+    assert main["clientes"][1]["facturacion_12m"] == "1000.00"
+    assert main["clientes"][1]["pendiente"] == "300.00"
+    # Empresa 2: solo sus dos clientes y sus importes.
+    branch = search(client, headers, empresa="2")
+    assert names(branch) == ["Panadería Rodríguez S.L.", "Cliente de la Filial"]
+    assert branch["clientes"][0]["facturacion_12m"] == "800.00"
+    assert branch["clientes"][0]["pendiente"] == "800.00"
+    # Sin empresa (todas): la suma, que es lo que hay que pedir a propósito.
+    both = search(client, headers)
+    assert both["clientes"][1]["facturacion_12m"] == "1800.00"
+    # La cabecera del cliente respeta la empresa, y no existe donde no ha facturado.
+    url = f"/clientes/{PANADERIA}/resumen"
+    assert client.get(url, headers=headers, params={"empresa": 2}).json()["facturas"] == 1
+    assert (
+        client.get("/clientes/6/resumen", headers=headers, params={"empresa": 1}).status_code == 404
     )

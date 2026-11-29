@@ -52,6 +52,8 @@ def main() -> None:
             "amount": -400.0,
             "account_id": [7, "Proyecto A"],
             "general_account_id": [620, "620000 Servicios"],
+            # En Odoo todo apunte analítico lleva su empresa (campo obligatorio).
+            "company_id": [1, "Empresa Demo"],
             "partner_id": False,
             "create_date": stamp,
             "write_date": stamp,
