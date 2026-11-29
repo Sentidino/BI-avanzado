@@ -45,7 +45,7 @@ Sexta fase del tablero de proyectos. Pone cara a lo que calculan PRO-2 a PRO-5: 
 ## Decisiones tomadas por defecto (cambiables)
 
 - Se cuelga del módulo **Finanzas**, sin módulo propio. Un módulo «proyectos» activable por usuario es posible, pero toca permisos y ajustes; queda como mejora si se quiere ocultar a ciertos roles.
-- Los umbrales y el presupuesto propio **no se editan todavía en pantalla** (siguen siendo `PUT` del motor); la edición por la gerencia es la siguiente pieza.
+- Los umbrales y el presupuesto propio se editan en pantalla desde PRO-7a (ver `07-pro-7a-edicion.md`).
 
 ## Límites
 

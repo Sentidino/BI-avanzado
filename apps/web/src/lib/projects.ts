@@ -288,3 +288,46 @@ async function projectCall<T>(schema: z.ZodType<T>, tenantId: string, key: strin
 export const getProjectDetail = (tenantId: string, key: string) => projectCall(detailSchema, tenantId, key, "");
 export const getProjectProgress = (tenantId: string, key: string) => projectCall(progressSchema, tenantId, key, "/avance");
 export const getProjectDeviations = (tenantId: string, key: string) => projectCall(deviationsSchema, tenantId, key, "/desviaciones");
+
+const budgetSchema = z.object({
+  vigente: budgetPlan,
+  derivado: budgetPlan,
+  versiones: z.array(
+    z.object({
+      version: z.number(),
+      creado: z.string(),
+      ingresos: amount,
+      personal: amount,
+      compras: amount,
+      otros: amount,
+      horas: nullableAmount,
+      motivo: z.string().nullable(),
+      creado_por: z.string().nullable(),
+    }),
+  ),
+});
+
+export type ProjectBudget = z.infer<typeof budgetSchema>;
+
+/** Presupuesto del proyecto: el vigente, el derivado de Odoo y las versiones propias. */
+export const getProjectBudget = (tenantId: string, key: string) => projectCall(budgetSchema, tenantId, key, "/presupuesto");
+
+/**
+ * Guarda una versión nueva del presupuesto propio (nunca pisa la anterior). Solo lo llama una
+ * acción que ya ha exigido el rol de administración del cliente.
+ */
+export async function saveProjectBudget(tenantId: string, userId: string, key: string, values: { ingresos: string; personal: string; compras: string; otros: string; horas: string | null; motivo: string | null }): Promise<void> {
+  if (!/^[pc]-\d{1,12}$/.test(key)) throw new EngineError("rejected", "Ese proyecto no existe.");
+  await engineFetch(`/proyectos/${key}/presupuesto`, { tenantId, method: "PUT", body: { ...values, user_id: userId }, timeoutMs: 30_000 });
+}
+
+/** Umbrales de alerta del cliente. */
+export async function getProjectSettings(tenantId: string): Promise<ProjectThresholds> {
+  await requireModuleData("finanzas");
+  return parse(thresholds, await engineFetch("/proyectos/ajustes", { tenantId }));
+}
+
+/** Cambia los umbrales de alerta. Solo lo llama una acción que ya ha exigido el rol de administración. */
+export async function saveProjectSettings(tenantId: string, userId: string, values: { margen_minimo_pct: string; retraso_dias: number; sobrecoste_pct: string }): Promise<void> {
+  await engineFetch("/proyectos/ajustes", { tenantId, method: "PUT", body: { ...values, user_id: userId } });
+}
