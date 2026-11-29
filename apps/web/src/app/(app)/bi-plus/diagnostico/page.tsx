@@ -67,7 +67,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
       </form>
 
       {data.empresas.map((company) => (
-        <section key={company.empresa_id ?? "sin-empresa"} aria-label={`Diagnóstico de ${company.empresa ?? "la empresa"}`} className="grid gap-6">
+        <section key={company.empresa_id ?? "sin-empresa"} aria-label={`Diagnóstico de ${company.empresa ?? "la empresa"}`} className="grid min-w-0 gap-6 [&>*]:min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">{company.empresa ?? "Sin empresa"}</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div className="rounded-xl border bg-card p-4">
@@ -94,7 +94,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
             if (!marginLoaded.ok) return <p className="text-[13px] text-muted-foreground">No se ha podido calcular el puente de margen: {marginLoaded.error}</p>;
             if (!margin) return null;
             return (
-              <div className="grid gap-3">
+              <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
                 <SectionTitle title="Puente de margen y causas" lead="Qué mueve el margen bruto: precio, coste unitario, volumen y mezcla. Las explicaciones son hipótesis con la evidencia que falta, no causas confirmadas." />
                 <MarginBridge steps={margin.puente} moneda={margin.moneda} />
                 <p className="text-[13px] text-muted-foreground">
@@ -120,7 +120,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
             );
           })()}
 
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
             <SectionTitle title="Detalle por producto" lead="Efecto de cada producto comparable en el volumen, la mezcla y el precio." />
             <DataTable
               caption={`Efecto por producto de ${company.empresa ?? "la empresa"}`}
@@ -140,7 +140,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
             />
           </div>
 
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
             <SectionTitle title="Rentabilidad y cobertura de costes" lead="Margen solo donde hay coste vinculado. Sin coste, no hay margen." />
             <p className="text-sm">
               {company.rentabilidad.cobertura.porcentaje === null
@@ -177,7 +177,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
             </ul>
           </div>
 
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
             <SectionTitle title="Liberación de circulante" lead="Capital que se liberaría una sola vez. No es beneficio ni caja recurrente." />
             <div className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full min-w-[560px] text-sm">
@@ -215,7 +215,7 @@ async function Diagnostic({ search }: { search: Promise<Search> }) {
             </ul>
           </div>
 
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
             <SectionTitle title="Punto de equilibrio" lead="Ventas anuales a partir de las cuales los costes fijos quedan cubiertos." />
             {company.equilibrio.punto_equilibrio !== null ? (
               <dl className="grid gap-3 text-sm sm:grid-cols-4">

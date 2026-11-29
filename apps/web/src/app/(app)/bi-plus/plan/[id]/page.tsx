@@ -33,7 +33,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-[13px] text-muted-foreground">
           {ACTION_STATE_LABELS[action.estado]} · {action.responsable ?? "Sin responsable"} · {action.vence ? `vence el ${formatDate(action.vence)}` : "sin fecha"}
         </p>
-        <h2 className="text-xl font-semibold tracking-tight">{action.titulo}</h2>
+        <h1 className="text-xl font-semibold tracking-tight">{action.titulo}</h1>
       </header>
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
