@@ -21,5 +21,5 @@ Una rama y un pull request por fase, con vista previa y aprobación antes de pas
 | 05 | Fiscalidad ([05](05-fiscalidad.md): marco fiscal y control F01, 05a) | En curso |
 | 06 | Escenarios (sin empresas ficticias) | Pendiente |
 | 07 | Informes y Claude ([07](07-asistente.md): el asistente lee BI+, 07a) | En curso |
-| 08 | Calidad, seguridad y entrega ([15](15-seguridad.md) seguridad, 08a hecha; [16](16-calidad.md) calidad, 08b hecha; [17](17-rendimiento.md) rendimiento, 08c hecha; entrega, 08d) | En curso |
+| 08 | Calidad, seguridad y entrega ([15](15-seguridad.md) seguridad, 08a hecha; [16](16-calidad.md) calidad, 08b hecha; [17](17-rendimiento.md) rendimiento, 08c hecha; [18](18-aceptacion-y-entrega.md) entrega, 08d hecha) | Hecha |
 | TAB | Tablero para la gerencia ([09](09-tablero.md): situación de la empresa, TAB-1 hecha; mejoras y recomendaciones, TAB-2 hecha; chat experto, TAB-3 hecha) | En curso |
