@@ -60,8 +60,10 @@ def _view(
     }
 
 
-def derived_budget(db: Session, tenant: uuid.UUID, project: dict[str, Any]) -> dict[str, Any]:
-    """Presupuesto teórico derivado de los datos de Odoo."""
+def derived_budget(
+    db: Session, tenant: uuid.UUID, project: dict[str, Any], company: int | None = None
+) -> dict[str, Any]:
+    """Presupuesto teórico derivado de los datos de Odoo (con `company`, solo sus pedidos)."""
     notes: list[str] = []
     values: dict[str, Decimal | None] = {"ingresos": None, "personal": None, "compras": None}
     task_hours: Decimal | None = None
@@ -76,8 +78,9 @@ def derived_budget(db: Session, tenant: uuid.UUID, project: dict[str, Any]) -> d
                 " WHERE sl.tenant_id = :t AND so.state = 'sale'"
                 "   AND COALESCE(sl.display_type, '') NOT IN ('line_section', 'line_note')"
                 "   AND COALESCE(sl.project_id, so.project_id) = :project"
+                "   AND (CAST(:company AS bigint) IS NULL OR so.company_id = :company)"
             ),
-            {"t": tenant, "project": project["odoo_id"]},
+            {"t": tenant, "project": project["odoo_id"], "company": company},
         ).one()
         if row[1]:
             values["ingresos"] = Decimal(row[0] or 0)
@@ -134,8 +137,9 @@ def derived_budget(db: Session, tenant: uuid.UUID, project: dict[str, Any]) -> d
                 " WHERE pl.tenant_id = :t AND po.state = 'purchase'"
                 "   AND jsonb_typeof(pl.analytic_distribution) = 'object'"
                 f"  AND {share} > 0"
+                "   AND (CAST(:company AS bigint) IS NULL OR po.company_id = :company)"
             ),
-            {"t": tenant, "account": account},
+            {"t": tenant, "account": account, "company": company},
         ).one()
         if bought[1]:
             values["compras"] = Decimal(bought[0] or 0).quantize(CENT)
@@ -176,10 +180,12 @@ def own_versions(db: Session, tenant: uuid.UUID, key: str) -> list[dict[str, Any
     ]
 
 
-def budget(db: Session, tenant: uuid.UUID, project: dict[str, Any]) -> dict[str, Any]:
+def budget(
+    db: Session, tenant: uuid.UUID, project: dict[str, Any], company: int | None = None
+) -> dict[str, Any]:
     """El presupuesto teórico que vale (el propio si existe, si no el derivado) y sus fuentes."""
     versions = own_versions(db, tenant, project["id"])
-    derived = derived_budget(db, tenant, project)
+    derived = derived_budget(db, tenant, project, company)
     if versions:
         latest = versions[0]
         values: dict[str, Decimal | None] = {
@@ -193,6 +199,12 @@ def budget(db: Session, tenant: uuid.UUID, project: dict[str, Any]) -> dict[str,
             + (f": {latest['motivo']}" if latest["motivo"] else "")
             + "."
         ]
+        if company is not None:
+            # El presupuesto propio no se reparte por empresa: se avisa de la comparación.
+            notes.append(
+                "El presupuesto propio es del proyecto entero; lo real que se compara con él es"
+                " solo la parte de la empresa seleccionada."
+            )
         effective = _view(
             "propio", values, Decimal(latest["horas"]) if latest["horas"] else None, notes
         )

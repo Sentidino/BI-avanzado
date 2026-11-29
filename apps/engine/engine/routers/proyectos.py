@@ -24,20 +24,28 @@ router = APIRouter(prefix="/proyectos", tags=["proyectos"])
 Until = Annotated[date | None, Query()]
 # Quien solo ve sus proyectos: el usuario de Odoo que es su responsable.
 Manager = Annotated[int | None, Query(ge=0)]
+# Con varias empresas en Odoo: solo la parte de esta empresa (apuntes, pedidos y proyectos).
+Company = Annotated[int | None, Query(ge=0)]
 
 
 @router.get("")
 def list_projects(
-    tenant: TenantId, db: Db, hasta: Until = None, responsable: Manager = None
+    tenant: TenantId,
+    db: Db,
+    hasta: Until = None,
+    responsable: Manager = None,
+    empresa: Company = None,
 ) -> dict[str, Any]:
     """Cartera de proyectos con su economía real acumulada."""
-    return portfolio(db, tenant, hasta, responsable)
+    return portfolio(db, tenant, hasta, responsable, empresa)
 
 
 @router.get("/alertas")
-def list_alerts(tenant: TenantId, db: Db, responsable: Manager = None) -> dict[str, Any]:
+def list_alerts(
+    tenant: TenantId, db: Db, responsable: Manager = None, empresa: Company = None
+) -> dict[str, Any]:
     """Alertas de todos los proyectos visibles frente a los umbrales del cliente."""
-    return portfolio_alerts(db, tenant, date.today(), responsable)
+    return portfolio_alerts(db, tenant, date.today(), responsable, empresa)
 
 
 class SettingsBody(BaseModel):
@@ -76,9 +84,10 @@ def get_project(
     project_id: Annotated[str, Path(pattern=r"^[pc]-\d{1,12}$")],
     hasta: Until = None,
     responsable: Manager = None,
+    empresa: Company = None,
 ) -> dict[str, Any]:
     """Ficha económica de un proyecto. 404 si no existe o no está entre los suyos."""
-    found = project_detail(db, tenant, project_id, hasta, responsable)
+    found = project_detail(db, tenant, project_id, hasta, responsable, empresa)
     if found is None:
         raise HTTPException(status_code=404, detail="Ese proyecto no existe.")
     return found
@@ -108,10 +117,15 @@ def _project_or_404(db: Db, tenant: uuid.UUID, key: str, manager: int | None) ->
 
 @router.get("/{project_id}/presupuesto")
 def get_budget(
-    tenant: TenantId, db: Db, project_id: Key, responsable: Manager = None
+    tenant: TenantId,
+    db: Db,
+    project_id: Key,
+    responsable: Manager = None,
+    empresa: Company = None,
 ) -> dict[str, Any]:
     """Presupuesto teórico del proyecto: el vigente, el derivado de Odoo y las versiones propias."""
-    return budget(db, tenant, _project_or_404(db, tenant, project_id, responsable))
+    project = _project_or_404(db, tenant, project_id, responsable)
+    return budget(db, tenant, project, empresa)
 
 
 @router.put("/{project_id}/presupuesto")
@@ -144,10 +158,14 @@ def put_budget(
 
 @router.get("/{project_id}/avance")
 def get_progress(
-    tenant: TenantId, db: Db, project_id: Key, responsable: Manager = None
+    tenant: TenantId,
+    db: Db,
+    project_id: Key,
+    responsable: Manager = None,
+    empresa: Company = None,
 ) -> dict[str, Any]:
     """Avance, plazo, hitos, tareas vencidas y alertas del proyecto."""
-    found = project_progress(db, tenant, project_id, date.today(), responsable)
+    found = project_progress(db, tenant, project_id, date.today(), responsable, empresa)
     if found is None:
         raise HTTPException(status_code=404, detail="Ese proyecto no existe.")
     return found
@@ -155,10 +173,14 @@ def get_progress(
 
 @router.get("/{project_id}/desviaciones")
 def get_deviations(
-    tenant: TenantId, db: Db, project_id: Key, responsable: Manager = None
+    tenant: TenantId,
+    db: Db,
+    project_id: Key,
+    responsable: Manager = None,
+    empresa: Company = None,
 ) -> dict[str, Any]:
     """Desviaciones frente al presupuesto, valor ganado, previsión al cierre y curva S."""
-    found = project_deviations(db, tenant, project_id, date.today(), responsable)
+    found = project_deviations(db, tenant, project_id, date.today(), responsable, empresa)
     if found is None:
         raise HTTPException(status_code=404, detail="Ese proyecto no existe.")
     return found

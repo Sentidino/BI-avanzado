@@ -114,20 +114,30 @@ def _curve(
 
 
 def project_deviations(
-    db: Session, tenant: uuid.UUID, key: str, today: date, manager: int | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    key: str,
+    today: date,
+    manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any] | None:
     """Desviaciones, valor ganado, previsión al cierre y curva S de un proyecto."""
-    project = find_project(db, tenant, key, manager)
-    detail = project_detail(db, tenant, key, None, manager)
+    project = find_project(db, tenant, key, manager, company)
+    detail = project_detail(db, tenant, key, None, manager, company)
     if project is None or detail is None:
         return None
-    plan = budget(db, tenant, project)["vigente"]
+    plan = budget(db, tenant, project, company)["vigente"]
     if project["origen"] == "proyecto":
         advance = measure_progress(db, tenant, project, today)
     else:
         advance = None
     economy = detail["economia"]
     notes: list[str] = []
+    if company is not None:
+        notes.append(
+            "Ingresos y costes reales son solo los de la empresa seleccionada; el avance (tareas,"
+            " horas e hitos) es el del proyecto entero."
+        )
 
     bac = Decimal(plan["costes"]) if plan["costes"] is not None else None
     plan_income = Decimal(plan["ingresos"]) if plan["ingresos"] is not None else None

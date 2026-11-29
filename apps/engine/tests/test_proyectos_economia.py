@@ -216,3 +216,62 @@ def test_otro_cliente_no_ve_nada(
     other = "00000000-0000-0000-0000-00000000beef"
     assert _get(client, auth_headers, other, "/proyectos").json()["proyectos"] == []
     assert _get(client, auth_headers, other, "/proyectos/p-1").status_code == 404
+
+
+def test_con_una_empresa_solo_su_parte_del_proyecto(
+    client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
+) -> None:
+    """Multiempresa: cada empresa ve sus apuntes, sus pedidos y sus proyectos, y nada de la otra."""
+    tenant = data[1]
+    # Empresa 1 (matriz): ingresos 6.000 - 300 = 5.700; personal 980 y compras 1.500.
+    main = _by_id(_get(client, auth_headers, tenant, "/proyectos", empresa=1).json())
+    assert set(main) == {"p-1", "p-2", "p-3", "c-9"}
+    assert (main["p-1"]["ingresos"], main["p-1"]["costes"]) == ("5700.00", "2480.00")
+    assert (main["p-1"]["vendido"], main["p-1"]["pedidos"]) == ("8000.00", 1)
+    # Empresa 2 (filial): solo sus 4.000 de ingresos, sus 500 de otros gastos y su pedido.
+    body = _get(client, auth_headers, tenant, "/proyectos", empresa=2).json()
+    branch = _by_id(body)
+    # La cuenta 9 solo tiene apuntes en la empresa 1: aquí no existe. Los proyectos sin
+    # actividad en ninguna empresa siguen viéndose (no se sabe de quién son).
+    assert set(branch) == {"p-1", "p-2", "p-3"}
+    web = branch["p-1"]
+    assert (web["ingresos"], web["costes"], web["margen"]) == ("4000.00", "500.00", "3500.00")
+    assert {c["tipo"]: c["importe"] for c in web["costes_por_tipo"]}["otros_gastos"] == "500.00"
+    assert {c["tipo"]: c["importe"] for c in web["costes_por_tipo"]}["personal"] == "0.00"
+    assert (web["vendido"], web["pedidos"]) == ("4000.00", 1)
+    assert web["horas_realizadas"] == "0.00"
+    assert body["totales"]["ingresos"] == "4000.00" and body["empresa_id"] == 2
+    # Las dos partes suman el proyecto entero: nada se pierde ni se cuenta dos veces.
+    assert D(main["p-1"]["ingresos"]) + D(web["ingresos"]) == D("9700.00")
+    assert D(main["p-1"]["costes"]) + D(web["costes"]) == D("2980.00")
+
+
+def test_ficha_de_una_empresa_y_proyecto_que_no_es_suyo(
+    client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
+) -> None:
+    tenant = data[1]
+    body = _get(client, auth_headers, tenant, "/proyectos/p-1", empresa=2).json()
+    assert body["economia"]["ingresos"] == "4000.00"
+    assert [row["empresa_id"] for row in body["por_empresa"]] == [2]
+    assert [order["importe"] for order in body["pedidos"]] == ["4000.00"]
+    # La compra comprometida es de la empresa 1.
+    assert body["compras_comprometidas"] == [] and body["economia"]["comprometido"] == "0.00"
+    main = _get(client, auth_headers, tenant, "/proyectos/p-1", empresa=1).json()
+    assert main["economia"]["comprometido"] == "750.00"
+    # La cuenta 9 es entera de la empresa 1: desde la 2 no existe (404), no sale vacía.
+    for suffix in ("", "/avance", "/desviaciones"):
+        assert (
+            _get(client, auth_headers, tenant, f"/proyectos/c-9{suffix}", empresa=2).status_code
+            == 404
+        )
+    assert _get(client, auth_headers, tenant, "/proyectos/c-9", empresa=1).status_code == 200
+    # El presupuesto derivado sale de los pedidos de la empresa: 4.000 y no 12.000.
+    budget = _get(client, auth_headers, tenant, "/proyectos/p-1/presupuesto", empresa=2).json()
+    assert budget["derivado"]["ingresos"] == "4000.00"
+    # Las desviaciones dicen que lo real es solo de esa empresa.
+    deviations = _get(client, auth_headers, tenant, "/proyectos/p-1/desviaciones", empresa=2).json()
+    assert any("solo los de la empresa seleccionada" in note for note in deviations["notas"])
+    assert deviations["valor_ganado"]["coste_real"] == "500.00"
+    # Y las alertas de la cartera se calculan con esa parte.
+    alerts = _get(client, auth_headers, tenant, "/proyectos/alertas", empresa=2).json()
+    assert "c-9" not in {row["proyecto_id"] for row in alerts["proyectos"]}

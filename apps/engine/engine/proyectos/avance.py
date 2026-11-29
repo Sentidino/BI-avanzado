@@ -410,17 +410,22 @@ def alerts(
 
 
 def project_progress(
-    db: Session, tenant: uuid.UUID, key: str, today: date, manager: int | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    key: str,
+    today: date,
+    manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any] | None:
     """Avance, plazo, hitos, tareas vencidas y alertas de un proyecto. None si no existe."""
-    project = find_project(db, tenant, key, manager)
+    project = find_project(db, tenant, key, manager, company)
     if project is None:
         return None
     settings = load_settings(db, tenant)
-    detail = project_detail(db, tenant, key, None, manager)
+    detail = project_detail(db, tenant, key, None, manager, company)
     if detail is None:
         return None
-    theoretical = budget(db, tenant, project)
+    theoretical = budget(db, tenant, project, company)
     if project["origen"] == "proyecto":
         advance = progress(db, tenant, project, today)
     else:
@@ -471,13 +476,17 @@ def _no_project(project: dict[str, Any]) -> dict[str, Any]:
 
 
 def portfolio_alerts(
-    db: Session, tenant: uuid.UUID, today: date, manager: int | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    today: date,
+    manager: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any]:
     """Alertas de todos los proyectos visibles, con un resumen por gravedad."""
     rows = []
     summary = {"critica": 0, "aviso": 0, "info": 0}
-    for project in portfolio(db, tenant, None, manager)["proyectos"]:
-        result = project_progress(db, tenant, project["id"], today, manager)
+    for project in portfolio(db, tenant, None, manager, company)["proyectos"]:
+        result = project_progress(db, tenant, project["id"], today, manager, company)
         if result is None or not result["alertas"]:
             continue
         for alert in result["alertas"]:
