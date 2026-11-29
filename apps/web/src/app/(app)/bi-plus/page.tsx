@@ -17,6 +17,12 @@ import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Centro de auditoría" };
 
+/**
+ * «Ejecutar la revisión» es una acción de servidor de esta página: con 5 millones de apuntes los
+ * controles tardan unos 50 s (docs/bi-plus/17-rendimiento.md), por encima del límite por defecto.
+ */
+export const maxDuration = 300;
+
 async function Center() {
   const user = await getCurrentUser();
   const loaded = await attempt(Promise.all([getControlCatalog(user.tenantId), getLatestRun(user.tenantId)]));
