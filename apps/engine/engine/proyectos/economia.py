@@ -166,6 +166,18 @@ def _projects(
     return found
 
 
+def find_project(
+    db: Session, tenant: uuid.UUID, key: str, manager: int | None = None
+) -> dict[str, Any] | None:
+    """El proyecto de la cartera con ese identificador («p-12» o «c-7»), o None si no existe o no
+    está entre los del usuario."""
+    origin, _, raw_id = key.partition("-")
+    if origin not in ("p", "c") or not raw_id.isdigit():
+        return None
+    found = _projects(db, tenant, manager, only=(origin, int(raw_id)))
+    return found[0] if found else None
+
+
 def _sold(
     db: Session, tenant: uuid.UUID, project_ids: list[int], until: date | None
 ) -> dict[int, tuple[Decimal, int]]:
@@ -288,13 +300,9 @@ def project_detail(
 
     `key` es el identificador de la cartera («p-12» o «c-7»). None si no existe o no es suyo.
     """
-    origin, _, raw_id = key.partition("-")
-    if origin not in ("p", "c") or not raw_id.isdigit():
+    project = find_project(db, tenant, key, manager)
+    if project is None:
         return None
-    found = _projects(db, tenant, manager, only=(origin, int(raw_id)))
-    if not found:
-        return None
-    project = found[0]
     account = project["cuenta_analitica_id"]
     base = _odoo_base(db, tenant)
     params: dict[str, Any] = {"t": tenant, "account": account, "until": until}
