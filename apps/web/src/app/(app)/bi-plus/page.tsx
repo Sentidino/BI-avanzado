@@ -54,7 +54,7 @@ async function Center() {
 
       {ejecucion ? (
         <p className="text-[13px] text-muted-foreground">
-          Última revisión: {formatDateTime(ejecucion.finalizado ?? ejecucion.iniciado)}, sobre la sincronización n.º {ejecucion.sincronizacion_id}. Con las reglas{" "}
+          Última revisión: {formatDateTime(ejecucion.finalizado ?? ejecucion.iniciado)}, {ejecucion.sincronizacion_id === null ? "sobre una copia de Odoo que ya no existe (vuelve a ejecutarla)" : `sobre la sincronización n.º ${ejecucion.sincronizacion_id}`}. Con las reglas{" "}
           {ejecucion.version_reglas}.
         </p>
       ) : (
