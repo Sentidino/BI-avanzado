@@ -105,6 +105,9 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
                     tax_tag_ids=[101] if account == 700 else ([102] if account == 477 else []),
                     tax_line_id=[1, "IVA 21% (Bienes)"] if account == 477 else False,
                     tax_base_amount=float(base) if account == 477 else 0.0,
+                    # La factura 3 es la cuota del contrato S0001; las demás, venta puntual.
+                    subscription_id=[1, "S0001"] if account == 700 and move_id == 3 else False,
+                    sale_line_ids=[1] if account == 700 and move_id == 3 else [],
                 )
             )
 
@@ -145,6 +148,13 @@ def accounting_models() -> dict[str, list[dict[str, Any]]]:
             currency_rate=1.0,
             amount_untaxed=100.1,
             amount_total=121.12,
+            # Suscripción en curso (Odoo 19): el pedido es el contrato.
+            is_subscription=True,
+            subscription_state="3_progress",
+            plan_id=[1, "Mensual"],
+            recurring_monthly=100.1,
+            next_invoice_date="2026-04-10",
+            start_date="2026-01-10",
             # Sale de la oportunidad 1 (módulo sale_crm).
             opportunity_id=[1, "Proyecto ERP"],
         ),

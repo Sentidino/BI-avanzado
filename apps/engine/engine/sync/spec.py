@@ -98,7 +98,9 @@ MODELS: tuple[ModelSpec, ...] = (
         _f(
             "name:text default_code:text categ_id:m2o product_tmpl_id:m2o type:text "
             "detailed_type:text list_price:money standard_price:money uom_id:m2o_named "
-            "active:bool"
+            "active:bool "
+            # Suscripciones (Odoo 19 y 20, módulo sale_subscription): producto recurrente.
+            "recurring_invoice:bool"
         ),
     ),
     ModelSpec(
@@ -197,7 +199,10 @@ MODELS: tuple[ModelSpec, ...] = (
             "reconciled:bool full_reconcile_id:m2o matching_number:text "
             # Fiscalidad (BI+): impuestos aplicados a la línea, etiquetas (casillas) y base.
             "tax_ids:m2m tax_tag_ids:m2m tax_base_amount:money tax_group_id:m2o "
-            "tax_repartition_line_id:m2o tax_tag_invert:bool"
+            "tax_repartition_line_id:m2o tax_tag_invert:bool "
+            # Suscripciones: el contrato (pedido de venta) que factura la línea y las líneas de
+            # pedido de las que sale. Sin el módulo de suscripciones quedan a NULL.
+            "subscription_id:m2o sale_line_ids:m2m"
         ),
         page_size=2000,
     ),
@@ -222,7 +227,11 @@ MODELS: tuple[ModelSpec, ...] = (
             "currency_id:m2o currency_rate:number amount_untaxed:money amount_tax:money "
             "amount_total:money invoice_status:text client_order_ref:text "
             # Con el módulo sale_crm: la oportunidad de la que sale el pedido.
-            "opportunity_id:m2o"
+            "opportunity_id:m2o "
+            # Suscripciones (Odoo 19 y 20): una suscripción es un pedido de venta marcado como
+            # tal. Estado: 1_draft, 2_renewal, 3_progress, 4_paused, 5_renewed, 6_churn, 7_upsell.
+            "is_subscription:bool subscription_state:text plan_id:m2o_named "
+            "recurring_monthly:money next_invoice_date:date start_date:date end_date:date"
         ),
     ),
     ModelSpec(
