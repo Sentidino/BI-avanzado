@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export function DashboardSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy="true" aria-label="Calculando las cifras">
+    <div role="status" className="grid gap-6" aria-busy="true" aria-label="Calculando las cifras">
       <div className="h-9 w-full max-w-2xl animate-pulse rounded-lg bg-muted" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

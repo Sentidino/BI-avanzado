@@ -171,7 +171,7 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
     });
 
   return (
-    <section aria-labelledby="escenarios-titulo" className="grid gap-4 rounded-xl border bg-card p-5" aria-busy={pending}>
+    <section aria-labelledby="escenarios-titulo" className="grid min-w-0 gap-4 rounded-xl border bg-card p-5" aria-busy={pending}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="escenarios-titulo" className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <Bookmark aria-hidden className="size-4" />
@@ -318,12 +318,13 @@ export function EscenariosPanel({ planId, saved, initial, initialError, levers, 
 function Comparison({ compare, months, planName, period }: { compare: Compare; months: string[]; planName: string; period: string }) {
   const rows = compareRows(compare);
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Comparación</h3>
         <SimExportButtons planName={planName} period={period} kind="comparacion" getSheets={() => compareSheets(compare, compare.columnas.map((column) => rawSummary(column.palancas, months)))} />
       </div>
-      <div className="overflow-x-auto rounded-lg border">
+      {/* `relative`: el texto solo para lectores (sr-only) es absoluto y, sin él, escaparía del desplazamiento y ensancharía la página. */}
+      <div className="relative overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[34rem] border-collapse text-sm">
           <caption className="px-3 py-2 text-left text-xs text-muted-foreground">
             Todos recalculados hoy con el plan actual; las diferencias son frente a «{compare.columnas[0]?.nombre}». {compare.etiqueta}.

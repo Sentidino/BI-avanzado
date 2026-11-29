@@ -36,9 +36,9 @@ export function UserMenu({ name, email, role, logout }: { name: string; email: s
           aria-label={`Menú de ${name}`}
           className="press flex h-9 items-center gap-2 rounded-md pr-1.5 pl-1 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span aria-hidden className="grid size-7 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
-            {initials(name)}
-          </span>
+          {/* Las iniciales se pintan con CSS: no son texto, así que el nombre accesible del botón («Menú de …»)
+              contiene todo el texto visible (la regla de «etiqueta en el nombre», WCAG 2.5.3). */}
+          <span aria-hidden data-initials={initials(name)} className="grid size-7 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary before:content-[attr(data-initials)]" />
           <span className="hidden max-w-36 truncate font-medium sm:inline">{name}</span>
           <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
         </button>
