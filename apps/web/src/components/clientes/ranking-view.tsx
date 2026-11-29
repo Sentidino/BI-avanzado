@@ -7,6 +7,7 @@ import { FilterBar } from "@/components/dashboard/filter-bar";
 import { DashboardError } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getClientRanking, type ClientRankingRow } from "@/lib/clients";
+import { selectedCompany } from "@/lib/company";
 import { getCompanies } from "@/lib/dashboard";
 import { attempt } from "@/lib/engine";
 import { filterHref, parseFilters } from "@/lib/filters";
@@ -55,7 +56,7 @@ export async function RankingContent({ view, search }: { view: RankingView; sear
   const raw = await search;
   const user = await getCurrentUser();
   const path = PATHS[view];
-  const state = parseFilters(raw, todayInMadrid());
+  const state = parseFilters(raw, todayInMadrid(), await selectedCompany(user.tenantId));
   const loaded = await attempt(Promise.all([getCompanies(user.tenantId), getClientRanking(user.tenantId, state.range, state.company)]));
   if (!loaded.ok) return <DashboardError message={loaded.error} retryHref={path} />;
   const [companies, data] = loaded.data;

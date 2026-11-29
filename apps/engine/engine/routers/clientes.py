@@ -19,9 +19,10 @@ def search(
     q: Annotated[str, Query(max_length=80)] = "",
     limite: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 10,
     comercial: Annotated[int | None, Query(ge=0)] = None,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
 ) -> dict[str, Any]:
     """Clientes con facturas de venta que encajan con el nombre o el NIF buscado."""
-    return search_clients(db, tenant, q, limite, date.today(), comercial)
+    return search_clients(db, tenant, q, limite, date.today(), comercial, company=empresa)
 
 
 @router.get("/ranking")
@@ -46,9 +47,10 @@ def summary(
     tenant: TenantId,
     db: Db,
     comercial: Annotated[int | None, Query(ge=0)] = None,
+    empresa: Annotated[int | None, Query(ge=0)] = None,
 ) -> dict[str, Any]:
     """Cabecera de un cliente. 404 si no ha facturado o no está en el ámbito del usuario."""
-    found = client_summary(db, tenant, client_id, date.today(), comercial)
+    found = client_summary(db, tenant, client_id, date.today(), comercial, empresa)
     if found is None:
         raise HTTPException(status_code=404, detail="Ese cliente no existe o no tiene facturas.")
     return found

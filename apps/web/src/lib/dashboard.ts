@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { listCompanies, withCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { engineFilters, type CrossKey, type FilterState } from "@/lib/filters";
 import type { Unit } from "@/lib/format";
@@ -229,7 +230,7 @@ export async function getEntries(tenantId: string, request: EntriesRequest): Pro
   // Los apuntes contables no se pueden limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
   const parsed = entriesSchema.safeParse(
-    await engineFetch("/reports/entries", { method: "POST", tenantId, body: request, timeoutMs: 25_000 }),
+    await engineFetch("/reports/entries", { method: "POST", tenantId, body: { ...request, filtros: await withCompany(tenantId, request.filtros) }, timeoutMs: 25_000 }),
   );
   if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto un detalle con formato inesperado.");
   return parsed.data;
@@ -287,7 +288,7 @@ async function invoiceScope(filtros: Record<string, number[]>): Promise<Record<s
 }
 
 export async function getInvoices(tenantId: string, request: InvoicesRequest): Promise<Invoices> {
-  const body = { ...request, filtros: await invoiceScope(request.filtros) };
+  const body = { ...request, filtros: await withCompany(tenantId, await invoiceScope(request.filtros)) };
   const parsed = invoicesSchema.safeParse(
     await engineFetch("/reports/invoices", { method: "POST", tenantId, body, timeoutMs: 25_000 }),
   );
@@ -327,7 +328,7 @@ export async function getPendingSummary(
   tenantId: string,
   request: { tipo: "venta" | "compra"; filtros: Record<string, number[]>; tramos?: AgingBucket[]; contactos?: number },
 ): Promise<PendingSummary> {
-  const body = { ...request, filtros: await invoiceScope(request.filtros) };
+  const body = { ...request, filtros: await withCompany(tenantId, await invoiceScope(request.filtros)) };
   const parsed = pendingSchema.safeParse(
     await engineFetch("/reports/pending-invoices", { method: "POST", tenantId, body, timeoutMs: 25_000 }),
   );
@@ -335,12 +336,9 @@ export async function getPendingSummary(
   return parsed.data;
 }
 
-const companiesSchema = z.array(z.object({ id: z.number(), nombre: z.string(), moneda: z.string().nullable() }));
-
+/** Empresas del cliente (para rótulos y selectores). */
 export async function getCompanies(tenantId: string): Promise<{ id: number; nombre: string }[]> {
-  const parsed = companiesSchema.safeParse(await engineFetch("/reports/companies", { tenantId }));
-  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto empresas con formato inesperado.");
-  return parsed.data;
+  return listCompanies(tenantId);
 }
 
 /** Primer y último día del periodo de una gráfica, para profundizar en él. */

@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import { PhoneCall } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -85,6 +86,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ op?: st
     <div className="grid gap-6">
       <PageHeader title={REPORTS.decision.title} lead={REPORTS.decision.lead} />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Content searchParams={searchParams} />
       </Suspense>
     </div>

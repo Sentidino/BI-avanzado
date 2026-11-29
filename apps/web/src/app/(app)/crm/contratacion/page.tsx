@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -87,6 +88,7 @@ export default function Page({ searchParams }: PageProps<"/crm/contratacion">) {
     <div className="grid gap-6">
       <PageHeader title="Contratación" lead="Lo que se ha vendido de verdad: pedidos confirmados, por comercial, con su ticket y su margen." />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Contracting searchParams={searchParams} />
       </Suspense>
     </div>

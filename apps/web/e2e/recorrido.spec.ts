@@ -230,6 +230,46 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(page.getByText("This page could not be found.")).toBeVisible();
   await expect(page.locator("dl[aria-label='Indicadores del proyecto']")).toHaveCount(0);
   await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  // Multiempresa: Odoo tiene dos empresas. Se enseña una cada vez, elegida en la cabecera, y la
+  // elección se mantiene al cambiar de pantalla. «Todas» hay que pedirla a propósito.
+  const companySelect = page.getByLabel("Empresa cuyos datos se muestran");
+  const rankingTotals = page.locator("dl[aria-label='Totales del periodo']");
+  const bar = page.locator("[data-filter-bar]");
+  await page.goto("/clientes/ranking");
+  // Por defecto, la empresa principal: sus cuatro facturas publicadas (100,10 + 0,20 + 2.500 + 333,33).
+  await expect(companySelect.locator("option:checked")).toHaveText("Empresa Demo");
+  await expect(bar).toContainText("Empresa Demo");
+  await expect(rankingTotals).toContainText("2.933,63 €");
+  // La filial solo tiene su factura de 999,99 €: ni un céntimo de la matriz.
+  await companySelect.selectOption({ label: "Filial Lisboa" });
+  await expect(bar).toContainText("Filial Lisboa");
+  await expect(rankingTotals).toContainText("999,99 €");
+  await expect(rankingTotals).not.toContainText("2.933,63 €");
+  // La elección sigue en otra pantalla, sin volver a elegirla, y en el buscador de clientes.
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Resultados", exact: true }).click();
+  await expect(page.locator("[data-filter-bar]")).toContainText("Filial Lisboa");
+  await expect(companySelect.locator("option:checked")).toHaveText("Filial Lisboa");
+  await page.goto("/clientes/buscar");
+  // En la filial, Cliente Uno tiene una sola factura (la del 10 de febrero) y ningún contrato:
+  // la suscripción S0001 es de la matriz y no se le atribuye.
+  const branchClient = page.locator("main ul a[href^='/clientes/']").first();
+  await expect(branchClient).toContainText("1 factura · última el 10 feb 2026");
+  await expect(branchClient).not.toContainText("suscripción activa");
+  // Las pantallas que aún no se pueden limitar a una empresa lo dicen, en vez de mezclar en silencio.
+  await page.goto("/previsiones");
+  await expect(page.getByText("Aquí se suman todas las empresas")).toBeVisible();
+  // «Todas» existe, rotulada como suma sin consolidar: 2.933,63 + 999,99. Y entonces no hay aviso.
+  await companySelect.selectOption({ label: "Todas las empresas (suma sin consolidar)" });
+  await expect(page.getByText("Aquí se suman todas las empresas")).toHaveCount(0);
+  await page.goto("/clientes/ranking");
+  await expect(page.locator("[data-filter-bar]")).toContainText("Todas las empresas (suma sin consolidar)");
+  await expect(rankingTotals).toContainText("3.933,62 €");
+  // Un enlace viejo con ?empresa= ya no cambia de empresa a escondidas.
+  await companySelect.selectOption({ label: "Empresa Demo" });
+  await expect(rankingTotals).toContainText("2.933,63 €");
+  await page.goto("/clientes/ranking?empresa=2");
+  await expect(page.locator("[data-filter-bar]")).toContainText("Empresa Demo");
+  await expect(rankingTotals).toContainText("2.933,63 €");
   // Edición por la gerencia: umbrales de alerta y presupuesto propio, con versiones.
   await page.goto("/ajustes/proyectos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos");

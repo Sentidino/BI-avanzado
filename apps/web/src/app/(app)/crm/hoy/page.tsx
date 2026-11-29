@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import { ExternalLink, PhoneCall } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -169,6 +170,7 @@ export default function Page() {
     <div className="grid gap-6">
       <PageHeader title="Acción de hoy" lead="Con quién hablar hoy y para conseguir qué. Primero lo urgente." />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Today />
       </Suspense>
     </div>

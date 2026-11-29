@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -103,6 +104,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ id?: st
     <div className="grid gap-6">
       <PageHeader title="Publicaciones de LinkedIn" lead="Borradores para abrir conversaciones con quien decide. La app prepara y guarda; publicar se hace en LinkedIn." />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Content searchParams={searchParams} />
       </Suspense>
     </div>

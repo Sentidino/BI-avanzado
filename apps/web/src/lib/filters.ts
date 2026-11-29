@@ -40,14 +40,17 @@ export type FilterState = {
 type Raw = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export function parseFilters(raw: Raw, today: string): FilterState {
+/**
+ * `company` es la empresa seleccionada en la cabecera (ver `lib/company`): ya no viaja en la URL,
+ * para que no se pierda al cambiar de pantalla ni un enlace viejo enseñe otra empresa.
+ */
+export function parseFilters(raw: Raw, today: string, company: number | null = null): FilterState {
   const { preset, range } = parsePeriod(
     { periodo: first(raw.periodo), desde: first(raw.desde), hasta: first(raw.hasta) },
     today,
   );
   const comparison = COMPARISONS.find((c) => c.id === first(raw.comparar))?.id ?? "periodo_anterior";
   const grain = GRAINS.find((g) => g.id === first(raw.detalle))?.id ?? "mes";
-  const company = /^\d{1,9}$/.test(first(raw.empresa) ?? "") ? Number(first(raw.empresa)) : null;
   const cross: FilterState["cross"] = {};
   for (const key of CROSS_KEYS) {
     const value = first(raw[key]);
@@ -85,7 +88,6 @@ export function filterHref(
   if (comparison !== "periodo_anterior") params.set("comparar", comparison);
   const grain = patch.grain ?? state.grain;
   if (grain !== "mes") params.set("detalle", grain);
-  if (state.company) params.set("empresa", String(state.company));
   for (const key of CROSS_KEYS) {
     const value = patch.cross && key in patch.cross ? patch.cross[key] : state.cross[key];
     if (value) params.set(key, value);
@@ -132,12 +134,11 @@ export function parentPeriod(state: FilterState): { range: PeriodRange; grain: G
   return null;
 }
 
-/** Si la vista se aparta de la inicial: otro periodo, comparación, empresa, detalle o filtros. */
+/** Si la vista se aparta de la inicial: otro periodo, comparación, detalle o filtros. La empresa es global y no cuenta. */
 export function isCustomized(state: FilterState): boolean {
   return (
     state.preset !== DEFAULT_PRESET ||
     state.comparison !== "periodo_anterior" ||
-    state.company !== null ||
     state.grain !== "mes" ||
     Object.keys(state.cross).length > 0
   );

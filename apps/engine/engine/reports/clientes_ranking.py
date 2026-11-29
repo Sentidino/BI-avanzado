@@ -59,9 +59,11 @@ def subscriptions_available(db: Session, tenant: uuid.UUID) -> bool:
 
 
 def active_subscriptions(
-    db: Session, tenant: uuid.UUID, salesperson: int | None = None
+    db: Session, tenant: uuid.UUID, salesperson: int | None = None, company: int | None = None
 ) -> dict[int, tuple[int, Decimal]]:
-    """Por cliente (contacto comercial): contratos vivos y su ingreso mensual recurrente."""
+    """Por cliente (contacto comercial): contratos vivos y su ingreso mensual recurrente.
+
+    Con `company`, solo los contratos de esa empresa: el de la matriz no es de la filial."""
     rows = db.execute(
         text(
             "SELECT COALESCE(p.commercial_partner_id, so.partner_id), count(*),"
@@ -73,9 +75,10 @@ def active_subscriptions(
             " WHERE so.tenant_id = :t AND so.is_subscription"
             "   AND so.subscription_state = ANY(:states) AND so.partner_id IS NOT NULL"
             "   AND (CAST(:sales AS bigint) IS NULL OR so.user_id = :sales)"
+            "   AND (CAST(:company AS bigint) IS NULL OR so.company_id = :company)"
             " GROUP BY 1"
         ),
-        {"t": tenant, "states": list(ACTIVE_STATES), "sales": salesperson},
+        {"t": tenant, "states": list(ACTIVE_STATES), "sales": salesperson, "company": company},
     ).all()
     return {int(r[0]): (int(r[1]), Decimal(r[2])) for r in rows}
 
@@ -87,6 +90,7 @@ def subscription_billing(
     end: date,
     clients: list[int],
     salesperson: int | None = None,
+    company: int | None = None,
 ) -> dict[int, Decimal]:
     """Facturación por suscripción de unos clientes en un periodo (para el buscador)."""
     if not clients:
@@ -104,10 +108,18 @@ def subscription_billing(
             "   AND m.move_type IN ('out_invoice', 'out_refund')"
             "   AND COALESCE(m.commercial_partner_id, m.partner_id) = ANY(:clients)"
             "   AND (CAST(:sales AS bigint) IS NULL OR m.invoice_user_id = :sales)"
+            "   AND (CAST(:company AS bigint) IS NULL OR l.company_id = :company)"
             f"   AND {IS_SUBSCRIPTION}"
             " GROUP BY 1"
         ),
-        {"t": tenant, "start": start, "end": end, "clients": clients, "sales": salesperson},
+        {
+            "t": tenant,
+            "start": start,
+            "end": end,
+            "clients": clients,
+            "sales": salesperson,
+            "company": company,
+        },
     ).all()
     return {int(r[0]): Decimal(r[1]) for r in rows}
 
@@ -227,7 +239,7 @@ def client_ranking(
             cell[2] += Decimal(balance)
             cell[3] += Decimal(count)
 
-    active = active_subscriptions(db, tenant, salesperson)
+    active = active_subscriptions(db, tenant, salesperson, company)
     names = {
         int(r[0]): (r[1], r[2])
         for r in db.execute(

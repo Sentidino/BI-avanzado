@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { ChartCard, LegendItem } from "@/components/cashflow/chart-card";
 import { Simulator } from "@/components/cashflow/simulator";
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { ForecastChart, TreasuryChart } from "@/components/forecast/charts";
 import { RecomputeButton } from "@/components/forecast/recompute-button";
@@ -532,6 +533,9 @@ export default function Page({ searchParams }: PageProps<"/previsiones">) {
         title="Previsiones"
         lead="Cómo cerrará el año y cómo estará la caja en las próximas semanas. Cada previsión enseña cuánto se ha equivocado antes, para que sepas cuánto fiarte."
       />
+      <Suspense fallback={null}>
+        <AllCompaniesNotice what="La previsión de cierre y la tesorería a 13 semanas" />
+      </Suspense>
       <Suspense fallback={<DashboardSkeleton />}>
         <Report searchParams={searchParams} />
       </Suspense>

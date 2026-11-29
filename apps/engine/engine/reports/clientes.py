@@ -57,9 +57,11 @@ def search_clients(
     today: date,
     salesperson: int | None = None,
     only: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any]:
     """Clientes con facturas de venta que encajan con la búsqueda; sin búsqueda, los de más
-    facturación. `salesperson` limita a las facturas de un comercial (ámbito de su cartera)."""
+    facturación. `salesperson` limita a las facturas de un comercial (ámbito de su cartera) y
+    `company`, a las de una empresa: con varias empresas, cada una tiene sus clientes y cifras."""
     limit = max(1, min(limit, MAX_LIMIT))
     words = [w for w in plain(query).split() if w][:MAX_WORDS]
     vat = tax_id(query)
@@ -67,6 +69,7 @@ def search_clients(
         "t": tenant,
         "since": today - timedelta(days=365),
         "sales": salesperson,
+        "company": company,
         "only": only,
         "limit": limit,
         "vat": f"%{vat}%",
@@ -95,6 +98,7 @@ def search_clients(
             "    FROM mart.fact_facturas f"
             "   WHERE f.tenant_id = :t AND f.tipo = 'venta' AND f.contacto_id IS NOT NULL"
             "     AND (CAST(:sales AS bigint) IS NULL OR f.comercial_id = :sales)"
+            "     AND (CAST(:company AS bigint) IS NULL OR f.empresa_id = :company)"
             "   GROUP BY f.contacto_id) "
             "SELECT p.odoo_id, p.name, p.vat, v.facturas, v.ultima, v.facturacion, v.pendiente,"
             "       count(*) OVER () AS total "
@@ -114,8 +118,8 @@ def search_clients(
     )
 
     ids = [int(r[0]) for r in rows]
-    active = active_subscriptions(db, tenant, salesperson) if ids else {}
-    billed = subscription_billing(db, tenant, params["since"], today, ids, salesperson)
+    active = active_subscriptions(db, tenant, salesperson, company) if ids else {}
+    billed = subscription_billing(db, tenant, params["since"], today, ids, salesperson, company)
     return {
         "consulta": query.strip(),
         "suscripciones_disponibles": subscriptions_available(db, tenant),
@@ -144,11 +148,16 @@ def search_clients(
 
 
 def client_summary(
-    db: Session, tenant: uuid.UUID, client: int, today: date, salesperson: int | None = None
+    db: Session,
+    tenant: uuid.UUID,
+    client: int,
+    today: date,
+    salesperson: int | None = None,
+    company: int | None = None,
 ) -> dict[str, Any] | None:
     """Cabecera de un cliente (el mismo resumen que da la búsqueda), o None si no ha facturado o
     no está en el ámbito del usuario."""
-    found = search_clients(db, tenant, "", 1, today, salesperson, only=client)
+    found = search_clients(db, tenant, "", 1, today, salesperson, only=client, company=company)
     rows: list[dict[str, Any]] = found["clientes"]
     return rows[0] if rows else None
 

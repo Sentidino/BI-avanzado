@@ -1,3 +1,4 @@
+import { AllCompaniesNotice } from "@/components/app-shell/company-notice";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -78,6 +79,7 @@ export default function Page({ searchParams }: { searchParams: Promise<Search> }
     <div className="grid gap-6">
       <PageHeader title="Qué ha cambiado en la previsión" lead="Entre dos cortes semanales, para el mismo mes o trimestre de cierre. Cada oportunidad aporta su variación una sola vez." />
       <Suspense fallback={<DashboardSkeleton />}>
+        <AllCompaniesNotice what="Parte del CRM (previsión de contratación, actividad, informes comerciales y avisos)" detail="Las cifras que salen del catálogo de métricas sí son solo de la empresa seleccionada." />
         <Report searchParams={searchParams} />
       </Suspense>
     </div>

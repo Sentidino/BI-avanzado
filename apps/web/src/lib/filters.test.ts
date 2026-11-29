@@ -11,8 +11,9 @@ describe("parseFilters", () => {
   });
   it("lee comparación, detalle, empresa y filtros cruzados", () => {
     const state = parseFilters(
-      { periodo: "trimestre", comparar: "anio_anterior", detalle: "trimestre", empresa: "2", linea: "personal", cuenta: "640000" },
+      { periodo: "trimestre", comparar: "anio_anterior", detalle: "trimestre", empresa: "9", linea: "personal", cuenta: "640000" },
       today,
+      2,
     );
     expect(state.range).toEqual({ desde: "2026-10-01", hasta: "2026-12-31" });
     expect(state).toMatchObject({ comparison: "anio_anterior", grain: "trimestre", company: 2, cross: { linea: "personal", cuenta: "640000" } });
@@ -27,15 +28,15 @@ describe("parseFilters", () => {
 });
 
 describe("filterHref", () => {
-  const state = parseFilters({ periodo: "12m", empresa: "1", linea: "personal" }, today);
+  const state = parseFilters({ periodo: "12m", linea: "personal" }, today, 1);
   it("conserva el estado", () => {
-    expect(filterHref("/resultados", state)).toBe("/resultados?periodo=12m&empresa=1&linea=personal");
+    expect(filterHref("/resultados", state)).toBe("/resultados?periodo=12m&linea=personal");
   });
   it("añade y quita filtros cruzados", () => {
     expect(filterHref("/resultados", state, { cross: { cuenta: "640000" }, hash: "detalle" })).toBe(
-      "/resultados?periodo=12m&empresa=1&linea=personal&cuenta=640000#detalle",
+      "/resultados?periodo=12m&linea=personal&cuenta=640000#detalle",
     );
-    expect(filterHref("/resultados", state, { cross: { linea: null } })).toBe("/resultados?periodo=12m&empresa=1");
+    expect(filterHref("/resultados", state, { cross: { linea: null } })).toBe("/resultados?periodo=12m");
   });
   it("un rango personalizado viaja como fechas", () => {
     const custom = parseFilters({ desde: "2026-01-01", hasta: "2026-03-31" }, today);
@@ -48,7 +49,7 @@ describe("filterHref", () => {
 
 describe("engineFilters", () => {
   it("solo pasa los filtros que la consulta admite", () => {
-    const state = parseFilters({ empresa: "3", linea: "personal", cuenta: "640000" }, today);
+    const state = parseFilters({ linea: "personal", cuenta: "640000" }, today, 3);
     expect(engineFilters(state)).toEqual({ empresa: [3] });
     expect(engineFilters(state, ["linea", "cuenta"])).toEqual({ empresa: [3], linea: ["personal"], cuenta: [640000] });
   });
