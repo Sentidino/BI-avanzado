@@ -369,8 +369,18 @@ def g07(db: Session, tenant: Any, today: date) -> Outcome:
     population = int(
         db.execute(
             text(
-                "SELECT count(DISTINCT account_id) FROM raw.account_move_line "
-                "WHERE tenant_id = :t AND parent_state = 'posted'"
+                # Cuentas distintas con apuntes publicados, saltando de una a la siguiente por el
+                # índice por cuenta en vez de recorrer todos los apuntes (5 s con 5 millones).
+                "WITH RECURSIVE a AS ("
+                "  (SELECT account_id FROM raw.account_move_line"
+                "    WHERE tenant_id = :t AND parent_state = 'posted'"
+                "    ORDER BY account_id LIMIT 1)"
+                "  UNION ALL"
+                "  SELECT (SELECT account_id FROM raw.account_move_line"
+                "           WHERE tenant_id = :t AND parent_state = 'posted'"
+                "             AND account_id > a.account_id ORDER BY account_id LIMIT 1)"
+                "    FROM a WHERE a.account_id IS NOT NULL) "
+                "SELECT count(account_id) FROM a"
             ),
             {"t": tenant},
         ).scalar_one()
