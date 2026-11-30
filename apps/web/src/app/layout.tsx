@@ -7,7 +7,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Sentidiño BI", template: "%s · Sentidiño BI" },
+  title: { default: "Sentidiño BI+", template: "%s · Sentidiño BI+" },
   description: "Business intelligence sobre Odoo, de Sentidiño Soluciones.",
   robots: { index: false, follow: false },
 };

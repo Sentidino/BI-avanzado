@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /** Logotipo y nombre. Sin marca propia del cliente, la de Sentidiño. */
 export function Brand({
   className,
-  name = "Sentidiño BI",
+  name = "Sentidiño BI+",
   logo = null,
   compact = false,
 }: {
