@@ -27,9 +27,9 @@ export function BrandForm({ name, color, logo }: { name: string; color: string |
           maxLength={60}
           value={draftName}
           onChange={(event) => setDraftName(event.target.value)}
-          placeholder="Sentidiño BI"
+          placeholder="Sentidiño BI+"
         />
-        <p className="text-xs text-muted-foreground">Aparece en la cabecera. Vacío, se usa «Sentidiño BI».</p>
+        <p className="text-xs text-muted-foreground">Aparece en la cabecera. Vacío, se usa «Sentidiño BI+».</p>
       </div>
 
       <div className="grid gap-2">
@@ -65,7 +65,7 @@ export function BrandForm({ name, color, logo }: { name: string; color: string |
       <div className="grid gap-2">
         <Label htmlFor="logo">Logotipo</Label>
         <div className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3">
-          <Brand name={draftName || "Sentidiño BI"} logo={logo} />
+          <Brand name={draftName || "Sentidiño BI+"} logo={logo} />
           <span className="text-xs text-muted-foreground">Así se ve ahora</span>
         </div>
         <Input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />

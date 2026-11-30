@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { getBrand } from "@/lib/brand";
+import { DEFAULT_BRAND_NAME, getBrand } from "@/lib/brand";
 import { requireRole } from "@/lib/session";
 
 import { BrandForm } from "./brand-form";
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Marca" };
 async function Settings() {
   const user = await requireRole("cliente_admin");
   const brand = await getBrand(user.tenantId);
-  return <BrandForm name={brand.custom && brand.name !== "Sentidiño BI" ? brand.name : ""} color={brand.color} logo={brand.logo} />;
+  return <BrandForm name={brand.custom && brand.name !== DEFAULT_BRAND_NAME ? brand.name : ""} color={brand.color} logo={brand.logo} />;
 }
 
 export default function Page() {

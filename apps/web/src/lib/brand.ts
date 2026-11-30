@@ -5,7 +5,7 @@ import { cache } from "react";
 import { accentTheme, isHexColor } from "@/lib/brand-color";
 import { query } from "@/lib/db";
 
-export const DEFAULT_BRAND_NAME = "Sentidiño BI";
+export const DEFAULT_BRAND_NAME = "Sentidiño BI+";
 export const MAX_LOGO_BYTES = 100 * 1024;
 
 export type Brand = { name: string; color: string | null; logo: string | null; custom: boolean };
