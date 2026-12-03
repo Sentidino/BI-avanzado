@@ -16,6 +16,7 @@ Se construye por partes:
 | 2a | «Acción de hoy»: motor de reglas y avisos con estado | Hecho |
 | 2b | Preparar la llamada con Claude | Hecho |
 | 3 en adelante | Informes redactados por Claude (1, 3 a 6 y 9 a 15) y LinkedIn | Hecho |
+| — | Suscripciones e instalaciones: altas y bajas de suscripciones y clientes con instalación ([suscripciones-instalaciones.md](suscripciones-instalaciones.md)) | Hecho |
 
 ## Decisiones de negocio
 
