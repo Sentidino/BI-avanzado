@@ -29,6 +29,7 @@ from engine.crm.priority import priority
 from engine.crm.reliability import reliability
 from engine.crm.reports import changes, direction
 from engine.crm.response import response
+from engine.crm.suscripciones import suscripciones
 from engine.crm.velocidad import velocidad
 from engine.routers.odoo import Db, TenantId
 
@@ -61,6 +62,19 @@ class PeriodIn(BaseModel):
                 "El periodo debe ir de una fecha a otra posterior, en tres años como mucho."
             )
         return self
+
+
+class SubscriptionsIn(PeriodIn):
+    # Empresa seleccionada en la cabecera. Sin ella, todas (suma sin consolidar).
+    empresa: int | None = Field(default=None, gt=0)
+
+
+@router.post("/suscripciones")
+def crm_subscriptions(payload: SubscriptionsIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Altas y bajas de suscripciones y clientes con instalación. Con `comercial`, solo lo suyo."""
+    return suscripciones(
+        db, tenant, payload.desde, payload.hasta, payload.comercial, payload.empresa
+    )
 
 
 @router.post("/funnel")
