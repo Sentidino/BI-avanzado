@@ -5,7 +5,8 @@
 export type DataColumn = {
   id: string;
   label: string;
-  kind: "text" | "money" | "int" | "percent" | "days" | "date" | "link";
+  /** `link` abre Odoo en otra pestaña; `page` es un enlace a otra pantalla de la app. */
+  kind: "text" | "money" | "int" | "percent" | "days" | "date" | "link" | "page";
   /** Oculta al empezar; se puede mostrar desde «Columnas». */
   hidden?: boolean;
   /** false: siempre visible (la columna que identifica la fila). */

@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Download, ExternalLink, FileSpreadsheet, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { toCsv } from "@/lib/csv";
@@ -59,7 +60,7 @@ function sortable(value: CellValue, kind: DataColumn["kind"]): string | number |
 /** Texto de la celda en formato es-ES. Los importes llegan como texto y solo aquí pasan a número. */
 export function formatCell(value: CellValue, kind: DataColumn["kind"], empty?: string): string {
   const raw = text(value);
-  if (raw === null) return empty ?? (kind === "text" || kind === "link" || kind === "date" ? "—" : NOT_EVALUABLE);
+  if (raw === null) return empty ?? (kind === "text" || kind === "link" || kind === "page" || kind === "date" ? "—" : NOT_EVALUABLE);
   switch (kind) {
     case "money":
       return formatEuros(raw);
@@ -85,6 +86,13 @@ function Cell({ value, kind, empty }: { value: CellValue; kind: DataColumn["kind
         <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="sr-only">(abre en Odoo)</span>
       </a>
+    );
+  }
+  if (kind === "page" && value && typeof value === "object" && value.href) {
+    return (
+      <Link href={value.href} className="font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+        {shown}
+      </Link>
     );
   }
   return <span className={cn((shown === NOT_EVALUABLE || (value === null && empty)) && "text-muted-foreground")}>{shown}</span>;
