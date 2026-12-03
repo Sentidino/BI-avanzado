@@ -235,6 +235,10 @@ MODELS: tuple[ModelSpec, ...] = (
             # tal. Estado: 1_draft, 2_renewal, 3_progress, 4_paused, 5_renewed, 6_churn, 7_upsell.
             "is_subscription:bool subscription_state:text plan_id:m2o_named "
             "recurring_monthly:money next_invoice_date:date start_date:date end_date:date "
+            # Altas y bajas (código de la 19): una renovación apunta al contrato anterior
+            # (subscription_id) y al primero de la cadena (origin_order_id); un contrato nuevo
+            # los tiene vacíos. El motivo de cierre es sale.order.close.reason.
+            "subscription_id:m2o origin_order_id:m2o close_reason_id:m2o_named "
             # Proyectos (sale_project): el proyecto al que se vincula el pedido.
             "project_id:m2o"
         ),
