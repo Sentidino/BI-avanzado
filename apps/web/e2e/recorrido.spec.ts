@@ -808,6 +808,19 @@ test("CRM: previsión, actividad y contratación con las cifras del motor", asyn
     await expect(page.locator("[data-variant=destructive]").filter({ visible: true })).toHaveCount(0);
   }
 
+  // Suscripciones e instalaciones: entrada fija del menú; por defecto, el mes pasado. En enero de
+  // 2026 empieza la suscripción S0001 (100,10 € al mes, Cliente Uno), que es un alta.
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Suscripciones e instalaciones" }).click();
+  await expect(page.getByRole("heading", { name: "Altas y bajas de suscripciones" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mes pasado" })).toHaveAttribute("aria-current", "true");
+  await page.goto("/crm/suscripciones?desde=2026-01-01&hasta=2026-01-31");
+  const altas = page.getByRole("table", { name: "Altas de suscripciones del periodo" });
+  await expect(altas.getByRole("link", { name: "Cliente Uno" })).toHaveAttribute("href", "/clientes/10");
+  // Importe mensual de la fila y total, con el redondeo de la tabla (100,10 € → «100 €»).
+  await expect(altas.getByRole("cell", { name: "100 €", exact: true })).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Clientes con instalación" })).toBeVisible();
+  expect(await audit(page, "suscripciones e instalaciones", { dark: true })).toEqual([]);
+
   // Informes comerciales (administración): tablas del motor y lectura de Claude comprobada.
   await page.goto("/crm/informes/direccion");
   await expect(page.getByRole("heading", { name: "Dirección comercial", level: 1 })).toBeVisible();

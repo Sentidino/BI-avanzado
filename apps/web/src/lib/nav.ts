@@ -24,6 +24,7 @@ export type NavIcon =
   | "prevision"
   | "actividad"
   | "contratacion"
+  | "suscripciones"
   | "llamada"
   | "linkedin"
   | "preguntar"
@@ -83,6 +84,7 @@ const CRM: NavItem[] = [
   { href: "/crm/informes/velocidad", label: "Velocidad", icon: "velocidad" },
   { href: "/crm/actividad", label: "Actividad", icon: "actividad" },
   { href: "/crm/contratacion", label: "Contratación", icon: "contratacion" },
+  { href: "/crm/suscripciones", label: "Suscripciones e instalaciones", icon: "suscripciones" },
 ];
 
 /** Sentidiño BI+: solo lo que ya funciona. Las demás áreas aparecen cuando se construyan. */
