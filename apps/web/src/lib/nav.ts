@@ -20,6 +20,7 @@ export type NavIcon =
   | "compras"
   | "informes"
   | "previsiones"
+  | "analisis"
   | "hoy"
   | "prevision"
   | "actividad"
@@ -69,6 +70,7 @@ const FINANCE: NavItem[] = [
   { href: "/ventas", label: "Ventas", icon: "ventas" },
   { href: "/compras", label: "Compras", icon: "compras" },
   { href: "/previsiones", label: "Previsiones", icon: "previsiones" },
+  { href: "/analisis-financiero", label: "Análisis financiero II", icon: "analisis" },
   { href: "/informes", label: "Informes", icon: "informes" },
 ];
 
