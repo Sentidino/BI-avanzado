@@ -25,6 +25,7 @@ export const ACTION_GROUPS = {
       "privacidad.%",
       "modulos.%",
       "objetivos.%",
+      "liquidez.%",
     ],
   },
 } as const;
@@ -69,6 +70,8 @@ const LABELS: Record<string, string> = {
   "modulos.rol": "Módulos por rol cambiados",
   "objetivos.guardados": "Objetivos de contratación guardados",
   "crm.aviso": "Aviso del CRM atendido, pospuesto o descartado",
+  "liquidez.alta": "Dato de liquidez registrado",
+  "liquidez.retirada": "Dato de liquidez retirado",
 };
 
 export function actionLabel(action: string): string {
