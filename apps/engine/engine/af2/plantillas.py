@@ -4,14 +4,14 @@ Una plantilla es un cálculo con nombre, versión y parámetros admitidos. La IA
 plantilla y sus parámetros; nunca escribe SQL ni fórmulas. El refresco de una consulta fijada
 vuelve a ejecutar la misma plantilla con la misma versión.
 
-Las diez plantillas de los informes I01 a I10 están registradas y **desactivadas**: cada una se
-activa dándole su cálculo cuando esté implementado y verificado (AF2-03 en adelante). Una
-plantilla desactivada no se ejecuta ni devuelve cifras de ejemplo.
+Las diez plantillas de los informes I01 a I10 están registradas. Una plantilla está desactivada
+hasta que se le da su cálculo, implementado y verificado: no se ejecuta ni devuelve cifras de
+ejemplo. Activa: `weekly_liquidity` (I05, AF2-03).
 """
 
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
@@ -184,6 +184,20 @@ _ALL = (
 TEMPLATES: Mapping[str, Template] = {template.id: template for template in _ALL}
 
 
+def _active() -> dict[str, Template]:
+    """Plantillas con su cálculo ya activado. Se importan aquí para no cruzar dependencias."""
+    from engine.af2 import tesoreria
+
+    return {
+        "weekly_liquidity": replace(
+            TEMPLATES["weekly_liquidity"],
+            series=("base", "downside"),
+            parametros=tesoreria.Params,
+            calculo=tesoreria.weekly_liquidity,
+        ),
+    }
+
+
 def registry() -> Mapping[str, Template]:
-    """Plantillas registradas. Las pruebas lo sustituyen para ejercitar una plantilla activa."""
-    return TEMPLATES
+    """Plantillas registradas, con las activas en su sitio."""
+    return {**TEMPLATES, **{key: value for key, value in _active().items() if key in TEMPLATES}}

@@ -1981,3 +1981,33 @@ class Af2LiquidityItem(Base):
     retirado_por: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+class Af2AssumptionSet(Base):
+    """Conjunto de supuestos de un escenario de «Análisis financiero II», con versión.
+
+    Solo crece: editar un conjunto es guardar otra versión que apunta a la anterior. Así una
+    ejecución o una consulta fijada siempre saben con qué supuestos se calcularon.
+    """
+
+    __tablename__ = "af2_assumption_sets"
+    __table_args__ = (
+        CheckConstraint("version >= 1", name="ck_af2_assumption_sets_version"),
+        Index("ix_af2_assumption_sets_empresa", "tenant_id", "empresa_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    nombre: Mapped[str] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer)
+    # Versión de la que sale esta. Vacío en la primera.
+    origen_id: Mapped[int | None] = mapped_column(BigInteger)
+    # [{"tipo": "mover", "clave": "factura:123", "a_fecha": "2027-03-21", "importe": "60000.00"}]
+    supuestos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

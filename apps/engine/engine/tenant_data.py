@@ -43,6 +43,8 @@ ODOO_DERIVED_TABLES = (
     # Análisis financiero II: ejecuciones y previsiones emitidas con la copia borrada.
     "af2_runs",
     "af2_forecast_issues",
+    # Los supuestos apuntan a facturas de la copia borrada.
+    "af2_assumption_sets",
 )
 RESET_CONFIRMATION = "BORRAR"
 

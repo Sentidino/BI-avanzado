@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.af2 import liquidez
+from engine.af2 import liquidez, tesoreria
 from engine.af2.ejecuciones import RunError, execute, get_run
 from engine.af2.paquete import LIMIT_CODES
 from engine.af2.plantillas import registry
@@ -155,3 +155,41 @@ def retire_liquidity(
         raise _liquidity_http(error) from error
     db.commit()
     return retired
+
+
+# ------------------------------------------------------------------------------- supuestos
+
+
+class AssumptionsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    empresa: int = Field(gt=0)
+    nombre: str = Field(min_length=1, max_length=120)
+    supuestos: list[tesoreria.MoveIn] = Field(min_length=1, max_length=50)
+    # Conjunto del que sale esta versión. Sin él, es la primera.
+    origen: int | None = Field(default=None, gt=0)
+    user_id: uuid.UUID | None = None
+
+
+@router.get("/supuestos")
+def assumption_sets(tenant: TenantId, db: Db, empresa: Company) -> dict[str, Any]:
+    """Conjuntos de supuestos guardados de una empresa, del más reciente al más antiguo."""
+    return {"conjuntos": tesoreria.list_sets(db, tenant, empresa)}
+
+
+@router.post("/supuestos", status_code=status.HTTP_201_CREATED)
+def add_assumption_set(payload: AssumptionsIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Guarda un conjunto de supuestos. No se modifica: editar es guardar otra versión."""
+    try:
+        created = tesoreria.create_set(
+            db,
+            tenant,
+            payload.empresa,
+            payload.nombre,
+            payload.supuestos,
+            payload.origen,
+            payload.user_id,
+        )
+    except tesoreria.AssumptionError as error:
+        raise HTTPException(status_code=error.status, detail=str(error)) from error
+    db.commit()
+    return created
