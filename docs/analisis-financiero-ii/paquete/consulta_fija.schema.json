@@ -1,0 +1,1142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sentidiño BI · Definición persistente de widget financiero v1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 140
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "tenant": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,100}$"
+        },
+        "connection": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,100}$"
+        },
+        "companies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "perimeter": {
+          "enum": [
+            "company",
+            "consolidated"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "tenant",
+        "connection",
+        "companies",
+        "perimeter",
+        "currency",
+        "timezone"
+      ],
+      "additionalProperties": false
+    },
+    "cutoff": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "latest_valid_cutoff"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "fixed"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "required": [
+            "mode",
+            "date"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "query": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "weekly_liquidity"
+            },
+            "metric": {
+              "const": "D08.weekly_headroom"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "week"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 13,
+              "maximum": 13
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "base",
+                  "downside",
+                  "upside"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "scenario"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_sales"
+            },
+            "metric": {
+              "const": "net_sales"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_margin"
+            },
+            "metric": {
+              "const": "R03.gross_margin"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_result"
+            },
+            "metric": {
+              "const": "operating_result"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_free_cash"
+            },
+            "metric": {
+              "const": "C03.free_cash_flow"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_sales_forecast"
+            },
+            "metric": {
+              "const": "net_sales"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "base",
+                  "downside",
+                  "upside"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "scenario"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_margin_forecast"
+            },
+            "metric": {
+              "const": "R03.gross_margin"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "base",
+                  "downside",
+                  "upside"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "scenario"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "overdue_by_bucket"
+            },
+            "metric": {
+              "const": "open_overdue_amount"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "day"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1
+            },
+            "window": {
+              "const": "at_cutoff"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "aging_bucket"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "profit_to_cash"
+            },
+            "metric": {
+              "const": "profit_to_cash_bridge"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "component"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "waterfall",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "investment_sensitivity"
+            },
+            "metric": {
+              "const": "equity_value"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "year"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "base"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "discount_growth_grid"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "heatmap",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "monthly_net_result"
+            },
+            "metric": {
+              "const": "F013.net_result"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "debt_maturities"
+            },
+            "metric": {
+              "const": "D11.principal_due"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "contracted"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "sales_vs_budget"
+            },
+            "metric": {
+              "const": "F001.net_sales"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual",
+                  "budget"
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "period"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "segment_margin"
+            },
+            "metric": {
+              "const": "attributable_margin_amount"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "month"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "window": {
+              "const": "trailing"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "actual"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "null"
+            },
+            "group_by": {
+              "enum": [
+                "customer",
+                "product",
+                "project"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "bar",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "const": "cash_with_decision"
+            },
+            "metric": {
+              "const": "scenario_cash_balance"
+            },
+            "definition_version": {
+              "const": "1"
+            },
+            "grain": {
+              "const": "week"
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 13
+            },
+            "window": {
+              "const": "forward"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "without_decision",
+                  "with_decision"
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "assumption_set_version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "group_by": {
+              "enum": [
+                "scenario"
+              ]
+            },
+            "chart": {
+              "enum": [
+                "line",
+                "table"
+              ]
+            }
+          },
+          "required": [
+            "template",
+            "metric",
+            "definition_version",
+            "grain",
+            "periods",
+            "window",
+            "series",
+            "assumption_set_version",
+            "group_by",
+            "chart"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "segments": {
+      "type": "object",
+      "properties": {
+        "customer_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "minItems": 0,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "project_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "minItems": 0,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "customer_ids",
+        "project_ids"
+      ],
+      "additionalProperties": false
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "show_table": {
+          "const": true
+        }
+      },
+      "required": [
+        "threshold",
+        "threshold_label",
+        "show_table"
+      ],
+      "additionalProperties": false
+    },
+    "refresh": {
+      "enum": [
+        "on_data_change",
+        "manual"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "title",
+    "question",
+    "scope",
+    "cutoff",
+    "query",
+    "segments",
+    "render",
+    "refresh"
+  ],
+  "additionalProperties": false
+}
