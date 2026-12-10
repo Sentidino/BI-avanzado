@@ -263,10 +263,12 @@ def rename_pin(pin_id: uuid.UUID, payload: PinRename, tenant: TenantId, db: Db) 
     return renamed
 
 
-@router.delete("/pins/{pin_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_pin(pin_id: uuid.UUID, tenant: TenantId, db: Db, usuario: User) -> None:
+@router.delete("/pins/{pin_id}")
+def remove_pin(pin_id: uuid.UUID, tenant: TenantId, db: Db, usuario: User) -> dict[str, Any]:
+    """Quita la tarjeta. Sus ejecuciones se conservan: son el rastro de lo que se enseñó."""
     try:
         consultas.remove(db, tenant, usuario, pin_id)
     except consultas.PinError as error:
         raise _pin_http(error) from error
     db.commit()
+    return {"id": str(pin_id), "quitada": True}

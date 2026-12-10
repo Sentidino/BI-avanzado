@@ -49,7 +49,8 @@ class PinIn(BaseModel):
     empresa: int = Field(gt=0)
     plantilla: str = Field(min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
     titulo: str = Field(min_length=1, max_length=140)
-    pregunta: str = Field(min_length=1, max_length=1200)
+    # Lo que preguntó el usuario. Sin ella, la pregunta de la plantilla.
+    pregunta: str | None = Field(default=None, min_length=1, max_length=1200)
     # Sin fecha, corte móvil: el último corte válido en cada actualización.
     corte: date | None = None
     supuestos: int | None = Field(default=None, gt=0)
@@ -87,7 +88,7 @@ def build_definition(db: Session, tenant: uuid.UUID, request: PinIn) -> dict[str
     definition: dict[str, Any] = {
         "schema_version": "1.0",
         "title": request.titulo.strip(),
-        "question": request.pregunta.strip(),
+        "question": (request.pregunta or template.pregunta).strip(),
         "scope": {
             "tenant": str(tenant),
             "connection": "odoo",

@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
+from engine.af2.ejecuciones import find_template
 from engine.af2.esquema import SchemaError, _check_schema, load_schema, validate_query
 
 PACKAGE = Path(__file__).resolve().parents[3] / "docs/analisis-financiero-ii/paquete"
@@ -299,7 +300,8 @@ def test_editar_el_titulo_detecta_conflictos_y_quitar_conserva_las_ejecuciones(
     assert client.put(url, json={"user_id": data["ana"], "titulo": "x" * 141, "revision": 2},
                       headers=headers).status_code == 422  # fmt: skip
     run_id = pin["resultado"]["run_id"]
-    assert client.delete(url, params={"usuario": data["ana"]}, headers=headers).status_code == 204
+    removed = client.delete(url, params={"usuario": data["ana"]}, headers=headers)
+    assert (removed.status_code, removed.json()["quitada"]) == (200, True)
     assert client.get(url, params={"usuario": data["ana"]}, headers=headers).status_code == 404
     assert client.get(f"/af2/run/{run_id}", headers=headers).status_code == 200
 
@@ -324,3 +326,10 @@ def test_lo_que_no_se_puede_fijar(
     assert definition["cutoff"] == {"mode": "fixed", "date": "2026-12-31"}
     assert (definition["query"]["chart"], definition["refresh"]) == ("table", "manual")
     assert fixed.json()["resultado"]["corte"] == "2026-12-31"
+    assert fixed.json()["pregunta"] == "¿Cuándo podría faltar dinero?"
+    # Sin pregunta propia, la de la plantilla: nunca una definición sin pregunta.
+    default = _pin(client, headers, user, pregunta=None)
+    assert default.status_code == 201
+    assert default.json()["pregunta"] == find_template("weekly_liquidity").pregunta
+    own = _pin(client, headers, user, pregunta="¿Llego a fin de trimestre?")
+    assert own.json()["pregunta"] == "¿Llego a fin de trimestre?"
