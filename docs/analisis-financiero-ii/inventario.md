@@ -18,6 +18,8 @@ Estado del repositorio a 10/12/2026 (rama `main`, commit `20b659c`). Este docume
 
 ### Respondidas por David (Sentidiño) el 10/12/2026
 
+Las decisiones 1 a 8 se respondieron al plantearlas; la 9 la añadió David al revisar el inventario.
+
 | N.º | Pregunta | Respuesta | Impacto |
 | :--- | :--- | :--- | :--- |
 | 1 | ¿Quién introduce la reserva operativa, las líneas de crédito y la caja restringida? | El **administrador del cliente**, en una pantalla nueva de Ajustes. Cada cambio queda en el registro de accesos, con fecha de vigencia | AF2-02: `ajustes/liquidez` con `requireRole("cliente_admin")`. La asesoría y el lector solo lo ven a través de los informes |
@@ -28,6 +30,7 @@ Estado del repositorio a 10/12/2026 (rama `main`, commit `20b659c`). Este docume
 | 6 | ¿Quién ve I09 e I10? | **Solo el administrador del cliente.** I01 a I08 los ve quien tenga la sección | AF2-16 y AF2-17: `requireRole("cliente_admin")` en página y en la función de datos; las plantillas `cash_with_decision` e `investment_sensitivity` se rechazan a otros roles también por acceso directo al ID |
 | 7 | ¿AF2 es módulo propio? | **Forma parte de Finanzas.** Quien tiene Finanzas ve el grupo nuevo | No se amplía `MODULES`. «Mi dashboard», que exige Finanzas, admite las gráficas de AF2 sin cambios de acceso |
 | 8 | ¿Se suben las fuentes al repositorio? | **Sí, las cuatro**, en `paquete/Fuentes/` | Hecho en esta tarea (unos 300 KB, empresa ficticia) |
+| 9 | ¿De qué empresa es la tesorería? | **De la empresa seleccionada**, también en la pantalla «Previsiones» que ya existe. Si Odoo tiene varias empresas, se elige una desde el principio en el selector de la cabecera | La tesorería por empresa deja de ser solo condición de I05: `engine/forecast/treasury.py` y «Previsiones» pasan a calcular la empresa seleccionada (AF2-03). La tesorería no ofrece «todas las empresas» |
 
 ### Pendientes (no bloquean AF2-01 a AF2-06)
 
@@ -271,7 +274,7 @@ Dos cuidados: añadir las tablas derivadas de la copia de Odoo a `ODOO_DERIVED_T
 | Riesgo o dependencia | Efecto | Qué se hace |
 | :--- | :--- | :--- |
 | **MULTI-2b · tesorería por empresa.** En el repositorio no existe ese nombre: `docs/multiempresa.md` habla de «MULTI-2: precalcular por empresa» y está hecho MULTI-2a (proyectos). Aquí se llama MULTI-2b a que `engine/forecast/treasury.py` filtre por empresa | Sin ello, I05 sumaría todas las empresas, que es justo lo que AF2 prohíbe | Va **dentro o delante de AF2-03**. Con una sola empresa en Odoo no bloquea |
-| **Dos tesorerías distintas.** «Previsiones» seguirá enseñando la suya (todas las empresas, tres escenarios estadísticos) junto a I05 | Dos cifras de «caja mínima» para la misma empresa | AF2-03 comparte el cálculo de calendario con `treasury.py` y la pantalla «Previsiones» conserva su aviso de «todas las empresas». Revisar al cerrar AF2-06 (decisión 3) |
+| **Dos tesorerías distintas.** «Previsiones» seguirá enseñando la suya (todas las empresas, tres escenarios estadísticos) junto a I05 | Dos cifras de «caja mínima» para la misma empresa | Decisión 9: AF2-03 comparte el cálculo con `treasury.py` y «Previsiones» pasa a enseñar también la empresa seleccionada, sin sumar empresas |
 | **PAG-1/2 · pagos y conciliaciones.** No se sincronizan `account.payment` ni `account.partial.reconcile` | Sin vencidos al corte (I04), sin capex pagado (C03), sin «caja conciliada» | I04 depende de PAG-1/2. Antes: cifras «a fecha de hoy» y capex contabilizado, rotulados |
 | **Conciliación bancaria no medida.** Se copia `account.bank.statement.line.is_reconciled`, pero ningún cálculo lo lee | «Caja utilizable» es saldo contable | Rotular «saldo contable, conciliación no medida» (decisión pendiente) |
 | **06e de BI+ (VAN, TIR, DSCR) sin hacer** | I09 (VAN), I06 (D06) e I10 | AF2-12 y AF2-16 dependen de 06e o lo absorben; decidir al llegar |
