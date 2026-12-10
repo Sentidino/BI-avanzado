@@ -4,6 +4,7 @@ Los modelos (statsmodels) se importan al calcular, no al arrancar: así el resto
 motor no pagan su tiempo de carga.
 """
 
+import logging
 import time
 import uuid
 from typing import Any
@@ -15,6 +16,8 @@ from sqlalchemy.orm import Session
 from engine.metrics.catalog import get_catalog
 from engine.metrics.mapping import ensure_account_lines
 from engine.models import StoredForecast
+
+logger = logging.getLogger(__name__)
 
 Task = list[Any]  # [tipo, clave, etiqueta]
 
@@ -65,7 +68,21 @@ def compute(db: Session, tenant_id: uuid.UUID, task: Task, position: int) -> dic
             },
         )
     )
+    _record_issue(db, tenant_id, kind, key, payload)
     return payload
+
+
+def _record_issue(
+    db: Session, tenant_id: uuid.UUID, kind: str, key: str, payload: dict[str, Any]
+) -> None:
+    """Guarda la previsión emitida para medir después su acierto. Si falla, la previsión sigue."""
+    from engine.af2 import emisiones
+
+    try:
+        with db.begin_nested():
+            emisiones.record(db, tenant_id, kind, key, payload)
+    except Exception:
+        logger.exception("No se ha podido guardar la emisión de la previsión %s/%s", kind, key)
 
 
 def clear_stale(db: Session, tenant_id: uuid.UUID, tasks: list[Task]) -> None:
