@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "title": "Mi colchón de caja si se retrasa el cobro",
+  "question": "¿Qué margen tendré sobre mi reserva si este cliente paga cuatro semanas tarde?",
+  "scope": {
+    "tenant": "demo",
+    "connection": "odoo-demo",
+    "companies": [
+      "industrial-demo"
+    ],
+    "perimeter": "company",
+    "currency": "EUR",
+    "timezone": "Europe/Madrid"
+  },
+  "cutoff": {
+    "mode": "latest_valid_cutoff"
+  },
+  "query": {
+    "template": "weekly_liquidity",
+    "metric": "D08.weekly_headroom",
+    "definition_version": "1",
+    "grain": "week",
+    "periods": 13,
+    "window": "forward",
+    "series": [
+      "base",
+      "downside"
+    ],
+    "assumption_set_version": "demo-cobro-220k-v1",
+    "group_by": "scenario",
+    "chart": "line"
+  },
+  "segments": {
+    "customer_ids": [],
+    "project_ids": []
+  },
+  "render": {
+    "threshold": 0,
+    "threshold_label": "Reserva operativa cubierta",
+    "show_table": true
+  },
+  "refresh": "on_data_change"
+}

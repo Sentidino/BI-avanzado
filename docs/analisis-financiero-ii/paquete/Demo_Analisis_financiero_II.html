@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Análisis financiero II · Sentidiño BI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#163239;font:16px/1.45 "Inter",system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:28px}header,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-weight:650;padding-bottom:20px;border-bottom:1px solid #becdca}.mark{color:#176255}h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.055em;line-height:1.04;margin:32px 0 8px}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 8px}p{margin:6px 0 16px}.sub,small{color:#476360}.kpis,.work{display:grid;gap:14px}.kpis{grid-template-columns:repeat(3,1fr);margin:24px 0 14px}.work{grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr)}article,aside,details.panel{background:white;border:1px solid #ccd8d4;border-radius:14px;padding:20px}.kpis article{padding:16px 20px}.kpis strong{display:block;font-size:clamp(24px,3vw,34px);letter-spacing:-.04em}button,select{font:inherit;border:1px solid #9db9b2;background:white;color:#134b43;border-radius:8px;padding:7px 12px;cursor:pointer}button:hover,select:hover{background:#e8f4ee}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #13778a}button.primary{color:white;background:#166154;border:0}svg{width:100%;height:auto;display:block;margin:10px 0 0}svg text{font:13px system-ui;fill:#3e5754}.legend{justify-content:flex-start;font-size:14px}.base:before,.stress:before{content:"";display:inline-block;width:25px;border-top:3px solid #177668;vertical-align:middle;margin-right:6px}.stress:before{border-top:3px dashed #aa4b26}.detail,.chat,.pin{background:#edf5f1;border-radius:9px;padding:12px;margin:12px 0}.chat{background:#f4f4ed}.choices{display:flex;gap:8px;flex-wrap:wrap}.choices button{font-size:14px}.sim{border-top:1px solid #ccd8d4;padding-top:14px}input{width:100%;accent-color:#176255}summary{cursor:pointer;color:#17584c;font-weight:600}details.panel{margin-top:14px}table{border-collapse:collapse;font-size:14px;width:100%;margin-top:12px}th,td{text-align:right;border-bottom:1px solid #d5e0dc;padding:6px}th:first-child,td:first-child{text-align:left}.over{overflow:auto}#chart circle{cursor:pointer}.status{min-height:1.3em}footer{margin:15px 0;color:#526962;font-size:13px}@media(max-width:780px){main{padding:16px}.work{grid-template-columns:1fr}.kpis{grid-template-columns:1fr;gap:6px}.kpis article{display:flex;align-items:center;justify-content:space-between;padding:8px 14px}.kpis strong{font-size:23px}article,aside{padding:14px}}
+</style>
+<main><header><span class="mark">Sentidiño BI</span><span>Empresa industrial ficticia · EUR</span></header>
+<h1>Análisis financiero II</h1><p class="sub">Tesorería a 13 semanas · Corte de demostración: 3 de enero de 2027</p>
+<div class="kpis"><article>Colchón mínimo · base<strong id="baseMin"></strong></article><article>Colchón mínimo · simulado<strong id="min"></strong></article><article>Primera semana bajo reserva<strong id="first"></strong></article></div>
+<div class="work"><article><div class="row"><h2>¿Llegaré a mantener mi reserva?</h2></div><div class="legend"><span class="base">Cobro puntual</span><span class="stress">Cobro simulado</span></div>
+<svg id="chart" role="img" aria-label="Colchón de caja semanal en miles de euros. Usa el selector de semana o la tabla para consultar valores exactos." viewBox="0 0 720 270"></svg>
+<div class="row"><label for="week">Ver una semana</label><select id="week"></select></div><div class="detail" id="detail" aria-live="polite"></div>
+<div class="sim"><label for="delay"><strong>Retrasar el cobro de 220.000 €</strong> · <output id="delayName"></output></label><input id="delay" type="range" min="0" max="6" value="4"><small>Semana acordada: 7. El simulador mueve el mismo cobro a una fecha posterior.</small></div>
+<details><summary>Ver los 13 saldos y el cálculo</summary><p>Caja antes de financiación + línea disponible de 100.000 € − reserva de 150.000 € = colchón. Un colchón negativo indica cuánto falta para conservar la reserva.</p><div class="over"><table><thead><tr><th>Semana</th><th>Caja simulada</th><th>Colchón base</th><th>Colchón simulado</th></tr></thead><tbody id="rows"></tbody></table></div></details></article>
+<aside><h2>Pregunta sobre la gráfica</h2><p class="sub">Respuestas de ejemplo calculadas con este escenario. Selecciona una pregunta.</p><div class="choices"><button data-q="risk">¿Cuándo falta dinero?</button><button data-q="week">¿Por qué aquí?</button><button data-q="what">¿Qué dato confirmarías?</button></div><div class="chat" id="answer" aria-live="polite"></div><button class="primary" id="save">Añadir a mi panel</button><p class="status" id="status" role="status"></p></aside></div>
+<details class="panel" id="panel"><summary>Mi panel de demostración</summary><div id="saved"></div></details><footer>Ejemplo reproducible del anexo de inversión de Sentidiño BI. Simulación local sin conexión a Odoo ni a un modelo de IA.</footer></main>
+<script>
+const fixture={
+  "description": "Empresa ficticia. Importes del anexo p. 23 del PDF convertidos de k€ a EUR. Fechas de calendario añadidas para pruebas.",
+  "currency": "EUR",
+  "as_of": "2027-01-03",
+  "assumption_set_version": "demo-cobro-220k-v1",
+  "inputs": {
+    "opening_unrestricted_cash": 400000,
+    "eligible_undrawn_line_each_week": 100000,
+    "operating_reserve_each_week": 150000,
+    "base_net_flows": [
+      -20000,
+      -10000,
+      15000,
+      -40000,
+      -60000,
+      20000,
+      -70000,
+      -25000,
+      45000,
+      -15000,
+      20000,
+      35000,
+      25000
+    ],
+    "delayed_receipt": {
+      "amount": 220000,
+      "original_week": 7,
+      "new_week": 11
+    }
+  },
+  "expected_series": [
+    {
+      "week": 1,
+      "end_date": "2027-01-10",
+      "base_cash_before_draw": 380000,
+      "downside_cash_before_draw": 380000,
+      "base_headroom": 330000,
+      "downside_headroom": 330000
+    },
+    {
+      "week": 2,
+      "end_date": "2027-01-17",
+      "base_cash_before_draw": 370000,
+      "downside_cash_before_draw": 370000,
+      "base_headroom": 320000,
+      "downside_headroom": 320000
+    },
+    {
+      "week": 3,
+      "end_date": "2027-01-24",
+      "base_cash_before_draw": 385000,
+      "downside_cash_before_draw": 385000,
+      "base_headroom": 335000,
+      "downside_headroom": 335000
+    },
+    {
+      "week": 4,
+      "end_date": "2027-01-31",
+      "base_cash_before_draw": 345000,
+      "downside_cash_before_draw": 345000,
+      "base_headroom": 295000,
+      "downside_headroom": 295000
+    },
+    {
+      "week": 5,
+      "end_date": "2027-02-07",
+      "base_cash_before_draw": 285000,
+      "downside_cash_before_draw": 285000,
+      "base_headroom": 235000,
+      "downside_headroom": 235000
+    },
+    {
+      "week": 6,
+      "end_date": "2027-02-14",
+      "base_cash_before_draw": 305000,
+      "downside_cash_before_draw": 305000,
+      "base_headroom": 255000,
+      "downside_headroom": 255000
+    },
+    {
+      "week": 7,
+      "end_date": "2027-02-21",
+      "base_cash_before_draw": 235000,
+      "downside_cash_before_draw": 15000,
+      "base_headroom": 185000,
+      "downside_headroom": -35000
+    },
+    {
+      "week": 8,
+      "end_date": "2027-02-28",
+      "base_cash_before_draw": 210000,
+      "downside_cash_before_draw": -10000,
+      "base_headroom": 160000,
+      "downside_headroom": -60000
+    },
+    {
+      "week": 9,
+      "end_date": "2027-03-07",
+      "base_cash_before_draw": 255000,
+      "downside_cash_before_draw": 35000,
+      "base_headroom": 205000,
+      "downside_headroom": -15000
+    },
+    {
+      "week": 10,
+      "end_date": "2027-03-14",
+      "base_cash_before_draw": 240000,
+      "downside_cash_before_draw": 20000,
+      "base_headroom": 190000,
+      "downside_headroom": -30000
+    },
+    {
+      "week": 11,
+      "end_date": "2027-03-21",
+      "base_cash_before_draw": 260000,
+      "downside_cash_before_draw": 260000,
+      "base_headroom": 210000,
+      "downside_headroom": 210000
+    },
+    {
+      "week": 12,
+      "end_date": "2027-03-28",
+      "base_cash_before_draw": 295000,
+      "downside_cash_before_draw": 295000,
+      "base_headroom": 245000,
+      "downside_headroom": 245000
+    },
+    {
+      "week": 13,
+      "end_date": "2027-04-04",
+      "base_cash_before_draw": 320000,
+      "downside_cash_before_draw": 320000,
+      "base_headroom": 270000,
+      "downside_headroom": 270000
+    }
+  ],
+  "expected_summary": {
+    "base_min_headroom": 160000,
+    "downside_first_below_reserve_week": 7,
+    "downside_min_week": 8,
+    "downside_min_headroom": -60000,
+    "downside_first_negative_cash_before_draw_week": 8,
+    "downside_recovery_to_reserve_week": 11
+  }
+}, template={
+  "schema_version": "1.0",
+  "title": "Mi colchón de caja si se retrasa el cobro",
+  "question": "¿Qué margen tendré sobre mi reserva si este cliente paga cuatro semanas tarde?",
+  "scope": {
+    "tenant": "demo",
+    "connection": "odoo-demo",
+    "companies": [
+      "industrial-demo"
+    ],
+    "perimeter": "company",
+    "currency": "EUR",
+    "timezone": "Europe/Madrid"
+  },
+  "cutoff": {
+    "mode": "latest_valid_cutoff"
+  },
+  "query": {
+    "template": "weekly_liquidity",
+    "metric": "D08.weekly_headroom",
+    "definition_version": "1",
+    "grain": "week",
+    "periods": 13,
+    "window": "forward",
+    "series": [
+      "base",
+      "downside"
+    ],
+    "assumption_set_version": "demo-cobro-220k-v1",
+    "group_by": "scenario",
+    "chart": "line"
+  },
+  "segments": {
+    "customer_ids": [],
+    "project_ids": []
+  },
+  "render": {
+    "threshold": 0,
+    "threshold_label": "Reserva operativa cubierta",
+    "show_table": true
+  },
+  "refresh": "on_data_change"
+}, $=id=>document.getElementById(id);
+const fmt=x=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(x), money=n=>fmt(n).replaceAll(' ',' ');
+let selected=8, question='risk', pins=[], persistent=true;
+const key='sentidino.analisis-financiero-ii.prototipo.pins.v1';
+try{pins=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>Number.isInteger(x)&&x>=0&&x<=6)}catch{persistent=false}
+function calc(d){let b=400000,s=b;return fixture.inputs.base_net_flows.map((flow,i)=>{const w=i+1;b+=flow;s+=flow+(w===7?-220000:0)+(w===7+d?220000:0);return {w,b:b-50000,s:s-50000,c:s}})}
+function pinFor(d){const w=structuredClone(template);w.cutoff={mode:'fixed',date:fixture.as_of};w.question='¿Qué margen tendré sobre mi reserva si este cliente paga con '+d+' semanas de retraso?';w.query.assumption_set_version=d===4?'demo-cobro-220k-v1':'demo-cobro-220k-retraso-'+d+'-v1';return w}
+function dl(d){const a=document.createElement('a'), url=URL.createObjectURL(new Blob([JSON.stringify(pinFor(d),null,2)],{type:'application/json'}));a.href=url;a.download='consulta-caja-'+d+'-semanas.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function draw(){const d=Number($('delay').value), a=calc(d),r=a[selected-1],m=Math.min(...a.map(v=>v.s)),worst=a.find(v=>v.s===m),f=a.find(v=>v.s<0);$('week').value=selected;$('min').textContent=money(m);$('baseMin').textContent=money(Math.min(...a.map(v=>v.b)));$('first').textContent=f?'Semana '+f.w:'Ninguna';$('delayName').textContent=d+' semanas';$('detail').textContent='Semana '+selected+' · Caja simulada antes de financiación: '+money(r.c)+' · Colchón tras línea y reserva: '+money(r.s)+'.';
+const X=w=>58+(w-1)*53,Y=v=>219-v/2000*1.04;
+const path=k=>a.map((v,i)=>(i?'L':'M')+X(v.w)+' '+Y(v[k])).join(' ');
+$('chart').innerHTML=[300000,200000,100000,0,-50000].map(v=>'<line x1="52" x2="700" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="'+(v===0?'#687a73':'#d9e3dd')+'"/><text x="44" text-anchor="end" y="'+(Y(v)+4)+'">'+(v/1000)+'</text>').join('')+'<text x="8" y="21">k€</text><line x1="'+X(selected)+'" x2="'+X(selected)+'" y1="27" y2="250" stroke="#92aaa3" stroke-dasharray="2 4"/><path fill="none" stroke="#177668" stroke-width="3" d="'+path('b')+'"/><path fill="none" stroke="#aa4b26" stroke-width="3" stroke-dasharray="7 4" d="'+path('s')+'"/>'+a.map(v=>'<circle data-w="'+v.w+'" cx="'+X(v.w)+'" cy="'+Y(v.s)+'" r="'+(v.w===selected?6:4)+'" fill="#aa4b26"><title>Semana '+v.w+': '+money(v.s)+'</title></circle><text text-anchor="middle" x="'+X(v.w)+'" y="264">'+v.w+'</text>').join('');
+$('rows').innerHTML=a.map(v=>'<tr><td>'+v.w+'</td><td>'+money(v.c)+'</td><td>'+money(v.b)+'</td><td>'+money(v.s)+'</td></tr>').join('');
+$('answer').textContent=question==='week'?'En la semana '+selected+', el colchón pasa de '+money(r.b)+' en el caso base a '+money(r.s)+' en la simulación. '+(r.s!==r.b?'Los 220.000 € todavía no han llegado en el escenario simulado.':'El cobro tiene el mismo efecto acumulado en ambos escenarios en esta semana.'):question==='what'?'Confirmaría con el cliente si prevé abonar los 220.000 € en la semana '+(7+d)+'. Esa fecha es un supuesto del escenario. También comprobaría que la línea sigue disponible cuando se necesita.':f?'Caerías por debajo de tu reserva en la semana '+f.w+'. El peor momento sería la semana '+worst.w+': faltarían '+money(-m)+' para conservarla, contando la línea disponible.':'Mantendrías tu reserva durante las 13 semanas. Tu menor colchón sería de '+money(m)+' en la semana '+worst.w+'.';
+}
+function renderPins(){const el=$('saved');el.replaceChildren();if(!pins.length){el.textContent='Todavía no has fijado una consulta.';return}pins.forEach(d=>{const box=document.createElement('div');box.className='pin';const t=document.createElement('p');t.textContent='Cobro con '+d+' semanas de retraso · Menor colchón: '+money(Math.min(...calc(d).map(v=>v.s)));box.append(t);const actions=document.createElement('div');actions.className='choices';for(const [title,fn] of [['Abrir análisis',()=>{$('delay').value=d;question='risk';draw();$('chart').scrollIntoView({block:'center'})}],['Descargar consulta JSON',()=>dl(d)]]){let b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}box.append(actions);el.append(box)})}
+for(let i=1;i<=13;i++)$('week').add(new Option('Semana '+i,i));$('week').onchange=e=>{selected=Number(e.target.value);question='week';draw()};$('chart').onclick=e=>{if(e.target.dataset.w){selected=Number(e.target.dataset.w);question='week';draw()}};$('delay').oninput=()=>{$('status').textContent='';draw()};document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{question=b.dataset.q;draw()});$('save').onclick=()=>{let d=Number($('delay').value);if(!pins.includes(d))pins.push(d);try{localStorage.setItem(key,JSON.stringify(pins))}catch{persistent=false}$('status').textContent=persistent?'Consulta fijada en el panel de este navegador.':'Consulta fijada para esta sesión. Puedes descargar su JSON.';$('panel').open=true;renderPins()};draw();renderPins();
+</script></html>

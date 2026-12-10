@@ -1,0 +1,145 @@
+{
+  "description": "Empresa ficticia. Importes del anexo p. 23 del PDF convertidos de k€ a EUR. Fechas de calendario añadidas para pruebas.",
+  "currency": "EUR",
+  "as_of": "2027-01-03",
+  "assumption_set_version": "demo-cobro-220k-v1",
+  "inputs": {
+    "opening_unrestricted_cash": 400000,
+    "eligible_undrawn_line_each_week": 100000,
+    "operating_reserve_each_week": 150000,
+    "base_net_flows": [
+      -20000,
+      -10000,
+      15000,
+      -40000,
+      -60000,
+      20000,
+      -70000,
+      -25000,
+      45000,
+      -15000,
+      20000,
+      35000,
+      25000
+    ],
+    "delayed_receipt": {
+      "amount": 220000,
+      "original_week": 7,
+      "new_week": 11
+    }
+  },
+  "expected_series": [
+    {
+      "week": 1,
+      "end_date": "2027-01-10",
+      "base_cash_before_draw": 380000,
+      "downside_cash_before_draw": 380000,
+      "base_headroom": 330000,
+      "downside_headroom": 330000
+    },
+    {
+      "week": 2,
+      "end_date": "2027-01-17",
+      "base_cash_before_draw": 370000,
+      "downside_cash_before_draw": 370000,
+      "base_headroom": 320000,
+      "downside_headroom": 320000
+    },
+    {
+      "week": 3,
+      "end_date": "2027-01-24",
+      "base_cash_before_draw": 385000,
+      "downside_cash_before_draw": 385000,
+      "base_headroom": 335000,
+      "downside_headroom": 335000
+    },
+    {
+      "week": 4,
+      "end_date": "2027-01-31",
+      "base_cash_before_draw": 345000,
+      "downside_cash_before_draw": 345000,
+      "base_headroom": 295000,
+      "downside_headroom": 295000
+    },
+    {
+      "week": 5,
+      "end_date": "2027-02-07",
+      "base_cash_before_draw": 285000,
+      "downside_cash_before_draw": 285000,
+      "base_headroom": 235000,
+      "downside_headroom": 235000
+    },
+    {
+      "week": 6,
+      "end_date": "2027-02-14",
+      "base_cash_before_draw": 305000,
+      "downside_cash_before_draw": 305000,
+      "base_headroom": 255000,
+      "downside_headroom": 255000
+    },
+    {
+      "week": 7,
+      "end_date": "2027-02-21",
+      "base_cash_before_draw": 235000,
+      "downside_cash_before_draw": 15000,
+      "base_headroom": 185000,
+      "downside_headroom": -35000
+    },
+    {
+      "week": 8,
+      "end_date": "2027-02-28",
+      "base_cash_before_draw": 210000,
+      "downside_cash_before_draw": -10000,
+      "base_headroom": 160000,
+      "downside_headroom": -60000
+    },
+    {
+      "week": 9,
+      "end_date": "2027-03-07",
+      "base_cash_before_draw": 255000,
+      "downside_cash_before_draw": 35000,
+      "base_headroom": 205000,
+      "downside_headroom": -15000
+    },
+    {
+      "week": 10,
+      "end_date": "2027-03-14",
+      "base_cash_before_draw": 240000,
+      "downside_cash_before_draw": 20000,
+      "base_headroom": 190000,
+      "downside_headroom": -30000
+    },
+    {
+      "week": 11,
+      "end_date": "2027-03-21",
+      "base_cash_before_draw": 260000,
+      "downside_cash_before_draw": 260000,
+      "base_headroom": 210000,
+      "downside_headroom": 210000
+    },
+    {
+      "week": 12,
+      "end_date": "2027-03-28",
+      "base_cash_before_draw": 295000,
+      "downside_cash_before_draw": 295000,
+      "base_headroom": 245000,
+      "downside_headroom": 245000
+    },
+    {
+      "week": 13,
+      "end_date": "2027-04-04",
+      "base_cash_before_draw": 320000,
+      "downside_cash_before_draw": 320000,
+      "base_headroom": 270000,
+      "downside_headroom": 270000
+    }
+  ],
+  "expected_summary": {
+    "base_min_headroom": 160000,
+    "downside_first_below_reserve_week": 7,
+    "downside_min_week": 8,
+    "downside_min_headroom": -60000,
+    "downside_first_negative_cash_before_draw_week": 8,
+    "downside_recovery_to_reserve_week": 11
+  }
+}
