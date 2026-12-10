@@ -137,6 +137,22 @@ def execute(
         **body(result),
     }
     digest = fingerprint(package)
+    # El mismo resultado para la misma petición es la misma ejecución: no se guarda otra copia.
+    same = db.execute(
+        select(Af2Run)
+        .where(
+            Af2Run.tenant_id == tenant,
+            Af2Run.empresa_id == empresa,
+            Af2Run.plantilla == template.id,
+            Af2Run.version_plantilla == template.version,
+            Af2Run.corte == cutoff,
+            Af2Run.huella == digest,
+        )
+        .order_by(Af2Run.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if same is not None:
+        return _response(same)
     row = Af2Run(
         id=run_id,
         tenant_id=tenant,

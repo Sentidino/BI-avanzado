@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.af2 import liquidez, tesoreria
+from engine.af2 import consultas, liquidez, tesoreria
 from engine.af2.ejecuciones import RunError, execute, get_run
 from engine.af2.paquete import LIMIT_CODES
 from engine.af2.plantillas import registry
@@ -193,3 +193,80 @@ def add_assumption_set(payload: AssumptionsIn, tenant: TenantId, db: Db) -> dict
         raise HTTPException(status_code=error.status, detail=str(error)) from error
     db.commit()
     return created
+
+
+# ------------------------------------------------------------------------------- consultas fijadas
+
+User = Annotated[uuid.UUID, Query()]
+
+
+class PinUser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: uuid.UUID
+
+
+class PinRename(PinUser):
+    titulo: str = Field(min_length=1, max_length=140)
+    # Revisión sobre la que se edita: si ya no es la vigente, hay conflicto.
+    revision: int = Field(ge=1)
+
+
+def _pin_http(error: consultas.PinError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=str(error))
+
+
+@router.get("/pins")
+def pins(tenant: TenantId, db: Db, usuario: User) -> dict[str, Any]:
+    """Consultas fijadas de un usuario, con su último resultado válido. No ejecuta nada."""
+    return {"consultas": consultas.list_pins(db, tenant, usuario), "maximo": consultas.MAX_PINS}
+
+
+@router.post("/pins", status_code=status.HTTP_201_CREATED)
+def add_pin(payload: consultas.PinIn, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Fija una consulta en el panel del usuario y calcula su primer resultado."""
+    try:
+        saved = consultas.save(db, tenant, payload)
+    except (consultas.PinError, RunError) as error:
+        raise HTTPException(status_code=error.status, detail=str(error)) from error
+    db.commit()
+    return saved
+
+
+@router.get("/pins/{pin_id}")
+def read_pin(pin_id: uuid.UUID, tenant: TenantId, db: Db, usuario: User) -> dict[str, Any]:
+    try:
+        return consultas.get_pin(db, tenant, usuario, pin_id)
+    except consultas.PinError as error:
+        raise _pin_http(error) from error
+
+
+@router.post("/pins/{pin_id}/refresh")
+def refresh_pin(pin_id: uuid.UUID, payload: PinUser, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """Vuelve a ejecutar la definición con los datos de ahora. Si falla, conserva lo anterior."""
+    try:
+        refreshed = consultas.refresh(db, tenant, payload.user_id, pin_id)
+    except consultas.PinError as error:
+        raise _pin_http(error) from error
+    db.commit()
+    return refreshed
+
+
+@router.put("/pins/{pin_id}")
+def rename_pin(pin_id: uuid.UUID, payload: PinRename, tenant: TenantId, db: Db) -> dict[str, Any]:
+    try:
+        renamed = consultas.rename(
+            db, tenant, payload.user_id, pin_id, payload.titulo, payload.revision
+        )
+    except consultas.PinError as error:
+        raise _pin_http(error) from error
+    db.commit()
+    return renamed
+
+
+@router.delete("/pins/{pin_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_pin(pin_id: uuid.UUID, tenant: TenantId, db: Db, usuario: User) -> None:
+    try:
+        consultas.remove(db, tenant, usuario, pin_id)
+    except consultas.PinError as error:
+        raise _pin_http(error) from error
+    db.commit()

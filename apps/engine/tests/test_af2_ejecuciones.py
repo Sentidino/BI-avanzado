@@ -282,10 +282,14 @@ def test_ejecutar_guarda_el_paquete_y_se_puede_volver_a_leer(
     assert (row[0], row[1], row[2], row[3]) == (1, "ok", [], date(2026, 12, 9))
     assert row[4] == package["huella"]
 
-    # El mismo cálculo da la misma huella en otra ejecución, con otro identificador.
+    # El mismo cálculo con los mismos datos es la misma ejecución: no se guarda otra copia.
     second = _run(client, headers).json()
-    assert second["run_id"] != package["run_id"]
-    assert second["huella"] == package["huella"]
+    assert second == package
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM af2_runs")).scalar_one() == 1
+    # Con otros parámetros, otra ejecución.
+    other = _run(client, headers, parametros={"modo": "parcial"}).json()
+    assert other["run_id"] != package["run_id"]
 
 
 def test_salida_parcial_conserva_lo_acreditado_y_dice_que_falta(

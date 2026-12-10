@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from engine import migrate
+from engine.af2.esquema import load_schema
 from engine.bi_plus.controls import load_controls
 from engine.bi_plus.parametros import load_common_rules, load_parameters
 from engine.bi_plus.recomendaciones import load_recommendations
@@ -34,6 +35,9 @@ def bundle_catalog(source: Path = SOURCE, target: Path = TARGET) -> int:
     # Parámetros fiscales comunes a todos los clientes.
     if (source / "fiscal").is_dir():
         shutil.copytree(source / "fiscal", target / "fiscal", dirs_exist_ok=True)
+    # Análisis financiero II: esquema de la consulta fija.
+    if (source / "af2").is_dir():
+        shutil.copytree(source / "af2", target / "af2", dirs_exist_ok=True)
     # Si el catálogo no es válido, el despliegue falla aquí y no en producción.
     return len(load_catalog(target).metricas)
 
@@ -47,6 +51,8 @@ def main() -> int:
     print(f"Recomendaciones de Sentidiño BI+: {len(load_recommendations().recomendaciones)}.")
     print(f"Parámetros fiscales comunes: {len(load_parameters().parametros)}.")
     print(f"Reglas fiscales comunes: {len(load_common_rules().reglas)}.")
+    # Un esquema de consulta fija que el validador no entienda detiene el despliegue.
+    print(f"Esquema de consulta fija: {len(load_schema()['properties'])} propiedades.")
     return migrate.main()
 
 

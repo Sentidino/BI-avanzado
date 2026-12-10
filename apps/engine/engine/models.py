@@ -2011,3 +2011,48 @@ class Af2AssumptionSet(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Af2PinnedQuery(Base):
+    """Consulta de «Análisis financiero II» fijada en el panel de un usuario.
+
+    Guarda la definición (qué plantilla, qué empresa, qué corte y qué supuestos), validada contra
+    `consulta_fija.schema.json`; nunca cifras, SQL ni texto del modelo. El resultado vive aparte,
+    en la última ejecución (`ultimo_run_id`), y se rehace sin IA al actualizar.
+    """
+
+    __tablename__ = "af2_pinned_queries"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "user_id", "clave_idempotencia", name="uq_af2_pinned_queries_clave"
+        ),
+        CheckConstraint("length(huella) = 64", name="ck_af2_pinned_queries_huella"),
+        CheckConstraint("revision >= 1", name="ck_af2_pinned_queries_revision"),
+        Index("ix_af2_pinned_queries_usuario", "tenant_id", "user_id", "orden"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    # La empresa queda fijada: el panel no cambia de empresa con el selector de la cabecera.
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    plantilla: Mapped[str] = mapped_column(String(60))
+    titulo: Mapped[str] = mapped_column(String(140))
+    definicion: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    huella: Mapped[str] = mapped_column(String(64))
+    # Sube con cada edición: quien edita dice sobre qué revisión, para detectar conflictos.
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    # Repetir el mismo clic devuelve la misma tarjeta, no otra.
+    clave_idempotencia: Mapped[str] = mapped_column(String(80))
+    ultimo_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("af2_runs.id", ondelete="SET NULL")
+    )
+    orden: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
