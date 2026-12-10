@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { isPreset, PeriodLinks } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { latestReportAi } from "@/lib/crm-report-ai";
 import { getCrmReport, isPeriodReport, paramsKey, PERIOD_REPORTS, reportAccess, type PeriodReportId } from "@/lib/crm-reports";
 import { attempt } from "@/lib/engine";

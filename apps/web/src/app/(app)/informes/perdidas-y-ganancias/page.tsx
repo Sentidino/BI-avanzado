@@ -7,7 +7,7 @@ import { ExportButton } from "@/components/dashboard/export-button";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { ReportView } from "@/components/reports/view";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { selectedCompany } from "@/lib/company";
 import { attempt } from "@/lib/engine";
 import { engineFilters, filterHref, parseFilters } from "@/lib/filters";

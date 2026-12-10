@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { pinKey } from "@/lib/dashboard-pins";
 import { listPins } from "@/lib/dashboard-pins-store";
 import { applyLayout, defaultOrder, elementLabel, LAYOUT_VERSION } from "@/lib/reports/layout";

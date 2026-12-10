@@ -17,12 +17,21 @@ export const listCompanies = cache(async (tenantId: string): Promise<{ id: numbe
 });
 
 /**
+ * Lo que dice la cookie de empresa. Una lectura por petición, y pronto: si el navegador corta la
+ * conexión a medio pintar, Next da la petición por terminada en cuanto hay un `after()` pendiente
+ * y desde ahí `cookies()` falla, aunque la página siga pintándose. Por eso `noteReportView` (audit-view.ts) la lee
+ * antes de registrar su `after()`, y el resto de la petición reutiliza esa lectura.
+ */
+export const companyCookie = cache(async (): Promise<string | undefined> => (await cookies()).get(COMPANY_COOKIE)?.value);
+
+/**
  * Empresa que está mirando el usuario de la petición. Se aplica en las funciones que hablan con
  * el motor (no en las páginas), así ninguna pantalla ni el asistente mezclan empresas.
  */
 export const companyChoice = cache(async (tenantId: string): Promise<CompanyChoice> => {
-  const companies = await listCompanies(tenantId);
-  const stored = (await cookies()).get(COMPANY_COOKIE)?.value;
+  // La cookie se pide a la vez que las empresas, no después: esperar al motor deja tiempo de sobra
+  // para que la conexión se cierre.
+  const [stored, companies] = await Promise.all([companyCookie(), listCompanies(tenantId)]);
   return resolveCompany(stored, companies);
 });
 

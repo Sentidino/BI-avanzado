@@ -1,10 +1,6 @@
 import "server-only";
 
-import { after } from "next/server";
-
-import { viewFilters } from "@/lib/audit-labels";
 import { query } from "@/lib/db";
-import { clientIp } from "@/lib/request";
 
 /** Para el registro: el tipo de error y su código de PostgreSQL, nunca el mensaje con datos. */
 function errorCode(error: unknown): string {
@@ -84,16 +80,4 @@ export async function auditView(entry: ViewEntry, run: typeof query = query): Pr
   } catch (error) {
     console.error("No se pudo escribir en audit_log:", errorCode(error));
   }
-}
-
-/** Anota que un usuario ha abierto un informe, después de responder para no retrasar la página. */
-export async function noteReportView(
-  user: { id: string; tenantId: string },
-  slug: string,
-  params: Record<string, string | string[] | undefined>,
-): Promise<void> {
-  const ip = await clientIp();
-  after(() =>
-    auditView({ tenantId: user.tenantId, userId: user.id, action: "informe.consultado", entity: "report", entityId: slug, detail: viewFilters(params), ip }),
-  );
 }

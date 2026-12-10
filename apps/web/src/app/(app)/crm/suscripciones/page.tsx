@@ -10,7 +10,7 @@ import type { DataColumn, DataRow } from "@/components/data-table/types";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { companyChoice, listCompanies } from "@/lib/company";
 import { attempt } from "@/lib/engine";
 import { formatDate } from "@/lib/format";

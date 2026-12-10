@@ -24,7 +24,7 @@ import {
 } from "@/lib/format";
 import { presetRange, todayInMadrid } from "@/lib/periods";
 import { hasRole } from "@/lib/roles";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 

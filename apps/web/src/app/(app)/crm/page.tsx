@@ -7,7 +7,7 @@ import { ForecastChart } from "@/components/crm/charts";
 import { DataTable } from "@/components/data-table/data-table";
 import { count, many, money, NOT_EVALUABLE, percent, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { getCrmForecast, type CrmForecast } from "@/lib/crm";
 import { attempt } from "@/lib/engine";
 import { formatDate } from "@/lib/format";

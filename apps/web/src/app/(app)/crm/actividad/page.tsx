@@ -6,7 +6,7 @@ import { StageChart } from "@/components/crm/charts";
 import { DataTable } from "@/components/data-table/data-table";
 import { count, isPreset, many, NOT_EVALUABLE, percent, PeriodLinks, Tile } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { getCrmConversion, getCrmFunnel } from "@/lib/crm";
 import { attempt } from "@/lib/engine";
 import { formatDate, formatDecimal } from "@/lib/format";
