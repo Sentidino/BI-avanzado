@@ -25,6 +25,8 @@ La empresa seleccionada se pone en las funciones que hablan con el motor, no en 
 | Clientes: buscador, cabecera, detalle y ranking | `lib/clients.ts` y el motor (`/clientes/*`) | Igual. El buscador y la cabecera no filtraban; ahora sí, **también las suscripciones** (el contrato de la matriz no se atribuye a la filial) |
 | Proyectos (cartera, ficha, presupuesto derivado, alertas y desviaciones) | `lib/projects.ts` y el motor (`/proyectos/*`) | Solo la parte de la empresa: sus apuntes analíticos, sus pedidos de venta y sus compras. Un proyecto con toda su actividad en otra empresa no aparece; uno sin actividad en ninguna, sí. El avance (tareas, horas, hitos) es del proyecto entero, y el presupuesto propio también: la ficha lo avisa |
 | Sentidiño BI+ | `lib/bi-plus.ts` | Ya trabajaba empresa a empresa; ahora arranca en la seleccionada si la pantalla no pide otra |
+| Tesorería a 13 semanas (Previsiones, avisos y asistente) | `lib/forecasts.ts` → `GET /forecasts?empresa=` | Se calcula en el momento solo para la empresa seleccionada (saldo, facturas pendientes, nóminas, recurrentes e IVA de esa empresa). Con «todas», la suma guardada |
+| Análisis financiero II (ejecuciones, liquidez y supuestos) | Motor (`/af2/*`) | Siempre de una sola empresa: no existe «todas» |
 
 ### Lo que todavía suma todas las empresas (y lo dice)
 
@@ -32,7 +34,7 @@ Con una empresa seleccionada, estas pantallas muestran un aviso «Aquí se suman
 
 | Pantalla | Por qué | Siguiente paso |
 | :--- | :--- | :--- |
-| Previsiones (cierre del año y tesorería a 13 semanas) | Se precalculan para todo el cliente | MULTI-2: precalcular por empresa |
+| Previsiones: cierre del año (series mensuales) | Se precalculan para todo el cliente | MULTI-2: precalcular por empresa |
 | CRM (previsión de contratación, actividad, informes comerciales, avisos) | Sus consultas propias no filtran por empresa; las cifras que vienen del catálogo sí | MULTI-2 |
 
 El simulador tiene su propia elección de empresa al crear cada plan y no cambia.

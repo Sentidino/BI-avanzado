@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { selectedCompany } from "@/lib/company";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { currentScope, requireModuleData, restricted } from "@/lib/scope";
 
@@ -125,6 +126,8 @@ const forecastsSchema = z.object({
   calculado: z.string().nullable(),
   series: z.array(seriesSchema),
   tesoreria: treasurySchema.nullable(),
+  /** Empresa de la tesorería; null u omitido si es la suma de todas. */
+  tesoreria_empresa: z.number().nullable().optional(),
 });
 
 export type ForecastSeries = z.infer<typeof seriesSchema>;
@@ -146,7 +149,10 @@ export async function getForecasts(tenantId: string): Promise<Forecasts> {
   await requireModuleData("finanzas");
   // Las previsiones son de toda la empresa: no se pueden limitar a la cartera de un comercial.
   if ((await currentScope()).comercial) throw restricted();
-  return parse(await engineFetch("/forecasts", { tenantId }));
+  // Con varias empresas, la tesorería es la de la empresa seleccionada: nunca la suma de todas
+  // salvo que se pida «todas» a propósito. Las series de cierre siguen sumando todas.
+  const company = await selectedCompany(tenantId);
+  return parse(await engineFetch(company === null ? "/forecasts" : `/forecasts?empresa=${company}`, { tenantId, timeoutMs: 30_000 }));
 }
 
 /** Rehace las previsiones sin esperar a la siguiente sincronización. */

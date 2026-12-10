@@ -248,20 +248,44 @@ def build_weeks(
     return scenarios, beyond, detail[:MAX_ITEMS]
 
 
+@dataclass(frozen=True)
+class Calendar:
+    """Lo que la previsión sabe antes de elegir escenario: saldo, partidas y retrasos medios."""
+
+    opening: Decimal
+    items: list[OpenItem]
+    customers: Delays
+    suppliers: Delays
+    recurring: list[dict[str, Any]]
+    paid_sales: list[tuple[int | None, date, date, Decimal]]
+
+
 class TreasuryForecast:
     def __init__(
-        self, db: Session, tenant_id: uuid.UUID, catalog: Catalog, today: date | None = None
+        self,
+        db: Session,
+        tenant_id: uuid.UUID,
+        catalog: Catalog,
+        today: date | None = None,
+        company: int | None = None,
     ) -> None:
         self.db = db
         self.tenant_id = tenant_id
         self.evaluator = Evaluator(db, tenant_id, catalog)
         self.today = today or date.today()
+        # Con varias empresas en Odoo: solo la tesorería de esta. Sin ella, la suma de todas.
+        self.company = company
         self.warnings: list[str] = []
+
+    def _scope(self, period: Period) -> Scope:
+        if self.company is None:
+            return Scope(period)
+        return Scope(period, filters=(("empresa", (self.company,)),))
 
     # --- Lecturas -------------------------------------------------------------------------
 
     def opening_balance(self) -> Decimal:
-        scope = Scope(Period(self.today.replace(day=1), self.today))
+        scope = self._scope(Period(self.today.replace(day=1), self.today))
         return self.evaluator.evaluate("tesoreria", scope).get((None, ()), ZERO) or ZERO
 
     def open_invoices(self) -> list[OpenItem]:
@@ -273,8 +297,9 @@ class TreasuryForecast:
                 "LEFT JOIN raw.res_partner p "
                 "       ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
                 "WHERE f.tenant_id = :t AND f.pendiente > 0 AND NOT f.rectificativa"
+                " AND (CAST(:e AS bigint) IS NULL OR f.empresa_id = :e)"
             ),
-            {"t": self.tenant_id},
+            {"t": self.tenant_id, "e": self.company},
         ).all()
         return [
             OpenItem(
@@ -310,8 +335,9 @@ class TreasuryForecast:
                 "  AND a.account_type IN ('asset_receivable', 'liability_payable') "
                 "  AND l.date_maturity IS NOT NULL AND l.balance <> 0 "
                 "  AND r.pagado >= :since AND r.pagado <= :today"
+                "  AND (CAST(:e AS bigint) IS NULL OR l.company_id = :e)"
             ),
-            {"t": self.tenant_id, "since": since, "today": self.today},
+            {"t": self.tenant_id, "since": since, "today": self.today, "e": self.company},
         ).all()
         result: dict[str, list[tuple[int | None, date, date, Decimal]]] = {
             "venta": [],
@@ -326,7 +352,9 @@ class TreasuryForecast:
     def payroll(self) -> tuple[list[OpenItem], dict[str, Any] | None]:
         current = self.today.replace(day=1)
         period = Period(add_months(current, -PAYROLL_MONTHS), current - timedelta(days=1))
-        total = self.evaluator.evaluate("gastos_personal", Scope(period)).get((None, ()), ZERO)
+        total = self.evaluator.evaluate("gastos_personal", self._scope(period)).get(
+            (None, ()), ZERO
+        )
         monthly = ((total or ZERO) / PAYROLL_MONTHS).quantize(CENT)
         if monthly <= 0:
             return [], None
@@ -359,8 +387,9 @@ class TreasuryForecast:
                 "       ON p.tenant_id = f.tenant_id AND p.odoo_id = f.contacto_id "
                 "WHERE f.tenant_id = :t AND NOT f.rectificativa AND f.contacto_id IS NOT NULL "
                 "  AND f.fecha >= :since AND f.fecha <= :today"
+                "  AND (CAST(:e AS bigint) IS NULL OR f.empresa_id = :e)"
             ),
-            {"t": self.tenant_id, "since": since, "today": self.today},
+            {"t": self.tenant_id, "since": since, "today": self.today, "e": self.company},
         ).all()
         groups: dict[tuple[str, int], dict[str, Any]] = {}
         for kind, contact_id, name, issued, due, total in rows:
@@ -440,8 +469,9 @@ class TreasuryForecast:
                     "  ON c.tenant_id = f.tenant_id AND c.cuenta_id = f.cuenta_id "
                     "WHERE f.tenant_id = :t AND f.fecha BETWEEN :a AND :b "
                     "  AND (c.codigo LIKE '477%' OR c.codigo LIKE '472%')"
+                    "  AND (CAST(:e AS bigint) IS NULL OR f.empresa_id = :e)"
                 ),
-                {"t": self.tenant_id, "a": start, "b": min(end, self.today)},
+                {"t": self.tenant_id, "a": start, "b": min(end, self.today), "e": self.company},
             ).scalar_one()
             amount = Decimal(balance)
             partial = end > self.today
@@ -470,7 +500,8 @@ class TreasuryForecast:
 
     # --- Resultado ------------------------------------------------------------------------
 
-    def build(self) -> dict[str, Any]:
+    def gather(self) -> "Calendar":
+        """Saldo inicial y todo lo que se espera cobrar o pagar, sin repartir aún por semanas."""
         opening = self.opening_balance()
         paid = self.paid_invoices()
         recent = self.today - timedelta(days=DELAY_LOOKBACK_DAYS)
@@ -492,8 +523,14 @@ class TreasuryForecast:
             "No incluye ventas ni compras nuevas que aún no se han facturado (salvo las "
             "recurrentes), ni retenciones ni impuesto sobre sociedades."
         )
+        return Calendar(opening, items, customers, suppliers, recurring, paid["venta"])
+
+    def build(self) -> dict[str, Any]:
+        calendar = self.gather()
+        opening, items, recurring = calendar.opening, calendar.items, calendar.recurring
+        customers, suppliers = calendar.customers, calendar.suppliers
         scenarios, beyond, detail = build_weeks(items, opening, self.today, customers, suppliers)
-        error = backtest(paid["venta"], self.today)
+        error = backtest(calendar.paid_sales, self.today)
         if error is None:
             self.warnings.append(
                 "Aún no hay suficientes cobros conciliados para medir el error histórico "
