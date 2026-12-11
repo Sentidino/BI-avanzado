@@ -443,11 +443,18 @@ test("informe nuevo: la IA lo propone, se corrige, se guarda y se abre", async (
   await expect(page.locator("main")).toContainText("Ingresos por cliente");
   await expect(page.locator("main")).toContainText("€");
 
-  // Todo el recorrido queda en la auditoría.
-  await page.goto("/ajustes/auditoria");
-  const log = page.getByRole("table", { name: /Registro de auditoría/ });
+  // Todo el recorrido queda en la auditoría. Cada acción se busca en todas las páginas del registro:
+  // las visitas a los informes llenan la primera, y la instalación inicial queda al final.
   for (const action of ["Instalación inicial", "Conexión con Odoo guardada", "Sincronización lanzada a mano", "Informe creado", "Informe consultado", "Pregunta al asistente"]) {
-    await expect(log).toContainText(action);
+    let found = false;
+    for (let pageNumber = 1; pageNumber <= 30 && !found; pageNumber++) {
+      await page.goto(`/ajustes/auditoria?pagina=${pageNumber}`);
+      const log = page.getByRole("table", { name: /Registro de auditoría/ });
+      await expect(log).toBeVisible();
+      found = (await log.textContent())?.includes(action) ?? false;
+      if (!found && (await page.getByRole("link", { name: "Más antiguas" }).count()) === 0) break;
+    }
+    expect(found, `«${action}» en el registro de auditoría`).toBe(true);
   }
 });
 
