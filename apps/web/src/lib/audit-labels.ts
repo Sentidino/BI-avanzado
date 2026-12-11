@@ -75,6 +75,7 @@ const LABELS: Record<string, string> = {
   "analisis.explicado": "Análisis explicado",
   "analisis.preguntado": "Pregunta sobre un análisis",
   "analisis.declaracion": "Declaración sobre un análisis",
+  "analisis.simulado": "Simulación sobre un análisis",
 };
 
 export function actionLabel(action: string): string {

@@ -210,3 +210,22 @@ export async function storeStatement(tenantId: string, userId: string, runId: st
   if (!saved.success) throw new EngineError("invalid", "El motor no ha confirmado la declaración guardada.");
   return saved.data;
 }
+
+/**
+ * Guarda una simulación como conjunto de supuestos de la copia. No toca Odoo ni el análisis abierto.
+ * El motor lo guarda con su identificador: el escenario con el cambio se calcula con ese conjunto.
+ */
+export async function createAssumptionSet(
+  tenantId: string,
+  userId: string,
+  companyId: number,
+  name: string,
+  moves: { tipo: "mover"; clave: string; a_fecha: string; importe: string | null }[],
+): Promise<number> {
+  await guard();
+  const saved = z.object({ id: z.number() }).safeParse(
+    await engineFetch("/af2/supuestos", { tenantId, method: "POST", body: { empresa: companyId, nombre: name, supuestos: moves, user_id: userId } }),
+  );
+  if (!saved.success) throw new EngineError("invalid", "El motor no ha confirmado la simulación guardada.");
+  return saved.data.id;
+}

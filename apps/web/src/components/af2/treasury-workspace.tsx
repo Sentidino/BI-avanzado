@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { PackageChartCard } from "@/components/af2/package-view";
 import { ConversationPanel } from "@/components/af2/conversation";
+import { Simulador } from "@/components/af2/simulador";
 import { weekValue, weeks } from "@/lib/af2-conversation";
 import type { Explanation } from "@/lib/af2-explanation";
 import type { Af2Chart, Af2Package } from "@/lib/af2-package";
@@ -66,6 +67,7 @@ export function TreasuryWorkspace({
             </div>
           </dl>
         ) : null}
+        <Simulador pkg={pkg} />
       </div>
       <ConversationPanel pkg={pkg} explanation={explanation} week={week} onClearWeek={() => setSelected(null)} statements={statements} className="lg:sticky lg:top-4" />
     </div>
