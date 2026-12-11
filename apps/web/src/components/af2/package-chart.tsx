@@ -20,7 +20,19 @@ export function seriesName(series: Af2Series): string {
  * Todo es previsión, así que las líneas van discontinuas; el escenario adverso se distingue
  * además por el color y por el trazo, no solo por el color. Los huecos no se rellenan.
  */
-export function PackageLineChart({ chart, series }: { chart: Af2Chart; series: Af2Series[] }) {
+export function PackageLineChart({
+  chart,
+  series,
+  selected,
+  onSelect,
+}: {
+  chart: Af2Chart;
+  series: Af2Series[];
+  /** Índice de la semana elegida: se marca con una línea vertical. */
+  selected?: number;
+  /** Clic en una columna de la gráfica: índice de la semana. */
+  onSelect?: (index: number) => void;
+}) {
   const axis = series[0]?.puntos ?? [];
   const threshold = amount(chart.umbral);
   const summary = series
@@ -33,7 +45,9 @@ export function PackageLineChart({ chart, series }: { chart: Af2Chart; series: A
   return (
     <EChart
       height={320}
-      deps={[chart, series]}
+      deps={[chart, series, selected]}
+      axisSelect
+      onSelect={onSelect ? (index) => onSelect(index) : undefined}
       label={`${chart.titulo}. ${summary}.${chart.umbral_etiqueta ? ` Umbral: ${chart.umbral_etiqueta}.` : ""}`}
       build={({ theme, fontFamily, width }) => {
         const colors = [theme.series[0], theme.negative, theme.series[2]];
@@ -76,14 +90,20 @@ export function PackageLineChart({ chart, series }: { chart: Af2Chart; series: A
             lineStyle: { color: colors[position % colors.length], width: 2, type: position === 0 ? ([6, 5] as number[]) : ([2, 4] as number[]) },
             itemStyle: { color: colors[position % colors.length], borderColor: theme.surface, borderWidth: 2 },
             emphasis: { focus: "none" as const },
-            ...(position === 0 && threshold !== null
+            ...(position === 0 && (threshold !== null || selected !== undefined)
               ? {
                   markLine: {
                     silent: true,
                     symbol: "none",
-                    lineStyle: { color: theme.ink, width: 1, type: "solid" as const },
-                    label: { show: true, position: "insideEndTop" as const, formatter: chart.umbral_etiqueta ?? "", color: theme.inkSecondary, fontSize: 12 },
-                    data: [{ yAxis: threshold }],
+                    label: { show: true, color: theme.inkSecondary, fontSize: 12 },
+                    data: [
+                      ...(threshold !== null
+                        ? [{ yAxis: threshold, lineStyle: { color: theme.ink, width: 1, type: "solid" as const }, label: { formatter: chart.umbral_etiqueta ?? "", position: "insideEndTop" as const } }]
+                        : []),
+                      ...(selected !== undefined
+                        ? [{ xAxis: selected, lineStyle: { color: theme.inkSecondary, width: 1, type: "dashed" as const }, label: { formatter: "Semana elegida", position: "insideStartTop" as const } }]
+                        : []),
+                    ],
                   },
                 }
               : {}),

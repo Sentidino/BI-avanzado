@@ -337,6 +337,19 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   // Recargar la pantalla enseña la misma explicación guardada, sin volver a llamar a la IA.
   await page.reload();
   await expect(page.getByRole("region", { name: "Explicación" })).toContainText("El colchón más bajo sobre la reserva sería −130.000,00 €.");
+  // Conversación lado a lado (AF2-06): elegir una semana la marca y las acciones hablan de ella.
+  const chat = page.getByRole("log", { name: "Mensajes" });
+  await page.getByLabel("Semana del análisis").selectOption({ index: 1 });
+  await expect(page.getByRole("region", { name: "Conversación sobre el análisis" })).toContainText("Hablamos de Semana 1");
+  await page.getByRole("button", { name: "Enséñame el cálculo de esta semana" }).click();
+  await expect(chat).toContainText("Enséñame el cálculo de semana 1");
+  await expect(chat).toContainText("Caja antes de financiación");
+  await expect(chat).toContainText("20.000,00 €");
+  await expect(chat).toContainText("−130.000,00 €");
+  await page.getByRole("button", { name: "Probar otro escenario" }).click();
+  await expect(chat).toContainText("AF2-08");
+  // La pregunta libre no está todavía: el campo se ve, pero no admite texto.
+  await expect(page.locator("#conversacion-pregunta")).toBeDisabled();
   quality.push(...(await audit(page, "tesorería a 13 semanas", { dark: true })));
   await page.getByRole("button", { name: "Añadir a mi panel" }).click();
   await expect(page.getByRole("link", { name: "Ya está en Mi dashboard" })).toBeVisible();
