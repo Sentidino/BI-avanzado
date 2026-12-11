@@ -1,7 +1,7 @@
 /** Textos del registro de auditoría. Sin acceso a datos, para poder probarlos. */
 export const ACTION_GROUPS = {
   accesos: { label: "Accesos", patterns: ["login.%", "instalacion.%"] },
-  consultas: { label: "Consultas", patterns: ["informe.consultado", "informe.exportado", "detalle.%", "asistente.pregunta"] },
+  consultas: { label: "Consultas", patterns: ["informe.consultado", "informe.exportado", "detalle.%", "asistente.pregunta", "analisis.%"] },
   cambios: {
     label: "Cambios de configuración",
     patterns: [
@@ -72,6 +72,7 @@ const LABELS: Record<string, string> = {
   "crm.aviso": "Aviso del CRM atendido, pospuesto o descartado",
   "liquidez.alta": "Dato de liquidez registrado",
   "liquidez.retirada": "Dato de liquidez retirado",
+  "analisis.explicado": "Análisis explicado",
 };
 
 export function actionLabel(action: string): string {

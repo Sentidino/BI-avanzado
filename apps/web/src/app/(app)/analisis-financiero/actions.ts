@@ -2,9 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 
-import { addAnalysisPin, analysisCompany, refreshAnalysisPin, removeAnalysisPin } from "@/lib/af2";
+import { logQuestion } from "@/lib/assistant/usage";
+import { audit } from "@/lib/audit";
+import { addAnalysisPin, analysisCompany, getAnalysisRun, refreshAnalysisPin, removeAnalysisPin, storeExplanation } from "@/lib/af2";
+import { explainPackage, explanationFailure, type ExplainOutcome } from "@/lib/af2-narrative";
 import { ANALYSES, isAnalysis } from "@/lib/af2-package";
 import { EngineError } from "@/lib/engine";
+import { clientIp } from "@/lib/request";
 import { getCurrentUser } from "@/lib/session";
 
 export type AnalysisState = { ok: boolean; message: string } | null;
@@ -75,4 +79,57 @@ export async function removePinnedAnalysis(_previous: AnalysisState, form: FormD
   revalidatePath("/mi-dashboard");
   revalidatePath("/analisis-financiero", "layout");
   return { ok: true, message: "Quitado de Mi dashboard." };
+}
+
+/**
+ * Pide la explicación de una ejecución a Claude y la guarda si pasa las comprobaciones. Lo que
+ * escribe Claude solo lleva cifras de marcadores: el motor pone los valores y revisa las referencias.
+ */
+export async function explainAnalysis(_previous: AnalysisState, form: FormData): Promise<AnalysisState> {
+  const user = await getCurrentUser();
+  const runId = String(form.get("ejecucion") ?? "");
+  if (!UUID.test(runId)) return { ok: false, message: "Análisis no válido." };
+  const started = Date.now();
+  try {
+    const pkg = await getAnalysisRun(user.tenantId, runId);
+    if (!isAnalysis(pkg.plantilla)) return { ok: false, message: "Este análisis no tiene explicación." };
+    let outcome: ExplainOutcome;
+    try {
+      outcome = await explainPackage(pkg);
+    } catch (error) {
+      // Claude no ha llegado a responder: no se guarda nada y el análisis sigue como estaba.
+      return { ok: false, message: explanationFailure(error) };
+    }
+    await storeExplanation(user.tenantId, user.id, runId, outcome.explanation);
+    if (outcome.model && outcome.usage) {
+      await logQuestion({
+        tenantId: user.tenantId,
+        userId: user.id,
+        question: `[Análisis financiero II] Explicación de «${pkg.informe} ${pkg.plantilla}» (ejecución ${runId.slice(0, 8)})`,
+        model: outcome.model,
+        usage: outcome.usage,
+        costUsd: outcome.costUsd,
+        toolCalls: outcome.intentos,
+        outcome: outcome.outcome,
+        durationMs: Date.now() - started,
+      });
+    }
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "analisis.explicado",
+      entity: "af2_runs",
+      entityId: runId,
+      detail: { plantilla: pkg.plantilla, fuente: outcome.explanation.fuente, empresa: pkg.perimetro.empresa_id },
+      ip: await clientIp(),
+    });
+    revalidatePath(ANALYSES.weekly_liquidity.href);
+    return {
+      ok: true,
+      message: outcome.explanation.fuente === "ia" ? "Explicación verificada guardada." : "Explicación de plantilla guardada: sin IA verificada.",
+    };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
 }
