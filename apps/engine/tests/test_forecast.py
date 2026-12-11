@@ -252,7 +252,12 @@ def test_api_lee_lo_guardado_y_recalcula_a_peticion(api: TestClient, ledger_db):
         db.commit()
     empty = api.get("/forecasts")
     assert empty.status_code == 200
-    assert empty.json() == {"calculado": None, "series": [], "tesoreria": None}
+    assert empty.json() == {
+        "calculado": None,
+        "series": [],
+        "tesoreria": None,
+        "tesoreria_empresa": None,
+    }
 
     done = api.post("/forecasts/recompute")
     assert done.status_code == 200, done.text
@@ -286,6 +291,28 @@ def test_api_lee_lo_guardado_y_recalcula_a_peticion(api: TestClient, ledger_db):
     ]
     assert api.post("/forecasts/recompute").status_code == 200
     assert issued() == first
+
+
+def test_la_tesoreria_de_una_empresa_no_suma_las_demas(api: TestClient, ledger_db):
+    """Decisión de producto: la tesorería es de la empresa seleccionada, no de todas juntas."""
+    everything = api.get("/forecasts").json()
+    one = api.get("/forecasts", params={"empresa": 1}).json()
+    two = api.get("/forecasts", params={"empresa": 2}).json()
+    assert everything["tesoreria_empresa"] is None
+    assert (one["tesoreria_empresa"], two["tesoreria_empresa"]) == (1, 2)
+    # Empresa 1: 12.875 en bancos. La suma de las dos es el saldo de todas.
+    assert D(one["tesoreria"]["saldo_inicial"]) == D("12875.00")
+    total = D(one["tesoreria"]["saldo_inicial"]) + D(two["tesoreria"]["saldo_inicial"])
+    assert total == D(everything["tesoreria"]["saldo_inicial"])
+    for scenario in range(3):
+        parts = [D(item["tesoreria"]["escenarios"][scenario]["semanas"][0]["cobros"])
+                 for item in (one, two)]  # fmt: skip
+        whole = D(everything["tesoreria"]["escenarios"][scenario]["semanas"][0]["cobros"])
+        assert sum(parts) == whole
+    # Las series mensuales siguen siendo las guardadas, de todas las empresas.
+    assert [s["id"] for s in one["series"]] == [s["id"] for s in everything["series"]]
+    assert api.get("/forecasts", params={"empresa": 99}).status_code == 404
+    assert api.get("/forecasts", params={"empresa": 0}).status_code == 422
 
 
 def test_las_previsiones_que_ya_no_tocan_se_borran(ledger_db):

@@ -534,7 +534,7 @@ export default function Page({ searchParams }: PageProps<"/previsiones">) {
         lead="Cómo cerrará el año y cómo estará la caja en las próximas semanas. Cada previsión enseña cuánto se ha equivocado antes, para que sepas cuánto fiarte."
       />
       <Suspense fallback={null}>
-        <AllCompaniesNotice what="La previsión de cierre y la tesorería a 13 semanas" />
+        <AllCompaniesNotice what="La previsión de cierre del año" detail="La tesorería a 13 semanas sí es solo de la empresa seleccionada." />
       </Suspense>
       <Suspense fallback={<DashboardSkeleton />}>
         <Report searchParams={searchParams} />

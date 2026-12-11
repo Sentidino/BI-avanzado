@@ -58,7 +58,8 @@ def _in_force(item: Af2LiquidityItem, day: date) -> bool:
     return item.vigente_desde <= day and (item.vigente_hasta is None or item.vigente_hasta >= day)
 
 
-def _active(db: Session, tenant: uuid.UUID, empresa: int) -> list[Af2LiquidityItem]:
+def active_items(db: Session, tenant: uuid.UUID, empresa: int) -> list[Af2LiquidityItem]:
+    """Datos no retirados de una empresa, de cualquier vigencia."""
     return list(
         db.execute(
             select(Af2LiquidityItem)
@@ -101,7 +102,7 @@ def resolve(items: list[Af2LiquidityItem], day: date) -> Liquidity:
 
 def at(db: Session, tenant: uuid.UUID, empresa: int, day: date) -> Liquidity:
     """Reserva, líneas y caja restringida vigentes ese día para una empresa."""
-    return resolve(_active(db, tenant, empresa), day)
+    return resolve(active_items(db, tenant, empresa), day)
 
 
 def _item_json(item: Af2LiquidityItem, day: date, reserve_id: int | None) -> dict[str, Any]:

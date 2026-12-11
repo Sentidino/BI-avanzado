@@ -191,7 +191,7 @@ def test_la_huella_no_depende_de_cuando_se_ejecuto() -> None:
 # ---------------------------------------------------------------------------- plantillas
 
 
-def test_las_diez_plantillas_estan_registradas_y_desactivadas(
+def test_las_diez_plantillas_estan_registradas_y_solo_las_implementadas_activas(
     client: TestClient, auth_headers: dict[str, str], data: tuple[Engine, str]
 ) -> None:
     response = client.get("/af2/templates", headers=_headers(auth_headers, data[1]))
@@ -199,10 +199,12 @@ def test_las_diez_plantillas_estan_registradas_y_desactivadas(
     found = response.json()
     templates = {item["informe"]: item for item in found["plantillas"]}
     assert sorted(templates) == [f"I{n:02d}" for n in range(1, 11)]
-    assert not any(item["disponible"] for item in templates.values())
+    # Solo la tesorería a 13 semanas tiene su cálculo implementado y verificado (AF2-03).
+    assert [key for key, item in templates.items() if item["disponible"]] == ["I05"]
     assert templates["I05"]["id"] == "weekly_liquidity"
     assert templates["I05"]["metrica"] == "D08.weekly_headroom"
-    assert templates["I05"]["series"] == ["base", "downside", "upside"]
+    assert templates["I05"]["series"] == ["base", "downside"]
+    assert "supuestos" in templates["I05"]["parametros"]["properties"]
     assert found["codigos"] == LIMIT_CODES
 
 
@@ -211,7 +213,9 @@ def test_una_plantilla_desactivada_no_se_ejecuta_ni_da_cifras(
 ) -> None:
     engine, tenant = data
     headers = _headers(auth_headers, tenant)
-    for template in plantillas.TEMPLATES:
+    disabled = [key for key, item in plantillas.registry().items() if not item.disponible]
+    assert len(disabled) == 9
+    for template in disabled:
         response = client.post("/af2/run", json={"plantilla": template, "empresa": 1},
                                headers=headers)  # fmt: skip
         assert response.status_code == 409, template
