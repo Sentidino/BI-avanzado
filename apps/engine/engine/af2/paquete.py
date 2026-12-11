@@ -44,6 +44,9 @@ DECIMALS: dict[str, Decimal] = {
 LIMIT_CODES: dict[str, str] = {
     "sin_datos": "No hay datos de esta empresa para lo que se pide.",
     "sin_saldo_inicial": "Falta el saldo de caja y bancos a la fecha de corte.",
+    "definicion_provisional": (
+        "La definición de esta cifra no está cerrada (intereses e impuestos): es provisional."
+    ),
     "datos_desactualizados": (
         "La última sincronización correcta es anterior a la fecha de corte: puede faltar "
         "información reciente."

@@ -186,9 +186,13 @@ TEMPLATES: Mapping[str, Template] = {template.id: template for template in _ALL}
 
 def _active() -> dict[str, Template]:
     """Plantillas con su cálculo ya activado. Se importan aquí para no cruzar dependencias."""
-    from engine.af2 import tesoreria
+    from engine.af2 import resultados, tesoreria
 
     return {
+        "monthly_net_result": replace(
+            TEMPLATES["monthly_net_result"],
+            calculo=resultados.monthly_net_result,
+        ),
         "weekly_liquidity": replace(
             TEMPLATES["weekly_liquidity"],
             series=("base", "downside"),

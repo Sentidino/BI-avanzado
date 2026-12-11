@@ -309,6 +309,18 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.getByRole("button", { name: "Retirar Póliza Banco Uno" }).click();
   await expect(liquidity.getByText("Sin registrar")).toHaveCount(1);
   await expect(page.getByRole("row", { name: /Póliza Banco Uno/ })).toContainText("Retirado");
+  // Salud de mi empresa (AF2-09): resultado del último cierre, flujo de caja libre de 12 meses y el colchón
+  // más bajo de la tesorería. El flujo sale con la definición actual del catálogo, rotulada como provisional.
+  await page.goto("/analisis-financiero/salud");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Salud de mi empresa");
+  const health = page.locator('dl[aria-label="Resumen del análisis"]');
+  await expect(health).toContainText("Resultado neto del último mes cerrado");
+  await expect(health).toContainText("Flujo de caja libre, 12 meses cerrados (definición actual, provisional)");
+  const monthly = page.locator("section", { has: page.getByRole("heading", { name: "Resultado neto por mes, 12 meses cerrados" }) });
+  await monthly.getByRole("button", { name: "Tabla" }).click();
+  await expect(monthly.getByRole("row")).toHaveCount(13);
+  await expect(page.getByRole("heading", { name: "Qué falta para completar el análisis" })).toBeVisible();
+  quality.push(...(await audit(page, "salud de mi empresa", { dark: true })));
   // Análisis financiero II (AF2-04): la tesorería a 13 semanas la calcula el motor; se fija en el panel
   // como definición y se recarga sin IA. Con reserva y sin líneas vigentes, el análisis es parcial.
   await page.goto("/analisis-financiero");
@@ -889,7 +901,7 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   await expect(carla.getByText(/no tiene acceso a Finanzas/).first()).toBeVisible();
   // Ni «Análisis financiero II», que es parte de Finanzas: ni el índice ni la tesorería a 13 semanas.
   await expect(nav.getByRole("link", { name: "Análisis financiero II" })).toHaveCount(0);
-  for (const path of ["/analisis-financiero", "/analisis-financiero/tesoreria"]) {
+  for (const path of ["/analisis-financiero", "/analisis-financiero/tesoreria", "/analisis-financiero/salud"]) {
     await carla.goto(path);
     await expect(carla.getByText("This page could not be found.")).toBeVisible();
   }
