@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { latestReportAi } from "@/lib/crm-report-ai";
 import { canSeeDirectionReports, getCrmReport, paramsKey, type ChangesParams } from "@/lib/crm-reports";
 import { attempt } from "@/lib/engine";

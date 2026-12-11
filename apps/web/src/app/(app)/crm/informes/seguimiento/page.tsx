@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { alertAudience } from "@/lib/crm-alerts";
 import { getCallOptions } from "@/lib/crm-call";
 import { latestReportAi } from "@/lib/crm-report-ai";

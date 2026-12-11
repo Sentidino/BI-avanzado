@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { WEB_LOG } from "./e2e/registro-servidor";
+
 /**
  * Pruebas de extremo a extremo: la interfaz compilada, el motor real con su base de datos y,
  * en lugar de Odoo y de Claude, dos sustitutos locales. Nada sale a Internet ni cuesta dinero.
@@ -63,9 +65,12 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm start -p ${WEB_PORT} -H 127.0.0.1`,
+      // `next start`, con la salida copiada a un fichero para que el recorrido vea los errores del servidor.
+      command: "node e2e/servidor-web.mjs",
       url: `http://127.0.0.1:${WEB_PORT}/login`,
       env: {
+        PORT: String(WEB_PORT),
+        E2E_WEB_LOG: WEB_LOG,
         DATABASE_URL: E2E.DATABASE_URL,
         AUTH_SECRET: E2E.AUTH_SECRET,
         AUTH_URL: `http://127.0.0.1:${WEB_PORT}`,

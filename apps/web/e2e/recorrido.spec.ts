@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -5,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 
 import { audit, capture } from "./calidad";
+import { cutShort, readsClosedRequest, serverErrors } from "./registro-servidor";
 
 /**
  * Recorrido completo de un cliente nuevo, en el orden en que lo haría de verdad: instalación,
@@ -1185,6 +1187,47 @@ test("personalizar: cada usuario ordena y oculta bloques y fija elementos en Mi 
   await page.context().storageState({ path: ADMIN_SESSION });
 });
 
+test("conexión cortada a medio pintar: el servidor no da error y la consulta queda anotada", async ({ browser, baseURL }) => {
+  // Quien cambia de pantalla antes de que la anterior termine de llegar corta la conexión, y Next da
+  // esa petición por terminada aunque la página siga pintándose. Leer entonces la cookie de empresa o
+  // la sesión fallaba en el servidor («used `cookies()` inside `after()`») sin que el navegador viera nada.
+  const session = JSON.parse(readFileSync(ADMIN_SESSION, "utf8")) as { cookies: { name: string; value: string }[] };
+  const cookie = session.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+  // El corte se barre entre 0 y 40 ms tras el primer byte: en ese tramo la página pide sus datos.
+  // Cada petición lleva una marca en la URL, que acaba en el detalle de su línea del registro.
+  const marks: string[] = [];
+  for (const slug of ["resumen", "resultados"]) {
+    for (let delay = 0; delay <= 40; delay += 2) {
+      const mark = `${slug}-${String(delay).padStart(2, "0")}`;
+      marks.push(mark);
+      await cutShort(`${baseURL}/${slug}?corte=${mark}`, cookie, delay);
+    }
+  }
+
+  // El trabajo de después de responder se hace igual: cada consulta cortada tiene su línea en el
+  // registro de accesos. Leerlo da tiempo, además, a que el servidor termine con esas peticiones.
+  const context = await browser.newContext({ storageState: ADMIN_SESSION });
+  const page = await context.newPage();
+  await expect(async () => {
+    const noted: string[] = [];
+    for (let number = 1; number <= 4; number += 1) {
+      await page.goto(`/ajustes/auditoria?grupo=consultas&pagina=${number}`);
+      await page.getByRole("navigation", { name: "Páginas del registro" }).waitFor();
+      noted.push(...(await page.locator("tbody tr td:nth-child(4)").allTextContents()));
+    }
+    expect(marks.filter((mark) => !noted.some((detail) => detail.includes(`corte: ${mark}`)))).toEqual([]);
+  }).toPass({ timeout: 30_000 });
+  // Y las páginas siguen abriéndose enteras después de los cortes.
+  for (const path of ["/resumen", "/resultados"]) {
+    await page.goto(`${path}?periodo=anio`);
+    await page.locator("main footer").waitFor();
+    await expect(page.locator("main [data-variant=destructive]")).toHaveCount(0);
+  }
+  await context.close();
+
+  expect(serverErrors().filter((line) => readsClosedRequest(line) || /Route \/(resumen|resultados)\b/.test(line))).toEqual([]);
+});
+
 test("BI+: calidad de todas las pantallas (accesibilidad, claro y oscuro y 390 px)", async ({ browser }) => {
   const context = await browser.newContext({ storageState: ADMIN_SESSION });
   const page = await context.newPage();
@@ -1664,4 +1707,10 @@ test("datos del cliente: se exportan sin secretos y se borran por completo", asy
   await page.fill("#password", ADMIN.password);
   await page.click("button[type=submit]");
   await expect(page.getByText("Email o contraseña incorrectos.")).toBeVisible();
+});
+
+test("servidor web: ningún error por leer una petición ya cerrada en todo el recorrido", () => {
+  // Va la última: mira la salida del servidor de todas las pruebas anteriores, no solo la de la
+  // que corta conexiones a propósito. Si una pantalla vuelve a leer cookies o cabeceras tarde, falla.
+  expect(serverErrors().filter(readsClosedRequest)).toEqual([]);
 });

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 
 import { money } from "@/components/crm/parts";
 import { DashboardError, DashboardSkeleton, PageHeader, SectionTitle } from "@/components/dashboard/states";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { alertAudience } from "@/lib/crm-alerts";
 import { getCallOptions } from "@/lib/crm-call";
 import { getDealMap } from "@/lib/crm-decision";

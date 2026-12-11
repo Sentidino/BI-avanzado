@@ -21,7 +21,7 @@ import { selectedCompany } from "@/lib/company";
 import { attempt } from "@/lib/engine";
 import { formatEuros, formatInteger } from "@/lib/format";
 import { todayInMadrid } from "@/lib/periods";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 

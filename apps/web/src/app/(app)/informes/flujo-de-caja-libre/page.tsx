@@ -30,7 +30,7 @@ import {
   formatValue,
 } from "@/lib/format";
 import { parsePeriod, PRESETS, todayInMadrid, type PeriodRange } from "@/lib/periods";
-import { noteReportView } from "@/lib/audit";
+import { noteReportView } from "@/lib/audit-view";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
