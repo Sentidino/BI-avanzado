@@ -146,6 +146,43 @@ function answer(body, res) {
     } }], "tool_use");
   }
 
+  if (body.tools?.[0]?.name === "redactar_explicacion") {
+    // Primero con una cifra escrita a mano (el servidor la rechaza); después, solo con marcadores.
+    const first = body.messages[0].content;
+    const pkg = JSON.parse(first.slice(first.indexOf("{")));
+    const known = (id) => pkg.hechos.some((item) => item.id === id && item.valor !== null);
+    const weekly = pkg.graficas.some((item) => item.id === "headroom_by_week");
+    const evidence = pkg.evidencias[0]?.id;
+    if (results.length === 0) {
+      return reply(res, [{ type: "tool_use", name: "redactar_explicacion", input: {
+        respuesta: { texto: "El colchón baja de la reserva: -130000 euros.", ids_hechos: ["base_min"] },
+        hechos: [], hipotesis: [], acciones: [], limitaciones: [], grafica: null, pie_grafica: null, pregunta_siguiente: null,
+      } }], "tool_use");
+    }
+    return reply(res, [{ type: "tool_use", name: "redactar_explicacion", input: {
+      respuesta: { texto: known("base_min") ? "El colchón más bajo sobre la reserva sería {base_min}." : "Con estos datos no se puede saber cuándo falta dinero.", ids_hechos: known("base_min") ? ["base_min"] : [] },
+      hechos: known("base_min") && evidence ? [{ texto: "El menor colchón sobre la reserva es {base_min}.", ids_hechos: ["base_min"], ids_evidencias: [evidence] }] : [],
+      hipotesis: [],
+      acciones: [{ texto: "Revisar el cobro más grande de las próximas semanas.", responsable: "Tesorería", plazo: "Esta semana", impacto_hecho: null, condicion: "Fecha de abono pendiente de confirmar." }],
+      limitaciones: ["Sin líneas de crédito no se conoce la liquidez con financiación."],
+      grafica: weekly ? "headroom_by_week" : null,
+      pie_grafica: weekly ? "Mira dónde la línea cruza la reserva." : null,
+      pregunta_siguiente: null,
+    } }], "tool_use");
+  }
+
+  if (body.tools?.[0]?.name === "revisar_explicacion") {
+    // Revisión de cifras: todo pasa salvo la acción, que se marca como no sostenida por sus datos.
+    const first = body.messages[0].content;
+    const review = JSON.parse(first.slice(first.indexOf("{")));
+    const revisiones = review.afirmaciones.map((item) => ({
+      indice: item.indice,
+      veredicto: item.seccion === "action" ? "revise" : "pass",
+      motivo: item.seccion === "action" ? "Falta el importe neto y la fecha del cobro." : null,
+    }));
+    return reply(res, [{ type: "tool_use", name: "revisar_explicacion", input: { revisiones } }], "tool_use");
+  }
+
   if (body.tools?.[0]?.name === "redactar_narrativa") {
     return reply(res, [{ type: "tool_use", name: "redactar_narrativa", input: narrative() }], "tool_use");
   }

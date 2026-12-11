@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { ExplanationPanel } from "@/components/af2/explanation";
 import { FactTable, KeyFacts, PackageChartCard, PackageLimits, PackageMeta, StatusBadge } from "@/components/af2/package-view";
 import { PinAnalysisButton } from "@/components/af2/pin-controls";
 import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { analysisCompany, getAnalysisRun, listAnalysisPins, runAnalysis } from "@/lib/af2";
+import { analysisCompany, getAnalysisRun, getStoredExplanation, listAnalysisPins, runAnalysis, type StoredExplanation } from "@/lib/af2";
 import { ANALYSES, type Af2Package } from "@/lib/af2-package";
 import { noteReportView } from "@/lib/audit";
 import { attempt } from "@/lib/engine";
@@ -28,7 +29,8 @@ const CHART_NOTES: Record<string, string> = {
   cash_by_week: "Saldo de bancos utilizable más los cobros y menos los pagos previstos de cada semana, sin contar líneas de crédito.",
 };
 
-function Analysis({ pkg, canFix }: { pkg: Af2Package; canFix: boolean }) {
+function Analysis({ pkg, canFix, explanation }: { pkg: Af2Package; canFix: boolean; explanation: StoredExplanation | null }) {
+  const evidences = Object.fromEntries(pkg.evidencias.map((item) => [item.id, item.etiqueta]));
   return (
     <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -36,6 +38,7 @@ function Analysis({ pkg, canFix }: { pkg: Af2Package; canFix: boolean }) {
         <PackageMeta pkg={pkg} />
       </div>
       <KeyFacts pkg={pkg} />
+      <ExplanationPanel runId={pkg.run_id} explanation={explanation} evidences={evidences} headingId="explicacion" />
       <PackageLimits pkg={pkg} canFix={canFix} headingId="limites" />
       {pkg.graficas.map((chart) => (
         <PackageChartCard key={chart.id} pkg={pkg} chart={chart} description={CHART_NOTES[chart.id]} />
@@ -60,7 +63,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
   // Una ejecución guardada (la de una tarjeta de «Mi dashboard»): se enseña tal como se calculó.
   if (wanted) {
     if (!UUID.test(wanted)) notFound();
-    const stored = await attempt(getAnalysisRun(user.tenantId, wanted));
+    const [stored, explanation] = await Promise.all([attempt(getAnalysisRun(user.tenantId, wanted)), attempt(getStoredExplanation(user.tenantId, wanted))]);
     if (!stored.ok) return <DashboardError message={stored.error} retryHref={PATH} />;
     if (stored.data.plantilla !== TEMPLATE) notFound();
     return (
@@ -77,7 +80,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
             </Button>
           </AlertDescription>
         </Alert>
-        <Analysis pkg={stored.data} canFix={canFix} />
+        <Analysis pkg={stored.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} />
       </>
     );
   }
@@ -110,6 +113,8 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
       </>
     );
   }
+  // La explicación es de esta ejecución: si los datos han cambiado, no se enseña la de antes.
+  const explanation = await attempt(getStoredExplanation(user.tenantId, run.data.run_id));
   // Una tarjeta por análisis y empresa con corte móvil y sin supuestos: si ya está, no se ofrece otra.
   const pinned = pins.ok && pins.data.some((pin) => pin.plantilla === TEMPLATE && pin.empresa_id === company.id && pin.definicion.cutoff.mode === "latest_valid_cutoff" && pin.definicion.query.assumption_set_version === "base");
   return (
@@ -127,7 +132,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
           )
         }
       />
-      <Analysis pkg={run.data} canFix={canFix} />
+      <Analysis pkg={run.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} />
     </>
   );
 }

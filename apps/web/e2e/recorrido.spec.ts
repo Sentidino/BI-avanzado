@@ -324,6 +324,19 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(headroom.getByRole("row")).toHaveCount(14);
   await expect(headroom.getByRole("rowheader").first()).toContainText("Semana 1");
   await expect(page.getByRole("row", { name: /Reserva operativa/ })).toContainText("150.000,00 €");
+  // Explicación (AF2-05): Claude redacta con marcadores; el servidor pone las cifras y revisa cada frase.
+  await page.getByRole("button", { name: "Explicar con IA" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Explicación verificada guardada." })).toBeVisible();
+  const explanation = page.getByRole("region", { name: "Explicación" });
+  await expect(explanation).toContainText("Redactada con IA y verificada cifra a cifra");
+  await expect(explanation).toContainText("El colchón más bajo sobre la reserva sería −130.000,00 €.");
+  // La acción no pasó la revisión: no se enseña, y se dice cuántas frases no han pasado.
+  await expect(explanation).not.toContainText("Revisar el cobro más grande");
+  await expect(explanation).toContainText("1 frase no ha pasado la revisión de cifras");
+  await expect(explanation).toContainText("En la gráfica:");
+  // Recargar la pantalla enseña la misma explicación guardada, sin volver a llamar a la IA.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Explicación" })).toContainText("El colchón más bajo sobre la reserva sería −130.000,00 €.");
   quality.push(...(await audit(page, "tesorería a 13 semanas", { dark: true })));
   await page.getByRole("button", { name: "Añadir a mi panel" }).click();
   await expect(page.getByRole("link", { name: "Ya está en Mi dashboard" })).toBeVisible();

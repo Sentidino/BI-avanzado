@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { packageSchema, type Af2Package } from "@/lib/af2-package";
+import type { Explanation } from "@/lib/af2-explanation";
 import { EngineError, engineFetch } from "@/lib/engine";
 import { liquidityCompany, type LiquidityCompany } from "@/lib/liquidity";
 import { currentScope, requireModuleData, restricted } from "@/lib/scope";
@@ -98,4 +99,78 @@ export async function refreshAnalysisPin(tenantId: string, userId: string, id: s
 export async function removeAnalysisPin(tenantId: string, userId: string, id: string): Promise<void> {
   await guard();
   await engineFetch(`/af2/pins/${id}?usuario=${userId}`, { tenantId, method: "DELETE" });
+}
+
+const SECCIONES = ["answer", "fact", "hypothesis", "action", "limit", "chart", "follow_up"] as const;
+const TIPOS = ["observado", "declarado", "estimado", "hipotesis"] as const;
+const VEREDICTOS = ["pass", "revise", "insufficient"] as const;
+
+const storedSchema = z.object({
+  narracion: z
+    .object({
+      narracion_id: z.string(),
+      run_id: z.string(),
+      estado: z.enum(["ok", "partial", "missing"]),
+      grafica: z.string().nullable(),
+      fuente: z.enum(["ia", "plantilla"]),
+      aviso: z.string().nullable(),
+      creado: z.string(),
+      afirmaciones: z.array(
+        z.object({
+          seccion: z.enum(SECCIONES),
+          tipo: z.enum(TIPOS),
+          texto: z.string(),
+          fact_ids: z.array(z.string()),
+          evidence_ids: z.array(z.string()),
+          veredicto: z.enum(VEREDICTOS),
+          motivo: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
+});
+
+/** Una explicación guardada de una ejecución, con su fecha. Null si nunca se ha pedido. */
+export type StoredExplanation = Explanation & { creado: string; narracion_id: string };
+
+/**
+ * La última explicación guardada de una ejecución: se lee sin volver a llamar a la IA. Así
+ * recargar la pantalla no paga otra vez ni cambia el texto.
+ */
+export async function getStoredExplanation(tenantId: string, runId: string): Promise<StoredExplanation | null> {
+  await guard();
+  const parsed = storedSchema.safeParse(await engineFetch(`/af2/run/${runId}/narracion`, { tenantId }));
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto la explicación con formato inesperado.");
+  const stored = parsed.data.narracion;
+  if (!stored) return null;
+  return {
+    narracion_id: stored.narracion_id,
+    creado: stored.creado,
+    fuente: stored.fuente,
+    aviso: stored.aviso,
+    estado: stored.estado,
+    grafica: stored.grafica,
+    afirmaciones: stored.afirmaciones,
+  };
+}
+
+/** Guarda una explicación verificada. El motor vuelve a comprobar cada referencia antes de guardarla. */
+export async function storeExplanation(tenantId: string, userId: string, runId: string, explanation: Explanation): Promise<string> {
+  await guard();
+  const saved = z.object({ narracion_id: z.string() }).safeParse(
+    await engineFetch(`/af2/run/${runId}/narracion`, {
+      tenantId,
+      method: "POST",
+      body: {
+        user_id: userId,
+        estado: explanation.estado,
+        fuente: explanation.fuente,
+        aviso: explanation.aviso,
+        grafica: explanation.grafica,
+        afirmaciones: explanation.afirmaciones,
+      },
+    }),
+  );
+  if (!saved.success) throw new EngineError("invalid", "El motor no ha confirmado la explicación guardada.");
+  return saved.data.narracion_id;
 }
