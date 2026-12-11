@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.af2 import consultas, liquidez, narracion, tesoreria
+from engine.af2 import consultas, declaraciones, liquidez, narracion, tesoreria
 from engine.af2.ejecuciones import RunError, execute, get_run
 from engine.af2.paquete import LIMIT_CODES
 from engine.af2.plantillas import registry
@@ -100,6 +100,27 @@ def read_narration(run_id: uuid.UUID, tenant: TenantId, db: Db) -> dict[str, Any
     except RunError as error:
         raise _http(error) from error
     return {"narracion": found}
+
+
+@router.post("/run/{run_id}/declaraciones", status_code=status.HTTP_201_CREATED)
+def add_statement(
+    run_id: uuid.UUID, payload: declaraciones.StatementIn, tenant: TenantId, db: Db
+) -> dict[str, Any]:
+    """Guarda lo que la persona dice sobre un análisis. Nunca cambia las cifras de Odoo."""
+    try:
+        saved = declaraciones.store(db, tenant, run_id, payload)
+    except RunError as error:
+        raise _http(error) from error
+    db.commit()
+    return saved
+
+
+@router.get("/run/{run_id}/declaraciones")
+def list_statements(run_id: uuid.UUID, tenant: TenantId, db: Db) -> dict[str, Any]:
+    try:
+        return {"declaraciones": declaraciones.list_for_run(db, tenant, run_id)}
+    except RunError as error:
+        raise _http(error) from error
 
 
 # ------------------------------------------------------------------------------- liquidez
