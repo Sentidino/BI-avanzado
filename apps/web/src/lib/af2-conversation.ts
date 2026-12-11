@@ -40,7 +40,7 @@ export type ChatMessage = {
 export function parseAmount(input: string): string | null {
   const trimmed = input.trim().replace(/\s/g, "");
   let normalized: string;
-  if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(trimmed)) normalized = trimmed.replace(/\./g, "").replace(",", ".");
+  if (/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(trimmed)) normalized = trimmed.replace(/\./g, "").replace(",", ".");
   else if (/^\d+(\.\d{1,2})?$/.test(trimmed)) normalized = trimmed;
   else return null;
   const [whole, decimals = ""] = normalized.split(".");

@@ -8,7 +8,7 @@ import { formatDate, formatEuros, formatEurosCompact } from "@/lib/format";
 /** Importe que llega como texto del motor; solo aquí, para dibujar, pasa a número. Un hueco sigue siendo hueco. */
 const amount = (value: string | null): number | null => (value === null ? null : Number(value));
 
-const SCENARIO_LABELS: Record<string, string> = { base: "Base", downside: "Adverso", upside: "Favorable" };
+const SCENARIO_LABELS: Record<string, string> = { base: "Base", downside: "Adverso", upside: "Favorable", simulado: "Con el cambio" };
 
 /** Nombre corto de una serie para la leyenda: su escenario si lo tiene, o su etiqueta. */
 export function seriesName(series: Af2Series): string {

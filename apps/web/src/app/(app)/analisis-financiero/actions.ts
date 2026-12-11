@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { logQuestion } from "@/lib/assistant/usage";
 import { audit } from "@/lib/audit";
-import { addAnalysisPin, analysisCompany, getAnalysisRun, listStatements, refreshAnalysisPin, removeAnalysisPin, storeExplanation, storeStatement, type Statement } from "@/lib/af2";
+import { addAnalysisPin, analysisCompany, createAssumptionSet, getAnalysisRun, listStatements, refreshAnalysisPin, removeAnalysisPin, runAnalysis, storeExplanation, storeStatement, type Statement } from "@/lib/af2";
+import { buildMoves, type MoveDraft } from "@/lib/af2-simulador";
 import { answerQuestion, type QuestionAnswer } from "@/lib/af2-pregunta";
 import { explainPackage, explanationFailure, type ExplainOutcome } from "@/lib/af2-narrative";
+import type { Af2Package } from "@/lib/af2-package";
 import { ANALYSES, isAnalysis } from "@/lib/af2-package";
 import { EngineError } from "@/lib/engine";
 import { clientIp } from "@/lib/request";
@@ -223,6 +225,47 @@ export async function recordStatement(
       ip: await clientIp(),
     });
     return { ok: true, statement };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+export type SimulationResult = { ok: true; sim: Af2Package; textos: string[] } | { ok: false; message: string };
+
+/**
+ * Calcula el efecto de mover cobros: guarda los movimientos como supuestos de una copia y pide el
+ * escenario con ellos, del mismo corte que el análisis abierto. Nada de esto cambia Odoo.
+ */
+export async function simulateAnalysis(runId: string, drafts: MoveDraft[]): Promise<SimulationResult> {
+  const user = await getCurrentUser();
+  if (!UUID.test(runId)) return { ok: false, message: "Análisis no válido." };
+  try {
+    const base = await getAnalysisRun(user.tenantId, runId);
+    if (base.plantilla !== "weekly_liquidity") return { ok: false, message: "Este análisis no admite simulaciones." };
+    const built = buildMoves(drafts, base);
+    if (!built.ok) return { ok: false, message: built.errors.join(" ") };
+    const setId = await createAssumptionSet(
+      user.tenantId,
+      user.id,
+      base.perimetro.empresa_id,
+      `Simulación sobre ${runId.slice(0, 8)}`,
+      built.moves,
+    );
+    const sim = await runAnalysis(user.tenantId, user.id, base.perimetro.empresa_id, "weekly_liquidity", { supuestos: setId });
+    if (sim.corte !== base.corte) {
+      return { ok: false, message: "Los datos han cambiado desde que se abrió el análisis. Vuelve a abrirlo y simula de nuevo." };
+    }
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "analisis.simulado",
+      entity: "af2_runs",
+      entityId: runId,
+      detail: { movimientos: built.moves.length, supuestos: setId, empresa: base.perimetro.empresa_id },
+      ip: await clientIp(),
+    });
+    return { ok: true, sim, textos: built.textos };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, message: error.message };
     throw error;

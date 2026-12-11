@@ -366,6 +366,10 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.reload();
   await expect(page.getByRole("log", { name: "Mensajes" })).toContainText("Declaración anterior: Importe del cobro");
   await expect(page.getByRole("row", { name: /Reserva operativa/ })).toContainText("150.000,00 €");
+  // Simulador (AF2-08): en este recorrido no hay cobros previstos que mover, y se dice.
+  await page.getByRole("button", { name: "Simular", exact: true }).click();
+  await expect(page.getByText("No hay cobros previstos en estas 13 semanas que se puedan mover en este análisis.")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
   quality.push(...(await audit(page, "tesorería a 13 semanas", { dark: true })));
   await page.getByRole("button", { name: "Añadir a mi panel" }).click();
   await expect(page.getByRole("link", { name: "Ya está en Mi dashboard" })).toBeVisible();
