@@ -171,6 +171,40 @@ function answer(body, res) {
     } }], "tool_use");
   }
 
+  if (body.tools?.[0]?.name === "responder_pregunta") {
+    // Contexto: el paquete, la pregunta y las declaraciones, todo como datos.
+    const first = body.messages[0].content;
+    const context = JSON.parse(first.slice(first.indexOf("{")));
+    const question = context.pregunta;
+    if (/cobro grande/i.test(question)) {
+      return reply(res, [{ type: "tool_use", name: "responder_pregunta", input: {
+        estado: "clarify",
+        respuesta: { texto: "Depende de cuándo entre ese cobro: sin él no se sabe si la caja baja de la reserva.", ids_hechos: [] },
+        limitaciones: [],
+        aclaracion: {
+          pregunta: "¿Qué importe tiene el cobro grande y en qué fecha entra?",
+          por_que: "Según cuándo entre, la caja de esa semana cambia.",
+          desbloquea: "Se podrá calcular la semana de la primera caída.",
+          opciones: [{ etiqueta: "Importe del cobro", tipo: "importe" }, { etiqueta: "Fecha de abono", tipo: "fecha" }],
+        },
+      } }], "tool_use");
+    }
+    // Primero con una cifra escrita a mano (el servidor la rechaza); después, solo con marcadores.
+    if (results.length === 0) {
+      return reply(res, [{ type: "tool_use", name: "responder_pregunta", input: {
+        estado: "partial",
+        respuesta: { texto: "Sí, el colchón llega a -130000 euros.", ids_hechos: ["base_min"] },
+        limitaciones: [], aclaracion: null,
+      } }], "tool_use");
+    }
+    return reply(res, [{ type: "tool_use", name: "responder_pregunta", input: {
+      estado: "partial",
+      respuesta: { texto: "El colchón más bajo sobre la reserva sería {base_min}.", ids_hechos: ["base_min"] },
+      limitaciones: ["Sin líneas de crédito no se conoce la liquidez con financiación."],
+      aclaracion: null,
+    } }], "tool_use");
+  }
+
   if (body.tools?.[0]?.name === "revisar_explicacion") {
     // Revisión de cifras: todo pasa salvo la acción, que se marca como no sostenida por sus datos.
     const first = body.messages[0].content;

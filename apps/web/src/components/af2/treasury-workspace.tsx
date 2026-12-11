@@ -7,6 +7,7 @@ import { ConversationPanel } from "@/components/af2/conversation";
 import { weekValue, weeks } from "@/lib/af2-conversation";
 import type { Explanation } from "@/lib/af2-explanation";
 import type { Af2Chart, Af2Package } from "@/lib/af2-package";
+import type { Statement } from "@/lib/af2";
 import { formatDate } from "@/lib/format";
 
 /**
@@ -17,11 +18,13 @@ export function TreasuryWorkspace({
   pkg,
   chart,
   explanation,
+  statements,
   description,
 }: {
   pkg: Af2Package;
   chart: Af2Chart;
   explanation: Explanation | null;
+  statements: Statement[];
   description?: React.ReactNode;
 }) {
   const list = weeks(pkg);
@@ -64,7 +67,7 @@ export function TreasuryWorkspace({
           </dl>
         ) : null}
       </div>
-      <ConversationPanel pkg={pkg} explanation={explanation} week={week} onClearWeek={() => setSelected(null)} className="lg:sticky lg:top-4" />
+      <ConversationPanel pkg={pkg} explanation={explanation} week={week} onClearWeek={() => setSelected(null)} statements={statements} className="lg:sticky lg:top-4" />
     </div>
   );
 }

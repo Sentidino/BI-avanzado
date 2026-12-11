@@ -9,7 +9,7 @@ import { PinAnalysisButton } from "@/components/af2/pin-controls";
 import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dashboard/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { analysisCompany, getAnalysisRun, getStoredExplanation, listAnalysisPins, runAnalysis, type StoredExplanation } from "@/lib/af2";
+import { analysisCompany, getAnalysisRun, getStoredExplanation, listAnalysisPins, listStatements, runAnalysis, type Statement, type StoredExplanation } from "@/lib/af2";
 import { ANALYSES, mainChart, type Af2Package } from "@/lib/af2-package";
 import { TreasuryWorkspace } from "@/components/af2/treasury-workspace";
 import { noteReportView } from "@/lib/audit";
@@ -30,7 +30,7 @@ const CHART_NOTES: Record<string, string> = {
   cash_by_week: "Saldo de bancos utilizable más los cobros y menos los pagos previstos de cada semana, sin contar líneas de crédito.",
 };
 
-function Analysis({ pkg, canFix, explanation }: { pkg: Af2Package; canFix: boolean; explanation: StoredExplanation | null }) {
+function Analysis({ pkg, canFix, explanation, statements }: { pkg: Af2Package; canFix: boolean; explanation: StoredExplanation | null; statements: Statement[] }) {
   const evidences = Object.fromEntries(pkg.evidencias.map((item) => [item.id, item.etiqueta]));
   // La gráfica principal va con su conversación; las demás, debajo, cada una con su tabla.
   const main = mainChart(pkg);
@@ -44,7 +44,7 @@ function Analysis({ pkg, canFix, explanation }: { pkg: Af2Package; canFix: boole
       <KeyFacts pkg={pkg} />
       {main ? (
         <section aria-label="Gráfica y conversación" className="grid min-w-0 gap-3">
-          <TreasuryWorkspace pkg={pkg} chart={main} explanation={explanation} description={CHART_NOTES[main.id]} />
+          <TreasuryWorkspace pkg={pkg} chart={main} explanation={explanation} statements={statements} description={CHART_NOTES[main.id]} />
         </section>
       ) : null}
       <ExplanationPanel runId={pkg.run_id} explanation={explanation} evidences={evidences} headingId="explicacion" />
@@ -72,7 +72,11 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
   // Una ejecución guardada (la de una tarjeta de «Mi dashboard»): se enseña tal como se calculó.
   if (wanted) {
     if (!UUID.test(wanted)) notFound();
-    const [stored, explanation] = await Promise.all([attempt(getAnalysisRun(user.tenantId, wanted)), attempt(getStoredExplanation(user.tenantId, wanted))]);
+    const [stored, explanation, statements] = await Promise.all([
+      attempt(getAnalysisRun(user.tenantId, wanted)),
+      attempt(getStoredExplanation(user.tenantId, wanted)),
+      attempt(listStatements(user.tenantId, wanted)),
+    ]);
     if (!stored.ok) return <DashboardError message={stored.error} retryHref={PATH} />;
     if (stored.data.plantilla !== TEMPLATE) notFound();
     return (
@@ -89,7 +93,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
             </Button>
           </AlertDescription>
         </Alert>
-        <Analysis pkg={stored.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} />
+        <Analysis pkg={stored.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} statements={statements.ok ? statements.data : []} />
       </>
     );
   }
@@ -123,7 +127,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
     );
   }
   // La explicación es de esta ejecución: si los datos han cambiado, no se enseña la de antes.
-  const explanation = await attempt(getStoredExplanation(user.tenantId, run.data.run_id));
+  const [explanation, statements] = await Promise.all([attempt(getStoredExplanation(user.tenantId, run.data.run_id)), attempt(listStatements(user.tenantId, run.data.run_id))]);
   // Una tarjeta por análisis y empresa con corte móvil y sin supuestos: si ya está, no se ofrece otra.
   const pinned = pins.ok && pins.data.some((pin) => pin.plantilla === TEMPLATE && pin.empresa_id === company.id && pin.definicion.cutoff.mode === "latest_valid_cutoff" && pin.definicion.query.assumption_set_version === "base");
   return (
@@ -141,7 +145,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analisis-finan
           )
         }
       />
-      <Analysis pkg={run.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} />
+      <Analysis pkg={run.data} canFix={canFix} explanation={explanation.ok ? explanation.data : null} statements={statements.ok ? statements.data : []} />
     </>
   );
 }

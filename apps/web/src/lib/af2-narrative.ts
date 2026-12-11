@@ -380,9 +380,9 @@ export function templateExplanation(pkg: Af2Package, aviso: string | null): Expl
   return { fuente: "plantilla", aviso, estado: pkg.estado, grafica: checked.value.grafica, afirmaciones: checked.value.afirmaciones };
 }
 
-type Review = z.infer<typeof reviewSchema>["revisiones"][number];
+export type Review = z.infer<typeof reviewSchema>["revisiones"][number];
 
-function checkReview(input: unknown, total: number): Checked<Review[]> {
+export function checkReview(input: unknown, total: number): Checked<Review[]> {
   const parsed = reviewSchema.safeParse(input);
   if (!parsed.success) return { ok: false, errors: parsed.error.issues.slice(0, 8).map((issue) => issue.message) };
   const errors: string[] = [];

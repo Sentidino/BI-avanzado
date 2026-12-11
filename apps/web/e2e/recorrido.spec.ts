@@ -348,8 +348,24 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await expect(chat).toContainText("−130.000,00 €");
   await page.getByRole("button", { name: "Probar otro escenario" }).click();
   await expect(chat).toContainText("AF2-08");
-  // La pregunta libre no está todavía: el campo se ve, pero no admite texto.
-  await expect(page.locator("#conversacion-pregunta")).toBeDisabled();
+  // Preguntas libres (AF2-07): la respuesta sale de los datos del análisis; Claude redacta con marcadores.
+  const panel = page.getByRole("region", { name: "Conversación sobre el análisis" });
+  await panel.getByLabel("Tu pregunta").fill("¿Me llega para las nóminas?");
+  await panel.getByRole("button", { name: "Preguntar", exact: true }).click();
+  await expect(chat).toContainText("El colchón más bajo sobre la reserva sería −130.000,00 €.");
+  // Si falta un dato que cambia la respuesta, Claude lo pide con sus opciones; «No lo sé» siempre está.
+  await panel.getByLabel("Tu pregunta").fill("¿Cuándo entra el cobro grande?");
+  await panel.getByRole("button", { name: "Preguntar", exact: true }).click();
+  await expect(chat).toContainText("¿Qué importe tiene el cobro grande y en qué fecha entra?");
+  await expect(page.getByRole("button", { name: "No lo sé" })).toBeVisible();
+  await page.getByLabel("Importe del cobro").fill("40.000,50");
+  await page.getByRole("button", { name: "Registrar Importe del cobro" }).click();
+  await expect(chat).toContainText("Importe del cobro: 40.000,50 €");
+  await expect(chat).toContainText("Afecta solo a esta conversación");
+  // Lo registrado sobrevive a recargar, como declaración anterior, y no cambia las cifras del análisis.
+  await page.reload();
+  await expect(page.getByRole("log", { name: "Mensajes" })).toContainText("Declaración anterior: Importe del cobro");
+  await expect(page.getByRole("row", { name: /Reserva operativa/ })).toContainText("150.000,00 €");
   quality.push(...(await audit(page, "tesorería a 13 semanas", { dark: true })));
   await page.getByRole("button", { name: "Añadir a mi panel" }).click();
   await expect(page.getByRole("link", { name: "Ya está en Mi dashboard" })).toBeVisible();

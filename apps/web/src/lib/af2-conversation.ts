@@ -18,13 +18,44 @@ export const ACTION_LABELS: Record<Action, string> = {
   scenario: "Probar otro escenario",
 };
 
+/** Una aclaración que pide el dato que falta, con sus opciones (y «No lo sé», que siempre está). */
+export type Clarification = {
+  pregunta: string;
+  porQue: string;
+  desbloquea: string;
+  opciones: { etiqueta: string; tipo: "opcion" | "importe" | "fecha" }[];
+};
+
 export type ChatMessage = {
   id: number;
   role: "assistant" | "user";
   text: string;
   /** Cifras o datos que acompañan al texto, en filas rotuladas. */
   rows?: { label: string; value: string }[];
+  /** Si la respuesta pide un dato que falta: la pregunta concreta y sus opciones. */
+  clarification?: Clarification;
 };
+
+/** «12.345,50» o «12345.5» → «12345.50»; null si no es un importe. Solo para escribirlo en la interfaz. */
+export function parseAmount(input: string): string | null {
+  const trimmed = input.trim().replace(/\s/g, "");
+  let normalized: string;
+  if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(trimmed)) normalized = trimmed.replace(/\./g, "").replace(",", ".");
+  else if (/^\d+(\.\d{1,2})?$/.test(trimmed)) normalized = trimmed;
+  else return null;
+  const [whole, decimals = ""] = normalized.split(".");
+  if (Number(whole) > 99_999_999_999_999) return null;
+  return `${whole}.${(decimals + "00").slice(0, 2)}`;
+}
+
+/** Lo que se dice cuando la persona registra una declaración desde la conversación. */
+export function statementAck(texto: string, id: number): ChatMessage {
+  return {
+    id,
+    role: "assistant",
+    text: `Lo registro como declaración de esta conversación: «${texto}». Afecta solo a esta conversación. No cambia las cifras del análisis, que vienen de Odoo; su efecto se verá en una simulación en copia (AF2-08).`,
+  };
+}
 
 /** La semana seleccionada: su índice en la serie base y lo que dice el paquete de ella. */
 export type WeekSelection = { index: number; label: string; date: string };
