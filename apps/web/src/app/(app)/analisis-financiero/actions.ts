@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { logQuestion } from "@/lib/assistant/usage";
 import { audit } from "@/lib/audit";
-import { addAnalysisPin, analysisCompany, getAnalysisRun, refreshAnalysisPin, removeAnalysisPin, storeExplanation } from "@/lib/af2";
+import { addAnalysisPin, analysisCompany, getAnalysisRun, listStatements, refreshAnalysisPin, removeAnalysisPin, storeExplanation, storeStatement, type Statement } from "@/lib/af2";
+import { answerQuestion, type QuestionAnswer } from "@/lib/af2-pregunta";
 import { explainPackage, explanationFailure, type ExplainOutcome } from "@/lib/af2-narrative";
 import { ANALYSES, isAnalysis } from "@/lib/af2-package";
 import { EngineError } from "@/lib/engine";
@@ -128,6 +129,100 @@ export async function explainAnalysis(_previous: AnalysisState, form: FormData):
       ok: true,
       message: outcome.explanation.fuente === "ia" ? "Explicación verificada guardada." : "Explicación de plantilla guardada: sin IA verificada.",
     };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+export type QuestionResult = { ok: true; answer: QuestionAnswer } | { ok: false; message: string };
+
+const QUESTION_MAX = 500;
+const WEEK_MAX = 40;
+
+/**
+ * Una pregunta libre sobre el análisis abierto. Se responde con los datos de esa ejecución (y de esa
+ * empresa, que es la del análisis, no la del selector): el texto lo redacta Claude con marcadores y el
+ * servidor pone las cifras. Las declaraciones de la persona se le pasan como datos, sin valor de cifra.
+ */
+export async function askAnalysis(runId: string, question: string, week: string | null): Promise<QuestionResult> {
+  const user = await getCurrentUser();
+  const text = question.trim();
+  if (!UUID.test(runId)) return { ok: false, message: "Análisis no válido." };
+  if (text.length === 0 || text.length > QUESTION_MAX) return { ok: false, message: `La pregunta tiene que tener entre 1 y ${QUESTION_MAX} caracteres.` };
+  if (week !== null && (week.length > WEEK_MAX || week.length === 0)) return { ok: false, message: "Semana no válida." };
+  const started = Date.now();
+  try {
+    const pkg = await getAnalysisRun(user.tenantId, runId);
+    if (!isAnalysis(pkg.plantilla)) return { ok: false, message: "Este análisis no admite preguntas." };
+    const statements: Statement[] = await listStatements(user.tenantId, runId);
+    const outcome = await answerQuestion(pkg, {
+      question: text,
+      week,
+      statements: statements.map((item) => ({ texto: item.texto, magnitud: item.magnitud, unidad: item.unidad, fecha_referida: item.fecha_referida, alcance: item.alcance })),
+    });
+    if (outcome.model && outcome.usage) {
+      await logQuestion({
+        tenantId: user.tenantId,
+        userId: user.id,
+        question: `[Análisis financiero II] ${text}`,
+        model: outcome.model,
+        usage: outcome.usage,
+        costUsd: outcome.costUsd,
+        toolCalls: outcome.intentos,
+        outcome: outcome.outcome,
+        durationMs: Date.now() - started,
+      });
+    }
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "analisis.preguntado",
+      entity: "af2_runs",
+      entityId: runId,
+      detail: { plantilla: pkg.plantilla, fuente: outcome.answer.fuente, estado: outcome.answer.estado, aclaracion: outcome.answer.aclaracion !== null },
+      ip: await clientIp(),
+    });
+    return { ok: true, answer: outcome.answer };
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+/**
+ * Registra lo que la persona dice (una cantidad, una fecha o una opción) como declaración de esta
+ * conversación. No cambia ninguna cifra del análisis: es material para una simulación en copia.
+ */
+export async function recordStatement(
+  runId: string,
+  input: { texto: string; magnitud: string | null; unidad: "moneda" | "dias" | "fecha" | null; fecha_referida: string | null },
+): Promise<{ ok: true; statement: Statement } | { ok: false; message: string }> {
+  const user = await getCurrentUser();
+  if (!UUID.test(runId)) return { ok: false, message: "Análisis no válido." };
+  const texto = input.texto.trim();
+  if (texto.length === 0 || texto.length > 300) return { ok: false, message: "La declaración tiene que tener entre 1 y 300 caracteres." };
+  if (input.magnitud !== null && !/^\d{1,14}(\.\d{1,2})?$/.test(input.magnitud)) return { ok: false, message: "La cantidad no es un importe válido." };
+  const fecha = input.fecha_referida !== null && /^\d{4}-\d{2}-\d{2}$/.test(input.fecha_referida) ? input.fecha_referida : null;
+  if (input.fecha_referida !== null && fecha === null) return { ok: false, message: "La fecha no es válida." };
+  try {
+    const statement = await storeStatement(user.tenantId, user.id, runId, {
+      texto,
+      magnitud: input.magnitud,
+      unidad: input.unidad,
+      fecha_referida: fecha,
+      alcance: "conversacion",
+    });
+    await audit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: "analisis.declaracion",
+      entity: "af2_statements",
+      entityId: statement.id,
+      detail: { unidad: statement.unidad, con_cantidad: statement.magnitud !== null, alcance: statement.alcance },
+      ip: await clientIp(),
+    });
+    return { ok: true, statement };
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, message: error.message };
     throw error;

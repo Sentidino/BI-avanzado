@@ -73,6 +73,8 @@ const LABELS: Record<string, string> = {
   "liquidez.alta": "Dato de liquidez registrado",
   "liquidez.retirada": "Dato de liquidez retirado",
   "analisis.explicado": "Análisis explicado",
+  "analisis.preguntado": "Pregunta sobre un análisis",
+  "analisis.declaracion": "Declaración sobre un análisis",
 };
 
 export function actionLabel(action: string): string {

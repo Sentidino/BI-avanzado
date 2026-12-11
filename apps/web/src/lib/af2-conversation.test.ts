@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calcAnswer, explainAnswer, openingMessage, scenarioAnswer, weekValue, weeks } from "./af2-conversation";
+import { calcAnswer, explainAnswer, openingMessage, parseAmount, scenarioAnswer, weekValue, weeks } from "./af2-conversation";
 import type { Explanation } from "./af2-explanation";
 import { packageSchema, type Af2Package } from "./af2-package";
 
@@ -109,5 +109,19 @@ describe("respuestas de la conversación", () => {
     const opening = openingMessage(pkg, null, 0);
     expect(opening.text).toContain("Empresa Demo");
     expect(opening.text).toContain("Explicar con IA");
+  });
+});
+
+describe("importe que escribe la persona", () => {
+  it("entiende el formato español y el de punto decimal, y rechaza lo que no es un importe", () => {
+    expect(parseAmount("40.000,50")).toBe("40000.50");
+    expect(parseAmount("40000")).toBe("40000.00");
+    expect(parseAmount("40000.5")).toBe("40000.50");
+    expect(parseAmount("12,3")).toBe("12.30");
+    expect(parseAmount(" 1.250 ")).toBe("1250.00");
+    expect(parseAmount("abc")).toBeNull();
+    expect(parseAmount("1.2.3")).toBeNull();
+    expect(parseAmount("-5")).toBeNull();
+    expect(parseAmount("")).toBeNull();
   });
 });

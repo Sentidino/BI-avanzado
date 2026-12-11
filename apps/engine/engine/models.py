@@ -1951,6 +1951,44 @@ class Af2Claim(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Af2Statement(Base):
+    """Lo que la persona dice en la conversación de un análisis (AF2-07).
+
+    Solo crece: una corrección es otra fila. Nunca sustituye al dato de Odoo: es material para una
+    simulación en copia (AF2-08). `alcance` dice si vale solo para esta conversación o si se propone
+    guardarla para revisiones futuras (memoria, AF2-15).
+    """
+
+    __tablename__ = "af2_statements"
+    __table_args__ = (
+        CheckConstraint("unidad IN ('moneda', 'dias', 'fecha')", name="ck_af2_statements_unidad"),
+        CheckConstraint(
+            "alcance IN ('conversacion', 'propuesta_memoria')", name="ck_af2_statements_alcance"
+        ),
+        CheckConstraint("magnitud IS NULL OR magnitud >= 0", name="ck_af2_statements_magnitud"),
+        Index("ix_af2_statements_run", "tenant_id", "run_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("af2_runs.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    texto: Mapped[str] = mapped_column(Text)
+    magnitud: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    unidad: Mapped[str | None] = mapped_column(String(10))
+    fecha_referida: Mapped[date | None] = mapped_column(Date)
+    alcance: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Af2ForecastIssue(Base):
     """Una previsión tal como se emitió un día: lo que se esperaba con lo que entonces se sabía.
 

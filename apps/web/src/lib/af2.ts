@@ -174,3 +174,39 @@ export async function storeExplanation(tenantId: string, userId: string, runId: 
   if (!saved.success) throw new EngineError("invalid", "El motor no ha confirmado la explicación guardada.");
   return saved.data.narracion_id;
 }
+
+const statementSchema = z.object({
+  id: z.string(),
+  texto: z.string(),
+  magnitud: z.string().nullable(),
+  unidad: z.enum(["moneda", "dias", "fecha"]).nullable(),
+  fecha_referida: z.string().nullable(),
+  alcance: z.enum(["conversacion", "propuesta_memoria"]),
+  creado: z.string(),
+});
+
+export type Statement = z.infer<typeof statementSchema>;
+
+/** Lo que la persona ha dicho sobre un análisis. Son datos suyos: nunca cambian las cifras de Odoo. */
+export async function listStatements(tenantId: string, runId: string): Promise<Statement[]> {
+  await guard();
+  const parsed = z.object({ declaraciones: z.array(statementSchema) }).safeParse(await engineFetch(`/af2/run/${runId}/declaraciones`, { tenantId }));
+  if (!parsed.success) throw new EngineError("invalid", "El motor ha devuelto las declaraciones con formato inesperado.");
+  return parsed.data.declaraciones;
+}
+
+export type StatementRequest = {
+  texto: string;
+  magnitud: string | null;
+  unidad: "moneda" | "dias" | "fecha" | null;
+  fecha_referida: string | null;
+  alcance: "conversacion" | "propuesta_memoria";
+};
+
+/** Guarda una declaración. El motor rechaza lo incoherente; ninguna cifra del análisis cambia. */
+export async function storeStatement(tenantId: string, userId: string, runId: string, request: StatementRequest): Promise<Statement> {
+  await guard();
+  const saved = statementSchema.safeParse(await engineFetch(`/af2/run/${runId}/declaraciones`, { tenantId, method: "POST", body: { user_id: userId, ...request } }));
+  if (!saved.success) throw new EngineError("invalid", "El motor no ha confirmado la declaración guardada.");
+  return saved.data;
+}
