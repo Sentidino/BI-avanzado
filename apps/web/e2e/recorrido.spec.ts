@@ -277,6 +277,38 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.goto("/clientes/ranking?empresa=2");
   await expect(page.locator("[data-filter-bar]")).toContainText("Empresa Demo");
   await expect(rankingTotals).toContainText("2.933,63 €");
+  // Liquidez (AF2-02): la reserva y las líneas son de una empresa; con «todas» hay que elegir una.
+  await page.goto("/ajustes/liquidez");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Liquidez");
+  const liquidity = page.locator('dl[aria-label="Liquidez vigente hoy"]');
+  await expect(liquidity).toBeVisible();
+  await companySelect.selectOption({ label: "Todas las empresas (suma sin consolidar)" });
+  await expect(page.getByText("Elige una empresa", { exact: true })).toBeVisible();
+  await expect(liquidity).toHaveCount(0);
+  await companySelect.selectOption({ label: "Empresa Demo" });
+  // Sin datos no hay ceros: la reserva y las líneas salen «Sin registrar».
+  await expect(liquidity.getByText("Sin registrar")).toHaveCount(2);
+  await page.getByLabel("Caja mínima a conservar (€)").fill("mucho");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("El importe tiene que ser una cantidad en euros");
+  await page.getByLabel("Caja mínima a conservar (€)").fill("150.000");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(liquidity).toContainText("150.000,00 €");
+  // Una póliza de 100.000 € con 25.000,50 € dispuestos deja 74.999,50 € disponibles.
+  await page.getByLabel("Qué quieres registrar").selectOption("linea");
+  await page.getByLabel("Nombre").fill("Póliza Banco Uno");
+  await page.getByLabel("Límite de la línea (€)").fill("100000");
+  await page.getByLabel("Ya dispuesto (€)").fill("25.000,50");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(liquidity).toContainText("74.999,50 €");
+  quality.push(...(await audit(page, "ajustes de liquidez", { dark: true })));
+  // La otra empresa no hereda nada; y retirar la póliza no la borra del historial.
+  await companySelect.selectOption({ label: "Filial Lisboa" });
+  await expect(liquidity.getByText("Sin registrar")).toHaveCount(2);
+  await companySelect.selectOption({ label: "Empresa Demo" });
+  await page.getByRole("button", { name: "Retirar Póliza Banco Uno" }).click();
+  await expect(liquidity.getByText("Sin registrar")).toHaveCount(1);
+  await expect(page.getByRole("row", { name: /Póliza Banco Uno/ })).toContainText("Retirado");
   // Edición por la gerencia: umbrales de alerta y presupuesto propio, con versiones.
   await page.goto("/ajustes/proyectos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos");

@@ -1931,3 +1931,53 @@ class Af2ForecastIssue(Base):
     detalle: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     huella: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Af2LiquidityItem(Base):
+    """Dato de liquidez que Odoo no tiene: reserva operativa, línea de crédito o caja restringida.
+
+    Lo introduce la administración del cliente, por empresa y con vigencia: una ejecución usa lo
+    vigente en sus fechas. No se borra: se retira, para poder reproducir lo que se calculó antes.
+    """
+
+    __tablename__ = "af2_liquidity_items"
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('reserva', 'linea', 'restringida')", name="ck_af2_liquidity_items_tipo"
+        ),
+        CheckConstraint("importe >= 0", name="ck_af2_liquidity_items_importe"),
+        CheckConstraint(
+            "dispuesto IS NULL OR (tipo = 'linea' AND dispuesto >= 0 AND dispuesto <= importe)",
+            name="ck_af2_liquidity_items_dispuesto",
+        ),
+        CheckConstraint(
+            "vigente_hasta IS NULL OR vigente_hasta >= vigente_desde",
+            name="ck_af2_liquidity_items_vigencia",
+        ),
+        Index("ix_af2_liquidity_items_empresa", "tenant_id", "empresa_id", "tipo"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    tipo: Mapped[str] = mapped_column(String(20))
+    nombre: Mapped[str] = mapped_column(String(120))
+    # Reserva: caja mínima a conservar. Línea: límite comprometido. Restringida: caja no utilizable.
+    importe: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    # Solo en una línea: lo ya dispuesto. Lo disponible es el límite menos lo dispuesto.
+    dispuesto: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+    # Solo en una línea: comprometida y desembolsable. Si no, no cuenta como liquidez.
+    elegible: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    vigente_desde: Mapped[date] = mapped_column(Date)
+    vigente_hasta: Mapped[date | None] = mapped_column(Date)
+    nota: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    retirado_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retirado_por: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
