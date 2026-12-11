@@ -7,7 +7,7 @@ Primera plantilla activa de «Análisis financiero II». Responde a **«¿cuánd
 | **Caja antes de financiación** | Caja utilizable (saldo contable de caja y bancos menos caja restringida) más los cobros y menos los pagos previstos de cada semana, sin usar ninguna línea de crédito |
 | **Colchón (holgura)** | Esa caja, más la línea de crédito elegible aún sin disponer, menos la reserva operativa. Su mínimo en las 13 semanas es el «menor colchón» (D08) |
 
-Todavía no hay pantalla: se ejecuta con `POST /af2/run` (`plantilla: "weekly_liquidity"`) y devuelve un paquete de resultados ([01-ejecuciones.md](01-ejecuciones.md)). La pantalla llega con AF2-06.
+Se ejecuta con `POST /af2/run` (`plantilla: "weekly_liquidity"`) y devuelve un paquete de resultados ([01-ejecuciones.md](01-ejecuciones.md)). La pantalla y la tarjeta de «Mi dashboard» están en [04-consulta-fija.md](04-consulta-fija.md); la conversación llega con AF2-06.
 
 ## De dónde sale cada dato
 
@@ -56,7 +56,7 @@ Las **series mensuales** (cierre del año) siguen sumando todas las empresas: se
 
 ## Qué no hace
 
-- No dibuja nada: la pantalla es AF2-06.
+- No explica nada en texto: la narración verificada es AF2-05 y la conversación, AF2-06.
 - No hay escenario favorable (`upside`) ni supuestos de impago, coste o financiación nueva.
 - No simula disponer de la línea: enseña la caja antes de usarla y el colchón contando con ella.
 - No baja a detalle diario ni avisa de un descubierto dentro de la semana.

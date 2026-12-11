@@ -89,7 +89,7 @@ Una ejecución es **siempre de una sola empresa**: no existe «todas». La inter
 | `af2_runs` | Una fila por ejecución: empresa, plantilla y versión, parámetros, corte, versión de supuestos, estado, códigos, el paquete entero, su huella y quién la pidió |
 | `af2_forecast_issues` | Una fila por previsión emitida: serie o tesorería, escenario, fecha de emisión, grano, horizonte, método, los puntos (periodo y valor) y un detalle (el error que tenía el modelo ese día) |
 
-Las dos **solo crecen**: un disparador impide modificar una fila. La **huella** de una ejecución es la del contenido del paquete sin el identificador ni la hora: dos ejecuciones con el mismo resultado tienen la misma huella, y así se sabrá si un panel ha cambiado.
+Las dos **solo crecen**: un disparador impide modificar una fila. La **huella** de una ejecución es la del contenido del paquete sin el identificador ni la hora: dos ejecuciones con el mismo resultado tienen la misma huella, y así se sabrá si un panel ha cambiado. Desde AF2-04, pedir una ejecución cuyo resultado ya existe (misma empresa, plantilla, versión, corte y huella) **devuelve la que había** en vez de guardar otra: recargar una pantalla o pulsar «Actualizar» sin datos nuevos no llena la tabla.
 
 Las dos se borran al cambiar de Odoo o al empezar de cero (`ODOO_DERIVED_TABLES`), porque se calcularon con la copia borrada. Entran en la exportación y en el borrado completo del cliente como cualquier tabla con `tenant_id`.
 

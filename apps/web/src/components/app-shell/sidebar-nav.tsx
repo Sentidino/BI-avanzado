@@ -3,6 +3,7 @@
 import {
   Activity,
   BarChart3,
+  ChartSpline,
   CalendarCheck,
   ClipboardList,
   Gauge,
@@ -54,6 +55,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   compras: Package,
   informes: FileText,
   previsiones: TrendingUp,
+  analisis: ChartSpline,
   hoy: ListChecks,
   prevision: Target,
   actividad: Activity,

@@ -309,6 +309,43 @@ test("dashboard: las seis páginas cargan con cifras y sin errores", async ({ pa
   await page.getByRole("button", { name: "Retirar Póliza Banco Uno" }).click();
   await expect(liquidity.getByText("Sin registrar")).toHaveCount(1);
   await expect(page.getByRole("row", { name: /Póliza Banco Uno/ })).toContainText("Retirado");
+  // Análisis financiero II (AF2-04): la tesorería a 13 semanas la calcula el motor; se fija en el panel
+  // como definición y se recarga sin IA. Con reserva y sin líneas vigentes, el análisis es parcial.
+  await page.goto("/analisis-financiero");
+  await page.getByRole("link", { name: /Tesorería a 13 semanas/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tesorería a 13 semanas");
+  await expect(page.getByText("Parcial", { exact: true })).toBeVisible();
+  const summary = page.locator('dl[aria-label="Resumen del análisis"]');
+  await expect(summary).toContainText("Colchón sobre la reserva al corte");
+  await expect(page.getByRole("heading", { name: "Qué falta para completar el análisis" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Registrarlo en Ajustes → Liquidez" })).toBeVisible();
+  const headroom = page.locator("section", { has: page.getByRole("heading", { name: "Colchón semanal sobre la reserva" }) });
+  await headroom.getByRole("button", { name: "Tabla" }).click();
+  await expect(headroom.getByRole("row")).toHaveCount(14);
+  await expect(headroom.getByRole("rowheader").first()).toContainText("Semana 1");
+  await expect(page.getByRole("row", { name: /Reserva operativa/ })).toContainText("150.000,00 €");
+  quality.push(...(await audit(page, "tesorería a 13 semanas", { dark: true })));
+  await page.getByRole("button", { name: "Añadir a mi panel" }).click();
+  await expect(page.getByRole("link", { name: "Ya está en Mi dashboard" })).toBeVisible();
+  await page.getByRole("link", { name: "Ya está en Mi dashboard" }).click();
+  const card = page.getByRole("article", { name: /Tesorería a 13 semanas/ });
+  await expect(card).toContainText("¿Cuándo podría faltar dinero?");
+  await expect(card).toContainText("Empresa Demo");
+  await expect(card.getByRole("heading", { name: "Colchón semanal sobre la reserva" })).toBeVisible();
+  // La tarjeta guarda su empresa: no cambia con el selector de la cabecera, ni al recargar.
+  await companySelect.selectOption({ label: "Filial Lisboa" });
+  await page.reload();
+  await expect(card).toContainText("Empresa Demo");
+  await companySelect.selectOption({ label: "Empresa Demo" });
+  await card.getByRole("button", { name: /^Actualizar/ }).click();
+  await expect(card.getByRole("status")).toContainText("Actualizado.");
+  quality.push(...(await audit(page, "análisis fijado en Mi dashboard", { dark: true })));
+  await card.getByRole("link", { name: /^Abrir análisis/ }).click();
+  await expect(page.getByText("Estás viendo un análisis guardado")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Reserva operativa/ })).toContainText("150.000,00 €");
+  await page.goto("/mi-dashboard");
+  await card.getByRole("button", { name: /^Quitar/ }).click();
+  await expect(card).toHaveCount(0);
   // Edición por la gerencia: umbrales de alerta y presupuesto propio, con versiones.
   await page.goto("/ajustes/proyectos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos");
@@ -797,6 +834,12 @@ test("módulos: un usuario solo con CRM no ve nada de Finanzas", async ({ page, 
   // Ni las previsiones, que son de toda la empresa.
   await carla.goto("/previsiones");
   await expect(carla.getByText(/no tiene acceso a Finanzas/).first()).toBeVisible();
+  // Ni «Análisis financiero II», que es parte de Finanzas: ni el índice ni la tesorería a 13 semanas.
+  await expect(nav.getByRole("link", { name: "Análisis financiero II" })).toHaveCount(0);
+  for (const path of ["/analisis-financiero", "/analisis-financiero/tesoreria"]) {
+    await carla.goto(path);
+    await expect(carla.getByText("This page could not be found.")).toBeVisible();
+  }
   // El CRM sí, con los totales; el desglose por comercial es solo para administradores.
   await nav.getByRole("link", { name: "Previsión", exact: true }).click();
   await expect(carla.getByRole("heading", { name: "Este mes" })).toBeVisible();

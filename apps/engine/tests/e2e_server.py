@@ -8,6 +8,7 @@ se sustituye por el mismo servidor falso de los tests. Así el recorrido complet
 """
 
 import os
+from typing import Any
 
 import uvicorn
 from alembic import command
@@ -28,6 +29,71 @@ def reset_database() -> None:
             conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
         conn.execute(text("CREATE SCHEMA public"))
     command.upgrade(alembic_config(), "head")
+
+
+def _add_opening_cash(models: dict[str, list[dict[str, Any]]], stamp: str) -> None:
+    """Asiento de apertura de Empresa Demo: 20.000 € en el banco contra capital.
+
+    Sin saldo de bancos, la tesorería a 13 semanas no tiene de dónde partir y el recorrido solo
+    vería la salida «sin datos».
+    """
+    eur = [125, "EUR"]
+    company = [1, "Empresa Demo"]
+    journal = [2, "Banco"]
+    models["account.account"].append(
+        {"id": 100, "code": "100000", "name": "Capital social", "account_type": "equity"}
+    )
+    models["account.move"].append(
+        {
+            "id": 90,
+            "name": "APE/0001",
+            "move_type": "entry",
+            "state": "posted",
+            "date": "2026-01-02",
+            "invoice_date": False,
+            "partner_id": False,
+            "journal_id": journal,
+            "company_id": company,
+            "currency_id": eur,
+            "amount_untaxed": 0.0,
+            "amount_tax": 0.0,
+            "amount_total": 20000.0,
+            "payment_state": "not_paid",
+            "create_date": stamp,
+            "write_date": stamp,
+        }
+    )
+    for line_id, account, debit, credit in ((900, 572, 20000.0, 0.0), (901, 100, 0.0, 20000.0)):
+        models["account.move.line"].append(
+            {
+                "id": line_id,
+                "move_id": [90, "APE/0001"],
+                "move_name": "APE/0001",
+                "date": "2026-01-02",
+                "parent_state": "posted",
+                "account_id": [account, str(account)],
+                "partner_id": False,
+                "journal_id": journal,
+                "company_id": company,
+                "currency_id": eur,
+                "company_currency_id": eur,
+                "debit": debit,
+                "credit": credit,
+                "balance": debit - credit,
+                "amount_currency": debit - credit,
+                "name": "Apertura",
+                "display_type": "product",
+                "analytic_distribution": False,
+                "tax_ids": [],
+                "tax_tag_ids": [],
+                "tax_line_id": False,
+                "tax_base_amount": 0.0,
+                "subscription_id": False,
+                "sale_line_ids": [],
+                "create_date": stamp,
+                "write_date": stamp,
+            }
+        )
 
 
 def main() -> None:
@@ -59,6 +125,7 @@ def main() -> None:
             "write_date": stamp,
         }
     ]
+    _add_opening_cash(models, stamp)
     fake = FakeOdoo(models=models)
     app.dependency_overrides[get_client_factory] = lambda: fake.factory
     uvicorn.run(
