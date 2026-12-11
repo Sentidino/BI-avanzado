@@ -55,7 +55,19 @@ export function KeyFacts({ pkg, compact }: { pkg: Af2Package; compact?: boolean 
 }
 
 /** Una gráfica del paquete con la misma información en tabla. */
-export function PackageChartCard({ pkg, chart, description }: { pkg: Af2Package; chart: Af2Chart; description?: React.ReactNode }) {
+export function PackageChartCard({
+  pkg,
+  chart,
+  description,
+  selected,
+  onSelect,
+}: {
+  pkg: Af2Package;
+  chart: Af2Chart;
+  description?: React.ReactNode;
+  selected?: number;
+  onSelect?: (index: number) => void;
+}) {
   const series = chartSeries(pkg, chart);
   const rows = chartRows(pkg, chart);
   return (
@@ -64,7 +76,7 @@ export function PackageChartCard({ pkg, chart, description }: { pkg: Af2Package;
       description={description}
       table={{ columns: rows.columns, rows: rows.rows.map((row) => [`${row.etiqueta} · hasta el ${formatDate(row.x)}`, ...row.valores.map((value, index) => formatValue(value, series[index]?.unidad ?? "moneda"))]) }}
     >
-      <PackageLineChart chart={chart} series={series} />
+      <PackageLineChart chart={chart} series={series} selected={selected} onSelect={onSelect} />
     </ChartCard>
   );
 }

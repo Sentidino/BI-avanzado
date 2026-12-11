@@ -10,7 +10,8 @@ import { DashboardError, DashboardSkeleton, PageHeader } from "@/components/dash
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { analysisCompany, getAnalysisRun, getStoredExplanation, listAnalysisPins, runAnalysis, type StoredExplanation } from "@/lib/af2";
-import { ANALYSES, type Af2Package } from "@/lib/af2-package";
+import { ANALYSES, mainChart, type Af2Package } from "@/lib/af2-package";
+import { TreasuryWorkspace } from "@/components/af2/treasury-workspace";
 import { noteReportView } from "@/lib/audit";
 import { attempt } from "@/lib/engine";
 import { formatDate } from "@/lib/format";
@@ -31,6 +32,9 @@ const CHART_NOTES: Record<string, string> = {
 
 function Analysis({ pkg, canFix, explanation }: { pkg: Af2Package; canFix: boolean; explanation: StoredExplanation | null }) {
   const evidences = Object.fromEntries(pkg.evidencias.map((item) => [item.id, item.etiqueta]));
+  // La gráfica principal va con su conversación; las demás, debajo, cada una con su tabla.
+  const main = mainChart(pkg);
+  const others = pkg.graficas.filter((chart) => chart.id !== main?.id);
   return (
     <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -38,9 +42,14 @@ function Analysis({ pkg, canFix, explanation }: { pkg: Af2Package; canFix: boole
         <PackageMeta pkg={pkg} />
       </div>
       <KeyFacts pkg={pkg} />
+      {main ? (
+        <section aria-label="Gráfica y conversación" className="grid min-w-0 gap-3">
+          <TreasuryWorkspace pkg={pkg} chart={main} explanation={explanation} description={CHART_NOTES[main.id]} />
+        </section>
+      ) : null}
       <ExplanationPanel runId={pkg.run_id} explanation={explanation} evidences={evidences} headingId="explicacion" />
       <PackageLimits pkg={pkg} canFix={canFix} headingId="limites" />
-      {pkg.graficas.map((chart) => (
+      {others.map((chart) => (
         <PackageChartCard key={chart.id} pkg={pkg} chart={chart} description={CHART_NOTES[chart.id]} />
       ))}
       {pkg.hechos.length ? <FactTable pkg={pkg} headingId="cifras" /> : null}
