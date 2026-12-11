@@ -40,6 +40,9 @@ ODOO_DERIVED_TABLES = (
     # su historial caen en cascada); la siguiente revisión los vuelve a calcular.
     "audit_findings",
     "audit_runs",
+    # Análisis financiero II: ejecuciones y previsiones emitidas con la copia borrada.
+    "af2_runs",
+    "af2_forecast_issues",
 )
 RESET_CONFIRMATION = "BORRAR"
 

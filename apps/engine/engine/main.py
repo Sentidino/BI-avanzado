@@ -10,6 +10,7 @@ from sqlalchemy import text
 from engine import __version__
 from engine.db import get_engine
 from engine.routers import (
+    af2,
     bi_plus,
     clientes,
     crm,
@@ -56,6 +57,7 @@ app.include_router(bi_plus.router, dependencies=protected)
 app.include_router(clientes.router, dependencies=protected)
 app.include_router(simulador.router, dependencies=protected)
 app.include_router(proyectos.router, dependencies=protected)
+app.include_router(af2.router, dependencies=protected)
 
 logger = logging.getLogger(__name__)
 

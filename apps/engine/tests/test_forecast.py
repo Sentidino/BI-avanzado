@@ -265,6 +265,28 @@ def test_api_lee_lo_guardado_y_recalcula_a_peticion(api: TestClient, ledger_db):
     again = api.get("/forecasts").json()
     assert [s["id"] for s in again["series"]] == [s["id"] for s in body["series"]]
 
+    # AF2-01: cada previsión recalculada deja guardada su emisión, y repetir el recálculo el
+    # mismo día no la duplica.
+    def issued() -> list[tuple[str, str | None]]:
+        with Session(engine) as db:
+            rows = db.execute(
+                text(
+                    "SELECT kind, escenario FROM af2_forecast_issues WHERE tenant_id = :t"
+                    " ORDER BY kind, escenario"
+                ),
+                {"t": tenant},
+            ).all()
+        return [(kind, scenario) for kind, scenario in rows]
+
+    first = issued()
+    assert [row for row in first if row[0] == "tesoreria"] == [
+        ("tesoreria", "esperado"),
+        ("tesoreria", "optimista"),
+        ("tesoreria", "prudente"),
+    ]
+    assert api.post("/forecasts/recompute").status_code == 200
+    assert issued() == first
+
 
 def test_las_previsiones_que_ya_no_tocan_se_borran(ledger_db):
     engine, tenant = ledger_db

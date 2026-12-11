@@ -1857,3 +1857,77 @@ class ProjectSettings(Base):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+class Af2Run(Base):
+    """Una ejecución de una plantilla de «Análisis financiero II» con su paquete de resultados.
+
+    Solo crece (un trigger impide modificar una fila): la narración, la gráfica y el panel citan
+    hechos de una ejecución concreta, así que no puede cambiar después. El identificador es un
+    UUID para que no se pueda adivinar el de otra ejecución.
+    """
+
+    __tablename__ = "af2_runs"
+    __table_args__ = (
+        CheckConstraint("estado IN ('ok', 'partial', 'missing')", name="ck_af2_runs_estado"),
+        CheckConstraint("length(huella) = 64", name="ck_af2_runs_huella"),
+        Index("ix_af2_runs_plantilla", "tenant_id", "empresa_id", "plantilla", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    # Empresa de Odoo. Una ejecución es siempre de una sola empresa.
+    empresa_id: Mapped[int] = mapped_column(BigInteger)
+    plantilla: Mapped[str] = mapped_column(String(60))
+    version_plantilla: Mapped[str] = mapped_column(String(20))
+    parametros: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    corte: Mapped[date] = mapped_column(Date)
+    supuestos_version: Mapped[str | None] = mapped_column(String(100))
+    estado: Mapped[str] = mapped_column(String(10))
+    # Códigos de las limitaciones del paquete, para filtrar sin abrirlo.
+    codigos: Mapped[list[str]] = mapped_column(JSONB)
+    paquete: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    huella: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Af2ForecastIssue(Base):
+    """Una previsión tal como se emitió un día: lo que se esperaba con lo que entonces se sabía.
+
+    Solo crece. Al vencer cada periodo se compara con el real para medir el acierto (error medio
+    y sesgo) sin reescribir la historia. `empresa_id` vacío: la previsión sumaba todas las empresas.
+    """
+
+    __tablename__ = "af2_forecast_issues"
+    __table_args__ = (
+        CheckConstraint("kind IN ('serie', 'tesoreria')", name="ck_af2_forecast_issues_kind"),
+        CheckConstraint("grano IN ('semana', 'mes')", name="ck_af2_forecast_issues_grano"),
+        CheckConstraint("length(huella) = 64", name="ck_af2_forecast_issues_huella"),
+        Index("ix_af2_forecast_issues_serie", "tenant_id", "kind", "key", "corte"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    empresa_id: Mapped[int | None] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(String(20))  # serie | tesoreria
+    key: Mapped[str] = mapped_column(String(100))
+    escenario: Mapped[str | None] = mapped_column(String(40))
+    # Fecha de emisión: lo que se sabía ese día.
+    corte: Mapped[date] = mapped_column(Date)
+    grano: Mapped[str] = mapped_column(String(10))
+    horizonte: Mapped[int] = mapped_column(SmallInteger)
+    metodo: Mapped[str | None] = mapped_column(String(60))
+    # [{"periodo": "2027-01-31", "valor": "1234.56"}]: importes como cadenas.
+    puntos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    detalle: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    huella: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
