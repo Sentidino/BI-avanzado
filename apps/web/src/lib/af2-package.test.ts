@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { affectedLabels, chartRows, chartSeries, fact, keyFacts, mainChart, packageSchema, type Af2Package } from "./af2-package";
+import { ANALYSES, affectedLabels, chartRows, chartSeries, fact, isAnalysis, keyFacts, mainChart, packageSchema, type Af2Package } from "./af2-package";
 
 const point = (x: string, valor: string | null, etiqueta: string) => ({ x, etiqueta, valor, estado: "previsto" as const });
 
@@ -83,5 +83,27 @@ describe("paquete de resultados de AF2", () => {
       ["base_min", "160000.00", "base_argmin"],
     ]);
     expect(keyFacts(packageSchema.parse({ ...PACKAGE, plantilla: "otra_plantilla" }))).toEqual([]);
+  });
+
+  it("la salud de la empresa (I01) tiene su pantalla, su gráfica y su resumen", () => {
+    expect(isAnalysis("monthly_net_result")).toBe(true);
+    expect(ANALYSES.monthly_net_result.href).toBe("/analisis-financiero/salud");
+    const health = packageSchema.parse({
+      ...PACKAGE,
+      plantilla: "monthly_net_result",
+      graficas: [{ ...PACKAGE.graficas[0], id: "net_result_by_month" }],
+      hechos: [
+        { ...PACKAGE.hechos[0], id: "resultado_neto_ultimo_cierre", valor: "-1250.50" },
+        { ...PACKAGE.hechos[0], id: "flujo_caja_libre_12m", valor: null },
+        { ...PACKAGE.hechos[0], id: "base_min", valor: "9800.00" },
+        { ...PACKAGE.hechos[0], id: "base_argmin", valor: "3", unidad: "semanas" },
+      ],
+    });
+    expect(mainChart(health)?.id).toBe("net_result_by_month");
+    expect(keyFacts(health).map((item) => [item.fact.id, item.detail?.id])).toEqual([
+      ["resultado_neto_ultimo_cierre", undefined],
+      ["flujo_caja_libre_12m", undefined],
+      ["base_min", "base_argmin"],
+    ]);
   });
 });

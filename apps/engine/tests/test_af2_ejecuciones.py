@@ -199,8 +199,8 @@ def test_las_diez_plantillas_estan_registradas_y_solo_las_implementadas_activas(
     found = response.json()
     templates = {item["informe"]: item for item in found["plantillas"]}
     assert sorted(templates) == [f"I{n:02d}" for n in range(1, 11)]
-    # Solo la tesorería a 13 semanas tiene su cálculo implementado y verificado (AF2-03).
-    assert [key for key, item in templates.items() if item["disponible"]] == ["I05"]
+    # Solo las plantillas con su cálculo implementado y verificado están activas: I05 (AF2-03) e I01 (AF2-09).
+    assert [key for key, item in templates.items() if item["disponible"]] == ["I01", "I05"]
     assert templates["I05"]["id"] == "weekly_liquidity"
     assert templates["I05"]["metrica"] == "D08.weekly_headroom"
     assert templates["I05"]["series"] == ["base", "downside"]
@@ -214,7 +214,7 @@ def test_una_plantilla_desactivada_no_se_ejecuta_ni_da_cifras(
     engine, tenant = data
     headers = _headers(auth_headers, tenant)
     disabled = [key for key, item in plantillas.registry().items() if not item.disponible]
-    assert len(disabled) == 9
+    assert len(disabled) == 8
     for template in disabled:
         response = client.post("/af2/run", json={"plantilla": template, "empresa": 1},
                                headers=headers)  # fmt: skip

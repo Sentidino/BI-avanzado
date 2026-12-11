@@ -122,6 +122,15 @@ export const ANALYSES = {
     /** Hecho que acompaña a otro como detalle: la semana en la que ocurre. */
     detalle: { base_min: "base_argmin" } as Record<string, string>,
   },
+  monthly_net_result: {
+    informe: "I01",
+    href: "/analisis-financiero/salud",
+    titulo: "Salud de mi empresa",
+    pregunta: "¿Cómo va mi empresa?",
+    grafica: "net_result_by_month",
+    hechos: ["resultado_neto_ultimo_cierre", "flujo_caja_libre_12m", "base_min"],
+    detalle: { base_min: "base_argmin" } as Record<string, string>,
+  },
 } as const;
 
 export type AnalysisTemplate = keyof typeof ANALYSES;
