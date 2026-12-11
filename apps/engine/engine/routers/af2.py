@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.af2 import consultas, liquidez, tesoreria
+from engine.af2 import consultas, liquidez, narracion, tesoreria
 from engine.af2.ejecuciones import RunError, execute, get_run
 from engine.af2.paquete import LIMIT_CODES
 from engine.af2.plantillas import registry
@@ -77,6 +77,29 @@ def read_run(
         return get_run(db, tenant, run_id, empresa)
     except RunError as error:
         raise _http(error) from error
+
+
+@router.post("/run/{run_id}/narracion", status_code=status.HTTP_201_CREATED)
+def add_narration(
+    run_id: uuid.UUID, payload: narracion.NarrationIn, tenant: TenantId, db: Db
+) -> dict[str, Any]:
+    """Guarda la explicación verificada de una ejecución. Rechaza lo que cite algo que no tiene."""
+    try:
+        saved = narracion.store(db, tenant, run_id, payload)
+    except RunError as error:
+        raise _http(error) from error
+    db.commit()
+    return saved
+
+
+@router.get("/run/{run_id}/narracion")
+def read_narration(run_id: uuid.UUID, tenant: TenantId, db: Db) -> dict[str, Any]:
+    """La última explicación guardada de la ejecución, sin volver a llamar a la IA."""
+    try:
+        found = narracion.latest(db, tenant, run_id)
+    except RunError as error:
+        raise _http(error) from error
+    return {"narracion": found}
 
 
 # ------------------------------------------------------------------------------- liquidez

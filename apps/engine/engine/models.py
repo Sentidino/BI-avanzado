@@ -1898,6 +1898,59 @@ class Af2Run(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Af2Claim(Base):
+    """Una frase material de la explicación de una ejecución, con las referencias que la respaldan.
+
+    Solo crece (un trigger impide modificar una fila). Una explicación son varias filas con el mismo
+    `narracion`; la última por `created_at` es la vigente. El texto ya lleva sus cifras resueltas.
+    """
+
+    __tablename__ = "af2_claims"
+    __table_args__ = (
+        CheckConstraint(
+            "seccion IN ('answer', 'fact', 'hypothesis', 'action', 'limit', 'chart', 'follow_up')",
+            name="ck_af2_claims_seccion",
+        ),
+        CheckConstraint(
+            "tipo IN ('observado', 'declarado', 'estimado', 'hipotesis')", name="ck_af2_claims_tipo"
+        ),
+        CheckConstraint(
+            "veredicto IN ('pass', 'revise', 'insufficient')", name="ck_af2_claims_veredicto"
+        ),
+        CheckConstraint("estado IN ('ok', 'partial', 'missing')", name="ck_af2_claims_estado"),
+        CheckConstraint("fuente IN ('ia', 'plantilla')", name="ck_af2_claims_fuente"),
+        Index("ix_af2_claims_run", "tenant_id", "run_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE")
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("af2_runs.id", ondelete="CASCADE")
+    )
+    narracion: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    orden: Mapped[int] = mapped_column(Integer)
+    seccion: Mapped[str] = mapped_column(String(12))
+    tipo: Mapped[str] = mapped_column(String(12))
+    texto: Mapped[str] = mapped_column(Text)
+    fact_ids: Mapped[list[str]] = mapped_column(JSONB)
+    evidence_ids: Mapped[list[str]] = mapped_column(JSONB)
+    veredicto: Mapped[str] = mapped_column(String(12))
+    motivo: Mapped[str | None] = mapped_column(Text)
+    estado: Mapped[str] = mapped_column(String(10))
+    grafica: Mapped[str | None] = mapped_column(String(60))
+    # De dónde sale el texto: la IA verificada o la plantilla sin IA, y el aviso que lo acompaña.
+    fuente: Mapped[str] = mapped_column(String(10))
+    aviso: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Af2ForecastIssue(Base):
     """Una previsión tal como se emitió un día: lo que se esperaba con lo que entonces se sabía.
 
